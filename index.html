@@ -3235,7 +3235,24 @@ body[data-theme] .mbl-hs-table .mbl-hs-scorecol{min-width:150px;}
 body[data-theme] .mbl-hs-score{display:flex;align-items:center;gap:8px;}
 body[data-theme] .mbl-hs-score span{display:block;height:8px;border-radius:4px;background:var(--t-neg);}
 body[data-theme] .mbl-hs-score b{font-size:12.5px;color:var(--t-text);font-variant-numeric:tabular-nums;}
+body[data-theme] .kpi-grid > .mbl-heat{grid-column:1/-1;margin:0 !important;}
+body[data-theme] .mbl-rain{display:grid;grid-template-columns:minmax(200px,0.9fr) minmax(260px,1.6fr);gap:14px;margin-top:14px;padding-top:14px;border-top:1px solid var(--t-border);}
+body[data-theme] .mbl-sr-sub-title{font-weight:600;font-size:13px;color:var(--t-text);margin-bottom:6px;}
+body[data-theme] .mbl-sr-sub-title i{color:var(--t-accent);margin-right:6px;}
+body[data-theme] .mbl-rain-big{font-size:30px;font-weight:700;line-height:1.1;color:var(--t-text);}
+body[data-theme] .mbl-rain-days{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;}
+body[data-theme] .mbl-rain-day{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;padding:10px 6px;border-radius:var(--t-radius-sm);background:var(--t-surface-2);border:1px solid var(--t-border);}
+body[data-theme] .mbl-rain-day i{font-size:20px;color:var(--t-text-2);margin:2px 0;}
+body[data-theme] .mbl-rain-day.rain-maybe i,body[data-theme] .mbl-rain-day.rain-wet i{color:var(--t-accent);}
+body[data-theme] .mbl-rain-day.rain-storm i{color:var(--t-neg);}
+body[data-theme] .mbl-rain-day.rain-wet,body[data-theme] .mbl-rain-day.rain-storm{border-color:var(--t-border-strong);}
+body[data-theme] .mbl-rain-dn{font-size:12px;font-weight:600;color:var(--t-text-2);}
+body[data-theme] .mbl-rain-pp{font-size:16px;font-weight:700;color:var(--t-text);font-variant-numeric:tabular-nums;}
+body[data-theme] .mbl-rain-mm{font-size:11.5px;color:var(--t-text-2);min-height:14px;}
+body[data-theme] .mbl-heat-ban.on.rain{background:color-mix(in srgb,var(--t-accent) 10%,var(--t-surface));border-left-color:var(--t-accent);}
+body[data-theme] .mbl-heat-ban.on.rain i{color:var(--t-accent);}
 @media (max-width:900px){
+  body[data-theme] .mbl-rain{grid-template-columns:1fr;}
   body[data-theme] .mbl-heat-body{grid-template-columns:1fr;}
   body[data-theme] .mbl-hs-top{grid-template-columns:1fr;}
   body[data-theme] .mbl-heat-hi{font-size:34px;}
@@ -12855,7 +12872,7 @@ function mblEnhanceOverviewHtml(){
 /* ===== Site risk: heat-stress panel (Rabigh) and building / zone hotspots — Overview page ===== */
 (function(){
   var SITE = {name:'Rabigh', lat:22.7986, lon:39.0349};
-  var WX_KEY = 'MBL_HEAT_WX', MAX_AGE = 15*60*1000;
+  var WX_KEY = 'MBL_HEAT_WX2', MAX_AGE = 15*60*1000;
   var BANDS = [
     {key:'low',  label:'Low risk',      max:32, work:'Normal work',
      rule:'Normal work pattern. Keep shade and cool water at every work front; a cup of water every 20 minutes.'},
@@ -12889,17 +12906,22 @@ function mblEnhanceOverviewHtml(){
   function loadCached(){ try{ var s = mblLS.getItem(WX_KEY); return s ? JSON.parse(s) : null; }catch(e){ return null; } }
   function fetchWx(){
     var url = 'https://api.open-meteo.com/v1/forecast?latitude='+SITE.lat+'&longitude='+SITE.lon
-      + '&current=temperature_2m,relative_humidity_2m,wind_speed_10m'
-      + '&hourly=temperature_2m,relative_humidity_2m&timezone=Asia%2FRiyadh&forecast_days=1';
+      + '&current=temperature_2m,relative_humidity_2m,wind_speed_10m,precipitation'
+      + '&hourly=temperature_2m,relative_humidity_2m,precipitation_probability,precipitation'
+      + '&daily=precipitation_sum,precipitation_probability_max,weather_code'
+      + '&timezone=Asia%2FRiyadh&forecast_days=3';
     var ctl = (typeof AbortController !== 'undefined') ? new AbortController() : null;
     var timer = setTimeout(function(){ if(ctl) ctl.abort(); }, 9000);
     return fetch(url, {cache:'no-store', signal: ctl ? ctl.signal : undefined}).then(function(r){
       if(!r.ok) throw new Error('HTTP '+r.status); return r.json();
     }).then(function(j){
       clearTimeout(timer);
-      var c = j.current || {}, h = j.hourly || {};
-      var out = {at:Date.now(), t:c.temperature_2m, rh:c.relative_humidity_2m, wind:c.wind_speed_10m,
-        hours:(h.time||[]).map(function(tt,i){ return {h:+String(tt).slice(11,13), t:h.temperature_2m[i], rh:h.relative_humidity_2m[i]}; })};
+      var c = j.current || {}, h = j.hourly || {}, dl = j.daily || {};
+      var today = (dl.time && dl.time[0]) || String(c.time||'').slice(0,10);
+      var out = {at:Date.now(), t:c.temperature_2m, rh:c.relative_humidity_2m, wind:c.wind_speed_10m, rainNow:c.precipitation,
+        hours:(h.time||[]).map(function(tt,i){ return {d:String(tt).slice(0,10), h:+String(tt).slice(11,13), t:h.temperature_2m[i], rh:h.relative_humidity_2m[i],
+          pp:(h.precipitation_probability||[])[i], mm:(h.precipitation||[])[i]}; }).filter(function(x){ return !today || x.d === today; }),
+        days:(dl.time||[]).map(function(d,i){ return {d:d, mm:(dl.precipitation_sum||[])[i], pp:(dl.precipitation_probability_max||[])[i], code:(dl.weather_code||[])[i]}; })};
       if(typeof out.t !== 'number' || typeof out.rh !== 'number') throw new Error('No reading');
       try{ mblLS.setItem(WX_KEY, JSON.stringify(out)); }catch(e){}
       return out;
@@ -12948,10 +12970,37 @@ function mblEnhanceOverviewHtml(){
       h += '</div><div class="mbl-heat-axis"><span>06</span><span>09</span><span>12</span><span>15</span><span>18</span></div></div>';
     }
     h += '</div>';
+    h += rainHtml();
     h += middayBanToday()
       ? '<div class="mbl-heat-ban on"><i class="fas fa-ban"></i> Midday work ban in force: no outdoor work in direct sun from 12:00 to 15:00 (15 June – 15 September).</div>'
       : '<div class="mbl-heat-ban"><i class="fas fa-circle-info"></i> Midday work ban (12:00–15:00, no outdoor work in direct sun) applies from 15 June to 15 September. Not in force today.</div>';
     h += '<div class="mbl-sr-note">Rest breaks follow the heat-index risk bands used by OSHA. Where the project heat-stress plan is stricter, follow the plan.</div>';
+    return h;
+  }
+
+  function num(v){ return typeof v === 'number' && isFinite(v); }
+  function rainHtml(){
+    var days = (wx && wx.days) || [];
+    if(!days.length) return '';
+    var DN = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
+    var t0 = days[0], storm = days.some(function(d){ return d.code >= 95; });
+    var hrs = (wx.hours||[]).filter(function(x){ return num(x.pp); });
+    var nowH = ksaNow().getUTCHours(), next = null;
+    hrs.forEach(function(x){ if(x.h >= nowH && x.pp >= 40 && !next) next = x; });
+    var nowTxt = num(wx.rainNow) ? (wx.rainNow > 0 ? 'Raining now · '+wx.rainNow.toFixed(1)+' mm in the last hour' : 'No rain right now') : 'Current rain not available';
+    var h = '<div class="mbl-rain"><div class="mbl-rain-now"><div class="mbl-sr-sub-title"><i class="fas fa-cloud-rain"></i> Rain · '+SITE.name+'</div>';
+    h += '<div class="mbl-rain-big">'+(num(t0.pp) ? t0.pp+'%' : '—')+'</div><div class="mbl-heat-sub">Chance of rain today'+(num(t0.mm) ? ' · '+t0.mm.toFixed(1)+' mm expected' : '')+'</div>';
+    h += '<div class="mbl-heat-read">'+nowTxt+(next ? ' · rain likely from '+('0'+next.h).slice(-2)+':00' : '')+'</div></div>';
+    h += '<div class="mbl-rain-days">';
+    days.forEach(function(d, i){
+      var dt = new Date(d.d+'T00:00:00Z'), lvl = (d.code >= 95) ? 'storm' : (num(d.pp) && d.pp >= 50 ? 'wet' : (num(d.pp) && d.pp >= 20 ? 'maybe' : 'dry'));
+      var icon = lvl === 'storm' ? 'fa-cloud-bolt' : (lvl === 'wet' ? 'fa-cloud-showers-heavy' : (lvl === 'maybe' ? 'fa-cloud-sun-rain' : 'fa-sun'));
+      h += '<div class="mbl-rain-day rain-'+lvl+'"><div class="mbl-rain-dn">'+(i === 0 ? 'Today' : DN[dt.getUTCDay()])+'</div><i class="fas '+icon+'"></i>'
+        + '<div class="mbl-rain-pp">'+(num(d.pp) ? d.pp+'%' : '—')+'</div><div class="mbl-rain-mm">'+(num(d.mm) ? d.mm.toFixed(1)+' mm' : '')+'</div></div>';
+    });
+    h += '</div></div>';
+    if(storm) h += '<div class="mbl-heat-ban on"><i class="fas fa-cloud-bolt"></i> Thunderstorm forecast: stop crane lifts and work at height during lightning or strong wind, and secure loose materials.</div>';
+    else if(num(t0.pp) && t0.pp >= 50) h += '<div class="mbl-heat-ban on rain"><i class="fas fa-cloud-showers-heavy"></i> Rain likely today: check site drainage and excavations, secure loose materials, and take care with electrical work and slippery access routes.</div>';
     return h;
   }
   function paintHeat(){ var el = document.getElementById('mblHeatPanel'); if(el) el.innerHTML = heatHtml(); }
@@ -12961,7 +13010,7 @@ function mblEnhanceOverviewHtml(){
     var t = parseFloat((document.getElementById('mblHeatT')||{}).value), rh = parseFloat((document.getElementById('mblHeatRH')||{}).value);
     if(!isFinite(t) || !isFinite(rh) || rh < 0 || rh > 100){ if(typeof showToast==='function') showToast('Enter a temperature and a humidity between 0 and 100','error'); return; }
     var base = wx || loadCached() || {};
-    wx = {manual:true, at:Date.now(), t:t, rh:rh, wind:null, hours:base.hours||[]};
+    wx = {manual:true, at:Date.now(), t:t, rh:rh, wind:null, hours:base.hours||[], days:base.days||[], rainNow:null};
     manualOpen = false; paintHeat();
   };
 
@@ -13081,7 +13130,9 @@ function mblEnhanceOverviewHtml(){
     if(!area || !area.querySelector('.kpi-grid')) return;
     var hp = document.getElementById('mblHeatPanel');
     if(!hp){ hp = document.createElement('div'); hp.id = 'mblHeatPanel'; hp.className = 'glass-card mbl-heat'; }
-    area.insertBefore(hp, area.firstChild);
+    var safe = area.querySelector('.kpi-grid > .kpi-safe-flip');
+    if(safe) safe.parentNode.insertBefore(hp, safe.nextSibling);
+    else area.insertBefore(hp, area.firstChild);
     var sp = document.getElementById('mblHotspotPanel');
     if(!sp){ sp = document.createElement('div'); sp.id = 'mblHotspotPanel'; sp.className = 'glass-card mbl-hotspots'; }
     var extras = document.getElementById('mblOverviewExtras');
@@ -13096,10 +13147,9 @@ function mblEnhanceOverviewHtml(){
     if(typeof renderOverview !== 'function' || renderOverview._mblSiteRisk) return;
     var prev = renderOverview;
     window.renderOverview = function(){
-      var r = prev.apply(this, arguments);
-      // after every other overview add-on has run
-      Promise.resolve().then(mount);
-      return r;
+      // after every other overview add-on has run (even if one of them fails)
+      try{ return prev.apply(this, arguments); }
+      finally{ Promise.resolve().then(mount); }
     };
     for(var k in prev){ if(Object.prototype.hasOwnProperty.call(prev,k)) window.renderOverview[k] = prev[k]; }
     window.renderOverview._mblSiteRisk = true;
