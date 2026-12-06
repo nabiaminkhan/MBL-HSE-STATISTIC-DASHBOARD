@@ -11,6 +11,7 @@
 <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" sizes="180x180">
 <link rel="manifest" href="/manifest.json">
 <meta name="theme-color" content="#0e3e94">
+<link rel="preload" as="image" href="bg-welcome-ppe-4k.jpg" fetchpriority="high">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 
@@ -2245,14 +2246,17 @@ body{
 
 /* Welcome page — PPE photo */
 #welcomeOverlay{
-  background:transparent !important;
+  /* solid, so the dashboard behind never shows while the photo loads */
+  background:#0c0e0f !important;
   overflow:hidden !important;
 }
 #welcomeOverlay .welcome-arch-bg{
   position:absolute !important;
   inset:0 !important;
   z-index:0 !important;
-  background-image:url('bg-welcome-ppe-4k.jpg');
+  /* sharp 4K photo on top of a tiny inline preview that shows instantly */
+  background-color:#0c0e0f;
+  background-image:url('bg-welcome-ppe-4k.jpg'),url('data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAAAAAAD/2wBDAA4KCw0LCQ4NDA0QDw4RFiQXFhQUFiwgIRokNC43NjMuMjI6QVNGOj1OPjIySGJJTlZYXV5dOEVmbWVabFNbXVn/2wBDAQ8QEBYTFioXFypZOzI7WVlZWVlZWVlZWVlZWVlZWVlZWVlZWVlZWVlZWVlZWVlZWVlZWVlZWVlZWVlZWVlZWVn/wAARCAA2AGADAREAAhEBAxEB/8QAGwAAAgMBAQEAAAAAAAAAAAAAAgMABAUBBgf/xAAuEAACAgIBAgQEBQUAAAAAAAABAgADBBESITEFE0FRYXGBoQYiMlKRI0NiweH/xAAZAQEBAQEBAQAAAAAAAAAAAAAAAQIDBAX/xAAhEQEAAgICAgIDAAAAAAAAAAAAAQIDERIhBDETQSJRsf/aAAwDAQACEQMRAD8A+bwCAgdAgEFlBBIBcIE4QOFIA8YAkQBIkHIEEAwIBgShirAaEgEE3AnCAJSADLAUVgARAAiQQQGKIDFEofWpYgKNk9AJCZiI3L0vhvhVYCI9a2ZLka5tpRv0/wCzjN5mdQ+Lm8u+W3CvUPQN4FhZOEXUKHXaurqFKkeh12+can6lqMV6V5UvO3j87w8Y551tyr3rr3E3S++perxfL+b8bdSohq625Oocb+OvrOj27Sy2kMti1q+u4Pb56hSspltVLFXj3B0NQKbCAswIIDFgGsDX/D4qPi+ObwDUjcmB7HQ3r7TMuWXWtSs2+K2W5L2sx5s3LpOE+9vmWw8p5SdRlvlZfE3Hm/6mJPX0mqV5zqVpgm89rmYq4yX4lrhlsr5KxUggjZHfRG9ETpakViLVdbYYw23DywcPcUYDj2JYnpNvoe+z3x2RAQAw30Otgn4desK6cbzaj5QJO/zAjREDNtRq2KsNEQpJgGtRJ0D9oFvHwubf1bVor/e4OoTbdw/CMYacmq2nfWx2OmHwA1AVkYtNNznA43Iw6KNsV/1qZmNuWTHz+1FcN3sHFgza/Rvix+hnP08tr/H1aNfxqYX4b8TstDJW1Q9nBJH21LWZidwsX36hayMDy7zdmZIvRDpyjhQD7b69ZbTNu7M5LWju0dKmX4h4e1nlYHh2M1xHJr3blrXfZPT6zdPXp6MEzx7ro7EyKr/D8gGlasygeYOug6+oGvof5m3ohlNn0hWeutqrf3c9/YSbUrIzQzEtVSVcbBKbYb+MbFC4paiMoCt2YAd/YyCVu6Pyrcow9VOjAtLmZRDBrlt2P7iBoHcXKsxbldsaq5daKnsPkPSNDQq8ZepvLAs8puq/lPKo/D3EBWTmDKpKtjdeWzpOIb/IH0MIWB4qaiq5uSKtfp81u38yahnVf05i4/mY4W+lrAGJBV9EdPlNNR0Kyh6KXWnGtUWDTO5DaHsPaAWF5y0nhXW1iKVV39FPcEespDLfGIHWwmTQgor4DZJMmlAQoHQdYAgwDUn3gNRzvuYD6rCHB3CSYtjFoZWktbWtyI7VaV0vpuVpYe8qjjr1GpWtM5MlkWwD1GoFNrdggiQKNh9IAEwP/9k=');
   background-size:cover;
   background-position:center center;
   background-repeat:no-repeat;
