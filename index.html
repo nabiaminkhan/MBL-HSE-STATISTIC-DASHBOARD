@@ -2252,12 +2252,10 @@ body{
   position:absolute !important;
   inset:0 !important;
   z-index:0 !important;
-  background-image:url('bg-welcome-ppe.jpg');
+  background-image:url('bg-welcome-ppe-4k.jpg');
   background-size:cover;
   background-position:center center;
   background-repeat:no-repeat;
-  transform:scale(1.05);
-  filter:saturate(1.02) contrast(1.04);
   pointer-events:none;
 }
 
@@ -2274,8 +2272,9 @@ body{
   background-size:cover !important;
   background-position:center center !important;
   background-repeat:no-repeat !important;
-  transform:scale(1.05);
-  filter:saturate(1.02) contrast(1.04);
+  transform:none !important;
+  filter:none !important;
+  image-rendering:auto;
 }
 
 #welcomeOverlay .welcome-arch-overlay{
