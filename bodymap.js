@@ -209,6 +209,18 @@ function tr(v){ return String(v == null ? '' : v).trim(); }
 function dateOnly(v){ return tr(v).substring(0, 10); }
 function short(s, n){ s = tr(s); return s.length > n ? s.substring(0, n - 1) + '…' : s; }
 
+/* Marker colours follow the dashboard theme (bad / warning / good / other) */
+function bmCol(k){
+  var fb = {neg:'#ef5350', warn:'#ffa726', pos:'#66bb6a', alt:'#ab47bc', accent:'#26c6da'};
+  try{
+    var m = window.mblThemeMeta && window.mblThemeMeta();
+    if(!m) return fb[k];
+    if(k === 'alt') return m.palette[1];
+    if(k === 'accent') return m.palette[0];
+    return m[k] || fb[k];
+  }catch(e){ return fb[k]; }
+}
+function bmHex(k){ return parseInt(bmCol(k).replace('#',''), 16); }
 function clinicReports(rows){
   var out = (rows || []).map(function(r, i){
     var occ = tr(r['Occupational Illness Classification']);
@@ -216,7 +228,7 @@ function clinicReports(rows){
     var complaint = tr(r['Chief Complaint']);
     var fa = /^(y|yes)$/i.test(tr(r['First Aid Provided?']));
     var src = [complaint, non, occ].filter(Boolean).join(', ');
-    var color = fa ? '#ef5350' : (occ ? '#ff7043' : '#ab47bc');
+    var color = fa ? bmCol('neg') : (occ ? bmCol('warn') : bmCol('alt'));
     var cls = fa ? 'First aid case' : (occ ? 'Occupational illness' : 'Non-occupational / medication');
     var vitals = [];
     if(tr(r['Temperature (°C)'])) vitals.push('Temp ' + tr(r['Temperature (°C)']));
@@ -251,10 +263,10 @@ function clinicReports(rows){
 }
 function sevColor(sev){
   sev = tr(sev).toLowerCase();
-  if(/crit|fatal|catastroph|major|high|severe|serious/.test(sev)) return '#ef5350';
-  if(/med|moder/.test(sev)) return '#ffa726';
-  if(/low|minor|negligible/.test(sev)) return '#66bb6a';
-  return '#26c6da';
+  if(/crit|fatal|catastroph|major|high|severe|serious/.test(sev)) return bmCol('neg');
+  if(/med|moder/.test(sev)) return bmCol('warn');
+  if(/low|minor|negligible/.test(sev)) return bmCol('pos');
+  return bmCol('accent');
 }
 function incidentReports(rows){
   var out = (rows || []).map(function(r, i){
@@ -489,8 +501,8 @@ function mount(containerId, cfg){
 
     scene.add(new THREE.HemisphereLight(0xeef8ff, 0x3a4f5c, 0.95));
     var key = new THREE.DirectionalLight(0xfff6ee, 0.95); key.position.set(1.5, 2.6, 3); scene.add(key);
-    var rim = new THREE.DirectionalLight(0x4dd0e1, 0.8); rim.position.set(-2, 1.6, -2.6); scene.add(rim);
-    var fill = new THREE.DirectionalLight(0x80cbc4, 0.35); fill.position.set(-2, 0.5, 2); scene.add(fill);
+    var rim = new THREE.DirectionalLight(bmHex('accent'), 0.8); rim.position.set(-2, 1.6, -2.6); scene.add(rim);
+    var fill = new THREE.DirectionalLight(0xffffff, 0.35); fill.position.set(-2, 0.5, 2); scene.add(fill);
 
     /* ----- body ----- */
     var body = new THREE.Group(); scene.add(body);
@@ -509,9 +521,9 @@ function mount(containerId, cfg){
       if(!/eyelash|teeth/i.test(m.name)) pickable.push(m);
     });
     // ground
-    var ringM = new THREE.MeshBasicMaterial({color:0x26c6da, transparent:true, opacity:0.55, side:THREE.DoubleSide});
+    var ringM = new THREE.MeshBasicMaterial({color:bmHex('accent'), transparent:true, opacity:0.55, side:THREE.DoubleSide});
     var ring = new THREE.Mesh(new THREE.RingGeometry(0.46, 0.475, 72), ringM); ring.rotation.x = -Math.PI / 2; ring.position.y = 0.002; scene.add(ring);
-    var disc = new THREE.Mesh(new THREE.CircleGeometry(0.46, 72), new THREE.MeshBasicMaterial({color:0x26c6da, transparent:true, opacity:0.10})); disc.rotation.x = -Math.PI / 2; scene.add(disc);
+    var disc = new THREE.Mesh(new THREE.CircleGeometry(0.46, 72), new THREE.MeshBasicMaterial({color:bmHex('accent'), transparent:true, opacity:0.10})); disc.rotation.x = -Math.PI / 2; scene.add(disc);
     body.updateMatrixWorld(true);
 
     /* ----- surface helper ----- */
@@ -882,7 +894,7 @@ window.mblBodyMapMountClinic = function(){
     title: '3D Body Map — Clinic Reports',
     hint: 'Click a clinic report to see exactly where on the body the injury or condition is. The body turns to the pin; click any pin or body area to jump to its reports.',
     empty: 'No clinic reports yet.',
-    legend: [['#ef5350', 'First aid case'], ['#ff7043', 'Occupational illness'], ['#ab47bc', 'Non-occupational / medication']],
+    legend: [[bmCol('neg'), 'First aid case'], [bmCol('warn'), 'Occupational illness'], [bmCol('alt'), 'Non-occupational / medication']],
     reports: clinicReports(rows)
   });
 };
@@ -895,7 +907,7 @@ window.mblBodyMapMountIncidents = function(sk){
     title: '3D Body Map — Incident Tracker',
     hint: 'Incidents with an injury are pinned to the body part recorded in the tracker. Click an incident to locate it; incidents with no injury stay in the list without a pin.',
     empty: 'No incidents on record yet.',
-    legend: [['#ef5350', 'High / critical severity'], ['#ffa726', 'Medium severity'], ['#66bb6a', 'Low severity']],
+    legend: [[bmCol('neg'), 'High / critical severity'], [bmCol('warn'), 'Medium severity'], [bmCol('pos'), 'Low severity']],
     reports: incidentReports(rows)
   });
 };
