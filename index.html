@@ -3170,6 +3170,77 @@ body[data-theme] #welcomeOverlay .welcome-thanks,
 body[data-theme] #welcomeOverlay .welcome-thanks strong{color:#ffffff !important;text-shadow:0 1px 8px rgba(0,0,0,0.55) !important;}
 body[data-theme] #welcomeOverlay .ecg-line polyline{stroke:#ffffff !important;}
 
+/* ---------- Site risk panels: heat stress + hotspots (Overview) ---------- */
+body[data-theme] .mbl-heat,body[data-theme] .mbl-hotspots{padding:16px 18px !important;margin:0 0 16px !important;}
+body[data-theme] .mbl-hotspots{margin-top:16px !important;}
+body[data-theme] .mbl-heat-head{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:12px;}
+body[data-theme] .mbl-sr-title{font-family:var(--t-title-font);font-weight:var(--t-title-weight);font-size:15px;color:var(--t-title-color);}
+body[data-theme] .mbl-sr-title i{color:var(--t-accent);margin-right:6px;}
+body[data-theme] .mbl-heat-meta{display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-size:12px;color:var(--t-text-2);}
+body[data-theme] .mbl-sr-sep{width:1px;height:18px;background:var(--t-border-strong);margin:0 4px;}
+body[data-theme] .mbl-sr-chip{font:500 12px/1 'Inter','Segoe UI',system-ui,sans-serif;padding:7px 11px;border-radius:999px;cursor:pointer;
+  background:transparent;color:var(--t-text-2);border:1px solid var(--t-border-strong);display:inline-flex;align-items:center;gap:6px;}
+body[data-theme] .mbl-sr-chip:hover{color:var(--t-text);border-color:var(--t-accent);}
+body[data-theme] .mbl-sr-chip.active{background:var(--t-accent);color:var(--t-on-accent);border-color:var(--t-accent);}
+body[data-theme] .mbl-sr-chip:focus-visible{outline:2px solid var(--t-accent);outline-offset:2px;}
+body[data-theme] .mbl-sr-note{margin-top:10px;font-size:11.5px;line-height:1.45;color:var(--t-text-2);}
+body[data-theme] .mbl-heat-sub{font-size:12px;color:var(--t-text-2);}
+body[data-theme] .mbl-heat .risk-low{--risk:var(--t-pos);}
+body[data-theme] .mbl-heat .risk-mod{--risk:var(--t-warn);}
+body[data-theme] .mbl-heat .risk-high{--risk:color-mix(in srgb,var(--t-warn) 40%,var(--t-neg));}
+body[data-theme] .mbl-heat .risk-ext{--risk:var(--t-neg);}
+body[data-theme] .mbl-heat-body{display:grid;grid-template-columns:minmax(150px,0.7fr) minmax(240px,1.4fr) minmax(240px,1.2fr);gap:14px;align-items:stretch;}
+body[data-theme] .mbl-heat-now{display:flex;flex-direction:column;justify-content:center;}
+body[data-theme] .mbl-heat-hi{font-size:40px;font-weight:700;line-height:1;color:var(--t-text);letter-spacing:-0.02em;}
+body[data-theme] .mbl-heat-now .mbl-heat-sub{margin-top:6px;}
+body[data-theme] .mbl-heat-read{margin-top:8px;font-size:12.5px;color:var(--t-text);}
+body[data-theme] .mbl-heat-risk{padding:12px 14px;border-radius:var(--t-radius-sm);border-left:4px solid var(--risk);
+  background:color-mix(in srgb,var(--risk) 12%,var(--t-surface));}
+body[data-theme] .mbl-heat-badge{display:flex;align-items:center;gap:8px;font-weight:700;font-size:15px;color:var(--t-text);}
+body[data-theme] .mbl-heat-badge::before{content:'';width:10px;height:10px;border-radius:50%;background:var(--risk);flex:none;}
+body[data-theme] .mbl-heat-work{margin-top:4px;font-weight:600;font-size:13px;color:var(--t-text);}
+body[data-theme] .mbl-heat-rule{margin-top:6px;font-size:12.5px;line-height:1.45;color:var(--t-text-2);}
+body[data-theme] .mbl-heat-day{display:flex;flex-direction:column;min-width:0;}
+body[data-theme] .mbl-heat-daytitle{font-size:12px;font-weight:600;color:var(--t-text-2);margin-bottom:8px;}
+body[data-theme] .mbl-heat-bars{flex:1;min-height:70px;display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:4px;align-items:end;}
+body[data-theme] .mbl-heat-bar{height:100%;display:flex;align-items:flex-end;border-radius:4px;background:var(--t-surface-2);}
+body[data-theme] .mbl-heat-bar span{display:block;width:100%;border-radius:4px;background:var(--risk);}
+body[data-theme] .mbl-heat-bar.now{outline:2px solid var(--t-text);outline-offset:1px;}
+body[data-theme] .mbl-heat-axis{display:flex;justify-content:space-between;margin-top:5px;font-size:10.5px;color:var(--t-text-2);}
+body[data-theme] .mbl-heat-ban{margin-top:12px;padding:9px 12px;border-radius:var(--t-radius-sm);font-size:12.5px;color:var(--t-text-2);background:var(--t-surface-2);}
+body[data-theme] .mbl-heat-ban i{margin-right:6px;}
+body[data-theme] .mbl-heat-ban.on{color:var(--t-text);font-weight:600;background:color-mix(in srgb,var(--t-neg) 12%,var(--t-surface));border-left:4px solid var(--t-neg);}
+body[data-theme] .mbl-heat-ban.on i{color:var(--t-neg);}
+body[data-theme] .mbl-heat-manual{display:flex;flex-wrap:wrap;align-items:flex-end;gap:10px;margin-bottom:12px;padding:12px;border-radius:var(--t-radius-sm);background:var(--t-surface-2);}
+body[data-theme] .mbl-heat-manual .mbl-heat-sub{flex-basis:100%;}
+body[data-theme] .mbl-heat-manual label{display:flex;flex-direction:column;gap:4px;font-size:12px;font-weight:600;color:var(--t-text-2);}
+body[data-theme] .mbl-heat-manual input{width:140px;padding:8px 10px;border-radius:var(--t-radius-sm);border:1px solid var(--t-input-border);background:var(--t-input-bg);color:var(--t-text);font:inherit;font-size:14px;}
+body[data-theme] .mbl-hs-top{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-bottom:12px;}
+body[data-theme] .mbl-hs-pick{display:flex;gap:10px;padding:12px;border-radius:var(--t-radius-sm);background:var(--t-surface-2);border:1px solid var(--t-border);}
+body[data-theme] .mbl-hs-rank{flex:none;width:26px;height:26px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:13px;color:#fff;background:var(--t-neg);}
+body[data-theme] .mbl-hs-name{font-weight:700;font-size:14px;color:var(--t-text);}
+body[data-theme] .mbl-hs-why{margin-top:2px;font-size:12px;color:var(--t-text);}
+body[data-theme] .mbl-hs-cat{margin-top:4px;font-size:11.5px;color:var(--t-text-2);}
+body[data-theme] .mbl-hs-wrap{overflow-x:auto;border:1px solid var(--t-border);border-radius:var(--t-radius-sm);}
+body[data-theme] .mbl-hs-table{width:100%;border-collapse:collapse;font-size:12.5px;}
+body[data-theme] .mbl-hs-table th{padding:9px 10px;text-align:center;font-weight:600;font-size:11.5px;color:var(--t-text-2);background:var(--t-surface-2);border-bottom:1px solid var(--t-border);white-space:nowrap;}
+body[data-theme] .mbl-hs-table th:first-child,body[data-theme] .mbl-hs-table td.mbl-hs-loc{text-align:left;}
+body[data-theme] .mbl-hs-table td{padding:8px 10px;text-align:center;color:var(--t-text);border-bottom:1px solid var(--t-border);white-space:nowrap;}
+body[data-theme] .mbl-hs-table tr:last-child td{border-bottom:0;}
+body[data-theme] .mbl-hs-table td.mbl-hs-loc{font-weight:600;}
+body[data-theme] .mbl-hs-table td.mbl-hs-cell{font-weight:600;font-variant-numeric:tabular-nums;}
+
+body[data-theme] .mbl-hs-table td.mbl-hs-plain{color:var(--t-text-2);font-variant-numeric:tabular-nums;}
+body[data-theme] .mbl-hs-table .mbl-hs-scorecol{min-width:150px;}
+body[data-theme] .mbl-hs-score{display:flex;align-items:center;gap:8px;}
+body[data-theme] .mbl-hs-score span{display:block;height:8px;border-radius:4px;background:var(--t-neg);}
+body[data-theme] .mbl-hs-score b{font-size:12.5px;color:var(--t-text);font-variant-numeric:tabular-nums;}
+@media (max-width:900px){
+  body[data-theme] .mbl-heat-body{grid-template-columns:1fr;}
+  body[data-theme] .mbl-hs-top{grid-template-columns:1fr;}
+  body[data-theme] .mbl-heat-hi{font-size:34px;}
+}
+
 /* ---------- Auto-hiding scrollbars ----------
    Scrollbars stay invisible until the area is scrolled, touched or the
    pointer reaches its edge; then they appear and can be dragged. */
@@ -12779,6 +12850,265 @@ function mblEnhanceOverviewHtml(){
   if(document.readyState==='loading') document.addEventListener('DOMContentLoaded', installOverviewHook);
   else setTimeout(installOverviewHook, 0);
   setTimeout(installOverviewHook, 500);
+})();
+
+/* ===== Site risk: heat-stress panel (Rabigh) and building / zone hotspots — Overview page ===== */
+(function(){
+  var SITE = {name:'Rabigh', lat:22.7986, lon:39.0349};
+  var WX_KEY = 'MBL_HEAT_WX', MAX_AGE = 15*60*1000;
+  var BANDS = [
+    {key:'low',  label:'Low risk',      max:32, work:'Normal work',
+     rule:'Normal work pattern. Keep shade and cool water at every work front; a cup of water every 20 minutes.'},
+    {key:'mod',  label:'Moderate risk', max:39, work:'45 min work / 15 min rest each hour',
+     rule:'Rest in shade for 15 minutes every hour. A cup of water every 15–20 minutes. Use the buddy system and watch new or returning workers.'},
+    {key:'high', label:'High risk',     max:46, work:'30 min work / 30 min rest each hour',
+     rule:'Rest in shade for 30 minutes every hour. Move heavy work to early morning. Supervisor checks every crew each hour; electrolytes available.'},
+    {key:'ext',  label:'Extreme risk',  max:Infinity, work:'15 min work / 45 min rest each hour',
+     rule:'Stop non-essential outdoor work. Essential work only, 15 minutes per hour. Medic on standby and cooling station in use.'}
+  ];
+  var wx = null, wxState = 'idle', manualOpen = false, hsPeriod = 'all', hsView = 'type';
+
+  function band(hi){ for(var i=0;i<BANDS.length;i++){ if(hi < BANDS[i].max) return BANDS[i]; } return BANDS[BANDS.length-1]; }
+  // US National Weather Service heat index (Rothfusz), input and output in °C
+  function heatIndexC(tc, rh){
+    var T = tc*9/5+32, R = rh;
+    var hi = 0.5*(T+61+((T-68)*1.2)+(R*0.094));
+    if((hi+T)/2 >= 80){
+      hi = -42.379+2.04901523*T+10.14333127*R-0.22475541*T*R-0.00683783*T*T-0.05481717*R*R
+           +0.00122874*T*T*R+0.00085282*T*R*R-0.00000199*T*T*R*R;
+      if(R < 13 && T >= 80 && T <= 112) hi -= ((13-R)/4)*Math.sqrt((17-Math.abs(T-95))/17);
+      else if(R > 85 && T >= 80 && T <= 87) hi += ((R-85)/10)*((87-T)/5);
+    }
+    return (hi-32)*5/9;
+  }
+  function esc(t){ return String(t==null?'':t).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
+  function ksaNow(){ return new Date(Date.now() + 3*3600*1000); } // Saudi Arabia is UTC+3 all year
+  function hhmm(ms){ var d = new Date(ms + 3*3600*1000); return ('0'+d.getUTCHours()).slice(-2)+':'+('0'+d.getUTCMinutes()).slice(-2); }
+  function middayBanToday(){ var d = ksaNow(), md = (d.getUTCMonth()+1)*100 + d.getUTCDate(); return md >= 615 && md <= 915; }
+
+  function loadCached(){ try{ var s = mblLS.getItem(WX_KEY); return s ? JSON.parse(s) : null; }catch(e){ return null; } }
+  function fetchWx(){
+    var url = 'https://api.open-meteo.com/v1/forecast?latitude='+SITE.lat+'&longitude='+SITE.lon
+      + '&current=temperature_2m,relative_humidity_2m,wind_speed_10m'
+      + '&hourly=temperature_2m,relative_humidity_2m&timezone=Asia%2FRiyadh&forecast_days=1';
+    var ctl = (typeof AbortController !== 'undefined') ? new AbortController() : null;
+    var timer = setTimeout(function(){ if(ctl) ctl.abort(); }, 9000);
+    return fetch(url, {cache:'no-store', signal: ctl ? ctl.signal : undefined}).then(function(r){
+      if(!r.ok) throw new Error('HTTP '+r.status); return r.json();
+    }).then(function(j){
+      clearTimeout(timer);
+      var c = j.current || {}, h = j.hourly || {};
+      var out = {at:Date.now(), t:c.temperature_2m, rh:c.relative_humidity_2m, wind:c.wind_speed_10m,
+        hours:(h.time||[]).map(function(tt,i){ return {h:+String(tt).slice(11,13), t:h.temperature_2m[i], rh:h.relative_humidity_2m[i]}; })};
+      if(typeof out.t !== 'number' || typeof out.rh !== 'number') throw new Error('No reading');
+      try{ mblLS.setItem(WX_KEY, JSON.stringify(out)); }catch(e){}
+      return out;
+    }, function(e){ clearTimeout(timer); throw e; });
+  }
+  function refreshWx(force){
+    var cached = loadCached();
+    if(cached && !wx) wx = cached;
+    if(!force && wx && !wx.manual && Date.now() - wx.at < MAX_AGE){ paintHeat(); return; }
+    wxState = 'loading'; paintHeat();
+    fetchWx().then(function(d){ wx = d; wxState = 'ok'; paintHeat(); })
+      .catch(function(){ wxState = 'error'; paintHeat(); });
+  }
+
+  function heatHtml(){
+    var h = '<div class="mbl-heat-head"><div class="mbl-sr-title"><i class="fas fa-temperature-high"></i> Heat Stress · '+SITE.name+'</div><div class="mbl-heat-meta">';
+    if(wx) h += '<span>'+(wx.manual ? 'Site reading entered ' : (wxState==='error' ? 'Offline · last reading ' : 'Updated '))+hhmm(wx.at)+'</span>';
+    else if(wxState === 'loading') h += '<span>Loading today’s weather…</span>';
+    h += '<button type="button" class="mbl-sr-chip" onclick="mblHeatRefresh()"><i class="fas fa-rotate-right"></i> Refresh</button>';
+    h += '<button type="button" class="mbl-sr-chip" onclick="mblHeatManual()"><i class="fas fa-pen"></i> Enter site reading</button></div></div>';
+    if(manualOpen || (!wx && wxState === 'error')){
+      h += '<div class="mbl-heat-manual">';
+      if(!wx) h += '<div class="mbl-heat-sub">Live weather is not available right now. Enter the reading from the site thermometer.</div>';
+      h += '<label>Air temperature (°C)<input id="mblHeatT" type="number" step="0.5" inputmode="decimal" value="'+(wx?esc(wx.t):'')+'"></label>';
+      h += '<label>Humidity (%)<input id="mblHeatRH" type="number" step="1" min="0" max="100" inputmode="numeric" value="'+(wx?esc(wx.rh):'')+'"></label>';
+      h += '<button type="button" class="header-btn" onclick="mblHeatApply()">Apply reading</button>';
+      if(wx) h += '<button type="button" class="mbl-sr-chip" onclick="mblHeatManual(false)">Cancel</button>';
+      h += '</div>';
+    }
+    if(!wx){ if(wxState !== 'error') h += '<div class="mbl-heat-sub" style="padding:18px 0">Loading today’s weather for '+SITE.name+'…</div>'; return h; }
+    var hi = heatIndexC(wx.t, wx.rh), b = band(hi);
+    h += '<div class="mbl-heat-body">';
+    h += '<div class="mbl-heat-now"><div class="mbl-heat-hi">'+Math.round(hi)+'°C</div><div class="mbl-heat-sub">Feels like (heat index)</div>';
+    h += '<div class="mbl-heat-read">Air '+Math.round(wx.t)+'°C · Humidity '+Math.round(wx.rh)+'%'+(typeof wx.wind==='number' ? ' · Wind '+Math.round(wx.wind)+' km/h' : '')+'</div></div>';
+    h += '<div class="mbl-heat-risk risk-'+b.key+'"><div class="mbl-heat-badge">'+b.label+'</div><div class="mbl-heat-work">'+b.work+'</div><div class="mbl-heat-rule">'+b.rule+'</div></div>';
+    var hrs = (wx.hours||[]).filter(function(x){ return x.h >= 6 && x.h <= 18 && typeof x.t === 'number'; });
+    if(hrs.length){
+      var peak = null;
+      hrs.forEach(function(x){ x.hi = heatIndexC(x.t, x.rh); if(!peak || x.hi > peak.hi) peak = x; });
+      var nowH = ksaNow().getUTCHours();
+      h += '<div class="mbl-heat-day"><div class="mbl-heat-daytitle">Today 06:00–18:00 · peak '+Math.round(peak.hi)+'°C at '+('0'+peak.h).slice(-2)+':00</div><div class="mbl-heat-bars">';
+      hrs.forEach(function(x){
+        var pct = Math.max(8, Math.min(100, (x.hi-15)/(55-15)*100));
+        h += '<div class="mbl-heat-bar risk-'+band(x.hi).key+(x.h===nowH?' now':'')+'" title="'+('0'+x.h).slice(-2)+':00 · '+Math.round(x.hi)+'°C · '+band(x.hi).label+'"><span style="height:'+pct.toFixed(0)+'%"></span></div>';
+      });
+      h += '</div><div class="mbl-heat-axis"><span>06</span><span>09</span><span>12</span><span>15</span><span>18</span></div></div>';
+    }
+    h += '</div>';
+    h += middayBanToday()
+      ? '<div class="mbl-heat-ban on"><i class="fas fa-ban"></i> Midday work ban in force: no outdoor work in direct sun from 12:00 to 15:00 (15 June – 15 September).</div>'
+      : '<div class="mbl-heat-ban"><i class="fas fa-circle-info"></i> Midday work ban (12:00–15:00, no outdoor work in direct sun) applies from 15 June to 15 September. Not in force today.</div>';
+    h += '<div class="mbl-sr-note">Rest breaks follow the heat-index risk bands used by OSHA. Where the project heat-stress plan is stricter, follow the plan.</div>';
+    return h;
+  }
+  function paintHeat(){ var el = document.getElementById('mblHeatPanel'); if(el) el.innerHTML = heatHtml(); }
+  window.mblHeatRefresh = function(){ manualOpen = false; if(wx && wx.manual) wx = loadCached(); refreshWx(true); };
+  window.mblHeatManual = function(open){ manualOpen = (open !== false); paintHeat(); };
+  window.mblHeatApply = function(){
+    var t = parseFloat((document.getElementById('mblHeatT')||{}).value), rh = parseFloat((document.getElementById('mblHeatRH')||{}).value);
+    if(!isFinite(t) || !isFinite(rh) || rh < 0 || rh > 100){ if(typeof showToast==='function') showToast('Enter a temperature and a humidity between 0 and 100','error'); return; }
+    var base = wx || loadCached() || {};
+    wx = {manual:true, at:Date.now(), t:t, rh:rh, wind:null, hours:base.hours||[]};
+    manualOpen = false; paintHeat();
+  };
+
+  /* ---------- Hotspots ---------- */
+  function nk(s){ return String(s||'').toLowerCase().replace(/[^a-z0-9]/g,''); }
+  function parts(s){
+    var seen = {}, out = [];
+    String(s||'').split(/[,\/&]|\band\b/i).forEach(function(p){ p = p.trim(); var k = nk(p); if(k && !seen[k] && !/^(na|none|other|notmentioned|unknown)$/.test(k)){ seen[k]=1; out.push(p); } });
+    return out;
+  }
+  function dkey(v){ return (typeof mblParseDateKey === 'function') ? mblParseDateKey(v) : String(v||'').slice(0,10); }
+  function isoDaysAgo(n){ var d = ksaNow(); d.setUTCDate(d.getUTCDate()-n); return d.toISOString().slice(0,10); }
+  function rows(k){ return (APP_DATA[k] && APP_DATA[k].rows) || []; }
+
+  function collect(){
+    var from = hsPeriod === 'all' ? '' : isoDaysAgo(+hsPeriod);
+    var names = {}, B = {};
+    function bump(raw, field, date, extra){
+      parts(raw).forEach(function(p){
+        var k = nk(p);
+        names[k] = names[k] || {}; names[k][p] = (names[k][p]||0) + 1;
+        if(from && (!date || date < from)) return;
+        var o = B[k] = B[k] || {k:k, v:0, i:0, o:0, p:0, cats:{}, months:{}};
+        o[field]++;
+        if(extra && extra.cat) o.cats[extra.cat] = (o.cats[extra.cat]||0) + 1;
+        if(extra && extra.month) o.months[extra.month] = (o.months[extra.month]||0) + 1;
+      });
+    }
+    rows('violations').forEach(function(r){ var d = dkey(r['ISSUING DATE']); bump(r['LOCATION / ZONE'], 'v', d, {cat:String(r['VIOLATION CATEGORY']||'').trim(), month:d.slice(0,7)}); });
+    rows('incidents').forEach(function(r){ var d = dkey(r['Event Date']); var loc = r['Building / Area'] || r['Zone']; bump(loc, 'i', d, {month:d.slice(0,7)}); });
+    rows('observations').forEach(function(r){
+      var t = String(r['Type Of Observation']||'').toLowerCase();
+      if(!/unsafe|near ?miss/.test(t)) return;
+      bump(r['Area/Building'], 'o', dkey(r['Timestamp']));
+    });
+    rows('ptw').forEach(function(r){ bump(r['Building'] || r['Location'], 'p', dkey(r['Request Date'])); });
+    var list = Object.keys(B).map(function(k){
+      var o = B[k], best = '', n = -1;
+      Object.keys(names[k]).forEach(function(raw){ if(names[k][raw] > n){ n = names[k][raw]; best = raw; } });
+      if(best === best.toUpperCase() && best.length > 4) best = best.toLowerCase().replace(/\b\w/g, function(c){ return c.toUpperCase(); });
+      o.name = best;
+      o.score = o.i*5 + o.v*2 + o.o;
+      var tc = '', tn = 0; Object.keys(o.cats).forEach(function(c){ if(c && o.cats[c] > tn){ tn = o.cats[c]; tc = c; } });
+      o.topCat = tc; o.topCatN = tn;
+      return o;
+    }).filter(function(o){ return o.v || o.i || o.o; });
+    list.sort(function(a,b){ return b.score - a.score || b.v - a.v; });
+    return list;
+  }
+  function heat(val, max){
+    if(!val) return '<td class="mbl-hs-cell">0</td>';
+    var pct = Math.round(12 + 70*(val/Math.max(1,max)));
+    return '<td class="mbl-hs-cell'+(pct >= 52 ? ' hot' : '')+'" style="background:color-mix(in srgb, var(--t-neg) '+pct+'%, transparent)">'+val+'</td>';
+  }
+  function hotspotHtml(){
+    var list = collect();
+    var h = '<div class="mbl-heat-head"><div class="mbl-sr-title"><i class="fas fa-map-location-dot"></i> Site Hotspots · by building / zone</div><div class="mbl-heat-meta">';
+    [['30','Last 30 days'],['90','Last 90 days'],['all','All time']].forEach(function(p){
+      h += '<button type="button" class="mbl-sr-chip'+(hsPeriod===p[0]?' active':'')+'" onclick="mblHotspotSet(\'period\',\''+p[0]+'\')">'+p[1]+'</button>';
+    });
+    h += '<span class="mbl-sr-sep"></span>';
+    [['type','By type'],['month','By month']].forEach(function(p){
+      h += '<button type="button" class="mbl-sr-chip'+(hsView===p[0]?' active':'')+'" onclick="mblHotspotSet(\'view\',\''+p[0]+'\')">'+p[1]+'</button>';
+    });
+    h += '</div></div>';
+    if(!list.length){
+      return h + '<div class="mbl-heat-sub" style="padding:18px 0">No violations, incidents or unsafe observations recorded in this period.'
+        + (hsPeriod !== 'all' ? ' <button type="button" class="mbl-sr-chip" onclick="mblHotspotSet(\'period\',\'all\')">Show all time</button>' : '') + '</div>';
+    }
+    // Where to send supervisors
+    h += '<div class="mbl-hs-top">';
+    list.slice(0,3).forEach(function(o, i){
+      var why = [];
+      if(o.i) why.push(o.i+' incident'+(o.i>1?'s':''));
+      if(o.v) why.push(o.v+' violation'+(o.v>1?'s':''));
+      if(o.o) why.push(o.o+' unsafe observation'+(o.o>1?'s':''));
+      h += '<div class="mbl-hs-pick"><div class="mbl-hs-rank">'+(i+1)+'</div><div><div class="mbl-hs-name">'+esc(o.name)+'</div><div class="mbl-hs-why">'+why.join(' · ')+'</div>'
+        + (o.topCat ? '<div class="mbl-hs-cat">Most common violation: '+esc(o.topCat)+' ('+o.topCatN+')</div>' : '') + '</div></div>';
+    });
+    h += '</div>';
+    h += '<div class="mbl-hs-wrap"><table class="mbl-hs-table"><thead><tr><th>Building / zone</th>';
+    if(hsView === 'type'){
+      h += '<th>Violations</th><th>Incidents</th><th>Unsafe observations</th><th>Permits issued</th><th>Violations per 100 permits</th><th class="mbl-hs-scorecol">Hotspot score</th></tr></thead><tbody>';
+      var mv=0, mi=0, mo=0, ms=0; list.forEach(function(o){ mv=Math.max(mv,o.v); mi=Math.max(mi,o.i); mo=Math.max(mo,o.o); ms=Math.max(ms,o.score); });
+      list.forEach(function(o){
+        h += '<tr><td class="mbl-hs-loc">'+esc(o.name)+'</td>'+heat(o.v,mv)+heat(o.i,mi)+heat(o.o,mo)+'<td class="mbl-hs-plain">'+o.p.toLocaleString()+'</td>'
+          + '<td class="mbl-hs-plain">'+(o.p ? (o.v/o.p*100).toFixed(1) : '—')+'</td>'
+          + '<td class="mbl-hs-scorecol"><div class="mbl-hs-score"><span style="width:'+Math.max(4, Math.round(o.score/Math.max(1,ms)*100))+'%"></span><b>'+o.score+'</b></div></td></tr>';
+      });
+      h += '</tbody></table></div><div class="mbl-sr-note">Hotspot score = 5 × incidents + 2 × violations + 1 × unsafe observation (unsafe acts, unsafe conditions and near misses). Permits show how much work is happening in each area.</div>';
+    } else {
+      var months = [], d = ksaNow(); d.setUTCDate(1);
+      for(var m=0; m<6; m++){ months.unshift(d.toISOString().slice(0,7)); d.setUTCMonth(d.getUTCMonth()-1); }
+      var MN = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+      months.forEach(function(mk){ h += '<th>'+MN[+mk.slice(5,7)-1]+' '+mk.slice(2,4)+'</th>'; });
+      h += '<th>6-month total</th></tr></thead><tbody>';
+      var mx = 0; list.forEach(function(o){ months.forEach(function(mk){ mx = Math.max(mx, o.months[mk]||0); }); });
+      var rowsM = list.map(function(o){ var t=0; months.forEach(function(mk){ t += o.months[mk]||0; }); return {o:o, t:t}; }).filter(function(x){ return x.t; });
+      rowsM.sort(function(a,b){ return b.t - a.t; });
+      rowsM.forEach(function(x){
+        h += '<tr><td class="mbl-hs-loc">'+esc(x.o.name)+'</td>';
+        months.forEach(function(mk){ h += heat(x.o.months[mk]||0, mx); });
+        h += '<td class="mbl-hs-plain"><b>'+x.t+'</b></td></tr>';
+      });
+      if(!rowsM.length) h += '<tr><td colspan="8" class="mbl-hs-plain">No violations or incidents in the last six months.</td></tr>';
+      h += '</tbody></table></div><div class="mbl-sr-note">Violations and incidents per month over the last six months. Darker cells mean more events.</div>';
+    }
+    return h;
+  }
+  function paintHotspots(){ var el = document.getElementById('mblHotspotPanel'); if(el) el.innerHTML = hotspotHtml(); }
+  window.mblHotspotSet = function(what, val){ if(what === 'period') hsPeriod = val; else hsView = val; paintHotspots(); };
+
+  /* ---------- Place both panels on the Overview page ---------- */
+  function mount(){
+    if(typeof currentCategory !== 'undefined' && currentCategory !== 'overview') return;
+    var area = document.getElementById('contentArea');
+    if(!area || !area.querySelector('.kpi-grid')) return;
+    var hp = document.getElementById('mblHeatPanel');
+    if(!hp){ hp = document.createElement('div'); hp.id = 'mblHeatPanel'; hp.className = 'glass-card mbl-heat'; }
+    area.insertBefore(hp, area.firstChild);
+    var sp = document.getElementById('mblHotspotPanel');
+    if(!sp){ sp = document.createElement('div'); sp.id = 'mblHotspotPanel'; sp.className = 'glass-card mbl-hotspots'; }
+    var extras = document.getElementById('mblOverviewExtras');
+    if(extras && extras.parentNode === area) area.insertBefore(sp, extras.nextSibling);
+    else area.appendChild(sp);
+    try{ paintHotspots(); }catch(e){ console.warn('hotspots', e); }
+    paintHeat();
+    refreshWx(false);
+  }
+  window.mblMountSiteRisk = mount;
+  function install(){
+    if(typeof renderOverview !== 'function' || renderOverview._mblSiteRisk) return;
+    var prev = renderOverview;
+    window.renderOverview = function(){
+      var r = prev.apply(this, arguments);
+      // after every other overview add-on has run
+      Promise.resolve().then(mount);
+      return r;
+    };
+    for(var k in prev){ if(Object.prototype.hasOwnProperty.call(prev,k)) window.renderOverview[k] = prev[k]; }
+    window.renderOverview._mblSiteRisk = true;
+    if(!document.getElementById('mblHeatPanel')) mount();
+  }
+  setTimeout(install, 700);
+  setTimeout(install, 1500);
+  // keep the heat reading fresh while the dashboard stays open
+  setInterval(function(){ if(document.getElementById('mblHeatPanel') && !(wx && wx.manual)) refreshWx(false); }, 15*60*1000);
 })();
 
 // Officer period filter enhancement on evaluate page

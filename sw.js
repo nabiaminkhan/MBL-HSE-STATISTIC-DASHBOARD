@@ -7,7 +7,7 @@
  *  - cross-origin CDN  : runtime cache only after a real successful fetch
  *                        (never precached, so a CDN hiccup cannot break install)
  */
-const CACHE = 'mbl-hse-v26-welcome-solid';
+const CACHE = 'mbl-hse-v27-site-risk';
 
 /* Only local, guaranteed-present files are precached. Precaching opaque
    cross-origin CDN responses used to poison the cache with broken entries. */
@@ -67,6 +67,9 @@ self.addEventListener('fetch', function(event){
   var url;
   try { url = new URL(req.url); } catch(e){ return; }
   if(url.protocol !== 'http:' && url.protocol !== 'https:') return;
+
+  // Live weather for the heat-stress panel — never cached
+  if(url.hostname === 'api.open-meteo.com') return;
 
   // 1) API — always live. Published data must never come from cache.
   if(url.origin === self.location.origin && url.pathname.indexOf('/api/') === 0){
