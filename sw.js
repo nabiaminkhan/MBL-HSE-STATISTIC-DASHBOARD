@@ -7,7 +7,7 @@
  *  - cross-origin CDN  : runtime cache only after a real successful fetch
  *                        (never precached, so a CDN hiccup cannot break install)
  */
-const CACHE = 'mbl-hse-v23-grey-orange';
+const CACHE = 'mbl-hse-v24-dash-green';
 
 /* Only local, guaranteed-present files are precached. Precaching opaque
    cross-origin CDN responses used to poison the cache with broken entries. */
@@ -15,7 +15,7 @@ const PRECACHE = [
   '/',
   '/index.html',
   '/logo.png',
-  '/bg-welcome.jpg',
+  '/bg-welcome-ppe.jpg',
   '/bg-dashboard.jpg',
   '/bodymap.js',
   '/vendor/three.min.js',
