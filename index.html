@@ -3251,7 +3251,19 @@ body[data-theme] .mbl-rain-pp{font-size:16px;font-weight:700;color:var(--t-text)
 body[data-theme] .mbl-rain-mm{font-size:11.5px;color:var(--t-text-2);min-height:14px;}
 body[data-theme] .mbl-heat-ban.on.rain{background:color-mix(in srgb,var(--t-accent) 10%,var(--t-surface));border-left-color:var(--t-accent);}
 body[data-theme] .mbl-heat-ban.on.rain i{color:var(--t-accent);}
+body[data-theme] .kpi-grid > .mbl-rates{grid-column:1/-1;margin:0 !important;}
+body[data-theme] .mbl-rt-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;}
+body[data-theme] .mbl-rt-tile{padding:14px 16px;border-radius:var(--t-radius-sm);background:var(--t-surface-2);border:1px solid var(--t-border);}
+body[data-theme] .mbl-rt-name{display:flex;align-items:center;justify-content:space-between;gap:8px;font-weight:700;font-size:14px;color:var(--t-text);}
+body[data-theme] .mbl-rt-full{font-size:12px;color:var(--t-text-2);margin-top:2px;}
+body[data-theme] .mbl-rt-val{font-size:32px;font-weight:700;line-height:1.1;margin-top:10px;color:var(--t-text);font-variant-numeric:tabular-nums;}
+body[data-theme] .mbl-rt-basis{font-size:12px;color:var(--t-text-2);margin-top:2px;}
+body[data-theme] .mbl-rt-detail{font-size:12px;color:var(--t-text);margin-top:10px;padding-top:8px;border-top:1px solid var(--t-border);}
+body[data-theme] .mbl-rt-tag{font-size:11px;font-weight:700;padding:3px 8px;border-radius:999px;}
+body[data-theme] .mbl-rt-tag.ok{color:var(--t-pos);background:color-mix(in srgb,var(--t-pos) 14%,transparent);}
+body[data-theme] .mbl-rt-tag.bad{color:var(--t-neg);background:color-mix(in srgb,var(--t-neg) 14%,transparent);}
 @media (max-width:900px){
+  body[data-theme] .mbl-rt-grid{grid-template-columns:1fr;}
   body[data-theme] .mbl-rain{grid-template-columns:1fr;}
   body[data-theme] .mbl-heat-body{grid-template-columns:1fr;}
   body[data-theme] .mbl-hs-top{grid-template-columns:1fr;}
@@ -13123,7 +13135,58 @@ function mblEnhanceOverviewHtml(){
   function paintHotspots(){ var el = document.getElementById('mblHotspotPanel'); if(el) el.innerHTML = hotspotHtml(); }
   window.mblHotspotSet = function(what, val){ if(what === 'period') hsPeriod = val; else hsView = val; paintHotspots(); };
 
-  /* ---------- Place both panels on the Overview page ---------- */
+
+  /* ---------- Safety performance rates (LTIFR, TRIR, severity rate) ---------- */
+  var rtPeriod = 'all';
+  function yes(v){ return /^\s*y/i.test(String(v||'')); }
+  function injText(r){ return [r['Event Type'], r['Injury Type'], r['Incident Category'], r['Loss Type']].map(function(x){ return String(x||''); }).join(' '); }
+  function isLTI(r){ return yes(r['LTI?']) || (Number(r['Days Lost'])||0) > 0 || /lost[\s-]*time|\bLTI\b|fatal/i.test(injText(r)); }
+  function isRecordable(r){
+    if(isLTI(r) || yes(r['Medical Treatment Required'])) return true;
+    return /medical\s*treatment|\bMTC\b|\bMTI\b|restricted|\bRWC\b|\bRWDC\b|fatal|occupational\s*illness/i.test(injText(r));
+  }
+  function cases(r){ var n = parseInt(r['No. Injured'],10); return n > 0 ? n : 1; }
+  function rates(){
+    var from = rtPeriod === 'all' ? '' : isoDaysAgo(+rtPeriod), to = ksaNow().toISOString().slice(0,10);
+    function inP(d){ return !from || (d && d >= from && d <= to); }
+    var mh = 0, lti = 0, rec = 0, days = 0;
+    rows('manpower_daily').forEach(function(r){ if(inP(dkey(r['Date']))) mh += Number(r['Total MH']||r['Manhours']||0) || 0; });
+    rows('incidents').forEach(function(r){
+      if(!inP(dkey(r['Event Date']))) return;
+      if(isLTI(r)) lti += cases(r);
+      if(isRecordable(r)) rec += cases(r);
+      days += Number(r['Days Lost']) || 0;
+    });
+    return {mh:mh, lti:lti, rec:rec, days:days,
+      ltifr: mh ? lti*1e6/mh : null, trir: mh ? rec*2e5/mh : null, sr: mh ? days*2e5/mh : null};
+  }
+  function ratesHtml(){
+    var r = rates();
+    var h = '<div class="mbl-heat-head"><div class="mbl-sr-title"><i class="fas fa-chart-line"></i> Safety Performance Rates</div><div class="mbl-heat-meta">';
+    [['all','Project to date'],['365','Last 12 months'],['90','Last 3 months']].forEach(function(p){
+      h += '<button type="button" class="mbl-sr-chip'+(rtPeriod===p[0]?' active':'')+'" onclick="mblRatesSet(\''+p[0]+'\')">'+p[1]+'</button>';
+    });
+    h += '</div></div><div class="mbl-rt-grid">';
+    function tile(name, full, val, basis, detail, count, unit){
+      var v = val == null ? '—' : val.toFixed(2);
+      var tag = val == null ? '' : (count === 0 ? '<span class="mbl-rt-tag ok">Zero</span>' : '<span class="mbl-rt-tag bad">'+count+' '+(unit||'case')+(count===1?'':'s')+'</span>');
+      return '<div class="mbl-rt-tile"><div class="mbl-rt-name">'+name+tag+'</div><div class="mbl-rt-full">'+full+'</div>'
+        + '<div class="mbl-rt-val">'+v+'</div><div class="mbl-rt-basis">'+basis+'</div><div class="mbl-rt-detail">'+detail+'</div></div>';
+    }
+    var mhTxt = Math.round(r.mh).toLocaleString()+' manhours';
+    h += tile('LTIFR','Lost Time Injury Frequency Rate', r.ltifr, 'per 1,000,000 manhours', r.lti+' lost-time injur'+(r.lti===1?'y':'ies')+' · '+mhTxt, r.lti);
+    h += tile('TRIR','Total Recordable Incident Rate', r.trir, 'per 200,000 manhours', r.rec+' recordable case'+(r.rec===1?'':'s')+' · '+mhTxt, r.rec);
+    h += tile('Severity Rate','Days lost to injury', r.sr, 'days lost per 200,000 manhours', r.days+' day'+(r.days===1?'':'s')+' lost · '+mhTxt, r.days, 'day');
+    h += '</div>';
+    if(!r.mh) h += '<div class="mbl-heat-ban"><i class="fas fa-circle-info"></i> No manhours recorded in this period, so the rates cannot be calculated.</div>';
+    h += '<div class="mbl-sr-note">From the Incident Tracker and daily manhours. Lost-time injury: LTI marked Yes, or days lost. Recordable: lost-time, restricted work, medical treatment or fatality (first aid and near misses are not counted). Each injured person counts as one case.</div>';
+    return h;
+  }
+  function paintRates(){ var el = document.getElementById('mblRatesPanel'); if(el) el.innerHTML = ratesHtml(); }
+  window.mblRatesSet = function(p){ rtPeriod = p; paintRates(); };
+  window.mblSafetyRateKPIs = function(){ var keep = rtPeriod; rtPeriod = 'all'; var r = rates(); rtPeriod = keep; return r; };
+
+  /* ---------- Place the panels on the Overview page ---------- */
   function mount(){
     if(typeof currentCategory !== 'undefined' && currentCategory !== 'overview') return;
     var area = document.getElementById('contentArea');
@@ -13133,6 +13196,10 @@ function mblEnhanceOverviewHtml(){
     var safe = area.querySelector('.kpi-grid > .kpi-safe-flip');
     if(safe) safe.parentNode.insertBefore(hp, safe.nextSibling);
     else area.insertBefore(hp, area.firstChild);
+    var rp = document.getElementById('mblRatesPanel');
+    if(!rp){ rp = document.createElement('div'); rp.id = 'mblRatesPanel'; rp.className = 'glass-card mbl-heat mbl-rates'; }
+    hp.parentNode.insertBefore(rp, hp.nextSibling);
+    try{ paintRates(); }catch(e){ console.warn('rates', e); }
     var sp = document.getElementById('mblHotspotPanel');
     if(!sp){ sp = document.createElement('div'); sp.id = 'mblHotspotPanel'; sp.className = 'glass-card mbl-hotspots'; }
     var extras = document.getElementById('mblOverviewExtras');
