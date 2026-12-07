@@ -122,8 +122,22 @@ html,body{height:100%;width:100%;font-family:'Inter','Segoe UI',system-ui,sans-s
 .content-area::-webkit-scrollbar{width:6px;}
 .content-area::-webkit-scrollbar-thumb{background:rgba(255,255,255,0.12);border-radius:4px;}
 .kpi-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:16px;margin-bottom:24px;}
-@media (min-width:1280px){.kpi-grid.kpi-grid-ti{grid-template-columns:repeat(6,minmax(0,1fr));}}
-@media (min-width:700px) and (max-width:1279px){.kpi-grid.kpi-grid-ti{grid-template-columns:repeat(3,minmax(0,1fr));}}
+/* Training & Induction panels */
+.mbl-ti-panel{border:1px solid var(--t-border, rgba(0,0,0,.1));border-radius:18px;padding:16px 16px 0;margin-bottom:20px;}
+.mbl-ti-head{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:0 2px 14px;}
+.mbl-ti-title{font-size:17px;font-weight:700;color:var(--t-title-color, var(--text-primary));display:flex;align-items:center;gap:8px;}
+.mbl-ti-title i{color:var(--t-accent, #00897b);}
+.mbl-ti-meta{font-size:12.5px;color:var(--t-text-2, var(--text-muted));}
+.mbl-ti-rec{margin-left:auto;}
+.mbl-ti-panel .kpi-grid{margin-bottom:16px;}
+.mbl-ti-panel .chart-grid{margin-bottom:16px;}
+@media (min-width:1100px){.mbl-ti-panel .kpi-grid.mbl-ti-kpis{grid-template-columns:repeat(4,minmax(0,1fr));}
+  .mbl-ti-panel .chart-grid.mbl-ti-charts{grid-template-columns:repeat(3,minmax(0,1fr)) !important;}}
+.mbl-ti-reclabel{align-self:center;font-size:12px;color:var(--t-text-2, var(--text-muted));margin-right:6px;}
+#mblTiRecSel{margin-right:8px;min-width:190px;}
+body[data-theme="dashgreen"] .mbl-ti-panel{border-color:rgba(238,246,239,.2);}
+body[data-theme="dashgreen"] .mbl-ti-title,body[data-theme="dashgreen"] .mbl-ti-meta{color:#eef6ef;}
+body[data-theme="dashgreen"] .mbl-ti-title i{color:#8fdc6e;}
 .kpi-card{background:var(--glass-bg);backdrop-filter:blur(var(--blur));-webkit-backdrop-filter:blur(var(--blur));border:1px solid var(--glass-border);border-radius:var(--radius);padding:20px;transition:all 0.8s ease;position:relative;overflow:hidden;}
 .kpi-card::before{content:'';position:absolute;top:0;left:0;right:0;height:3px;background:var(--card-accent,var(--accent-cyan));border-radius:var(--radius) var(--radius) 0 0;opacity:0.8;}
 .kpi-card:hover{background:var(--glass-bg-hover);border-color:var(--glass-border-bright);transform:translateY(-2px);box-shadow:var(--shadow);}
@@ -4390,9 +4404,13 @@ function renderCategory(cat){
   const area = document.getElementById('contentArea');
   Object.values(charts).forEach(c => c.destroy && c.destroy()); charts = {};
   let html = '';
-  
+  const tiPage = cat.key === 'training';
+  if(tiPage){
+    currentSubKey = (window.mblTiRecords === 'training') ? 'training' : 'induction';
+    html += mblTiPanelHtml('induction', cat.color) + mblTiPanelHtml('training', cat.color);
+  } else
   html += buildCategoryKPIs(cat, currentSubKey);
-  if(cat.sub.length > 1){
+  if(!tiPage && cat.sub.length > 1){
     html += '<div class="sub-tabs">';
     cat.sub.forEach((sk, i) => {
       const d = APP_DATA[sk];
@@ -4403,18 +4421,25 @@ function renderCategory(cat){
     html += '</div>';
   }
   html += '<div id="top3ObserversSection" class="obs-leaderboard-section"></div>';
-  html += '<div class="chart-grid" id="catCharts"></div>';
+  if(!tiPage) html += '<div class="chart-grid" id="catCharts"></div>';
   html += '<div id="incBodyMapSection"></div>';
   html += '<div id="incPhotoFramesSection"></div>';
-  html += '<div class="glass-card animate-in">';
+  html += '<div class="glass-card animate-in"' + (tiPage ? ' id="mblTiExplorer"' : '') + '>';
   html += '<div class="card-header"><div class="card-title"><i class="fas fa-filter"></i> Data Explorer</div>';
-  html += '<div class="card-actions"><button class="header-btn" onclick="showExportFormatChoice(\'dashboard\')"><i class="fas fa-file-export"></i> Export</button></div></div>';
+  html += '<div class="card-actions">';
+  if(tiPage){
+    html += '<label class="mbl-ti-reclabel" for="mblTiRecSel">Records</label><select id="mblTiRecSel" class="filter-select" onchange="mblTiShowRecords(this.value)">'
+      + '<option value="induction"' + (currentSubKey === 'induction' ? ' selected' : '') + '>Induction log (' + ((APP_DATA.induction && APP_DATA.induction.rows || []).length).toLocaleString() + ')</option>'
+      + '<option value="training"' + (currentSubKey === 'training' ? ' selected' : '') + '>Training tracker (' + ((APP_DATA.training && APP_DATA.training.rows || []).length).toLocaleString() + ')</option></select>';
+  }
+  html += '<button class="header-btn" onclick="showExportFormatChoice(\'dashboard\')"><i class="fas fa-file-export"></i> Export</button></div></div>';
   /* Incident photo frames live after charts (see renderIncPhotoFrames) — not inside Data Explorer */
   html += '<div class="filters-bar" id="filtersBar"></div>';
   html += '<div class="table-container" id="tableContainer"></div>';
   html += '<div class="pagination" id="paginationBar"></div></div>';
   area.innerHTML = html;
-  buildCategoryCharts(cat, currentSubKey);
+  if(tiPage) setTimeout(() => { mblTiBuildCharts('induction', APP_DATA.induction || {rows: []}); mblTiBuildCharts('training', APP_DATA.training || {rows: []}); }, 100);
+  else buildCategoryCharts(cat, currentSubKey);
   if(typeof renderIncPhotoFrames === 'function') renderIncPhotoFrames(currentSubKey);
   renderSubData(currentSubKey);
 }
@@ -4486,47 +4511,90 @@ function mblTiDate(v){
   const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(v == null ? '' : v));
   return m ? new Date(+m[1], +m[2] - 1, +m[3]) : null;
 }
-/* Overall Training & Induction cards — shown on both tabs */
-function mblTrainingOverallKPIs(color){
-  const ind = (APP_DATA.induction && APP_DATA.induction.rows) || [];
-  const tr = (APP_DATA.training && APP_DATA.training.rows) || [];
-  const now = new Date();
-  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-  const mStart = new Date(today.getFullYear(), today.getMonth(), 1);
-  const pmStart = new Date(today.getFullYear(), today.getMonth() - 1, 1);
-  const wkStart = new Date(today.getTime() - 6 * 86400000);
-  let month = 0, prevMonth = 0, week = 0;
+/* Training & Induction page: one panel for Induction, one for Training.
+   Each panel has its own KPI cards and charts (no tab switch). */
+function mblTiPanelKPIs(sk, color){
+  const rows = (APP_DATA[sk] && APP_DATA[sk].rows) || [];
+  const sub = (t) => '<div class="kpi-sub" style="color:var(--text-muted);font-size:11.5px;margin-top:4px;line-height:1.35">' + t + '</div>';
+  const card = (label, value, icon, note) => kpiCard(label, value, color, icon).replace(/<\/div>$/, sub(note) + '</div>');
   const comps = {};
-  ind.forEach(r => {
-    const dt = mblTiDate(r['Date']);
-    if(dt){
+  rows.forEach(r => { const c = mblTiCompany(r['Company']); if(c) comps[c] = 1; });
+  let html = '';
+  if(sk === 'induction'){
+    const now = new Date();
+    const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+    const mStart = new Date(today.getFullYear(), today.getMonth(), 1);
+    const pmStart = new Date(today.getFullYear(), today.getMonth() - 1, 1);
+    const wkStart = new Date(today.getTime() - 6 * 86400000);
+    let month = 0, prevMonth = 0, week = 0;
+    rows.forEach(r => {
+      const dt = mblTiDate(r['Date']);
+      if(!dt) return;
       if(dt >= mStart && dt <= today) month++;
       else if(dt >= pmStart && dt < mStart) prevMonth++;
       if(dt >= wkStart && dt <= today) week++;
-    }
-    const c = mblTiCompany(r['Company']); if(c) comps[c] = 1;
-  });
-  const trainees = tr.filter(r => String(r['Employee Name'] || '').trim() || String(r['ID/Iqama'] || '').trim()).length;
-  const mon = (dt) => dt.toLocaleString('en-GB', {month: 'short', year: 'numeric'});
-  const day = (dt) => dt.toLocaleString('en-GB', {day: 'numeric', month: 'short'});
-  const sub = (t) => '<div class="kpi-sub" style="color:var(--text-muted);font-size:11.5px;margin-top:4px;line-height:1.35">' + t + '</div>';
-  const card = (label, value, icon, note) => kpiCard(label, value, color, icon).replace(/<\/div>$/, sub(note) + '</div>');
-  let html = '';
-  html += card('People Inducted', ind.length, 'fa-clipboard-check', 'All time, induction log');
-  html += card('This Month', month, 'fa-calendar-alt', 'Inducted in ' + mon(today) + '<br>' + mon(pmStart) + ': ' + prevMonth.toLocaleString());
-  html += card('Last 7 Days', week, 'fa-calendar-week', 'Inducted ' + day(wkStart) + ' – ' + day(today));
-  html += card('Trainees', trainees, 'fa-user-graduate', 'Task training tracker');
-  html += card('Training Hours', (trainees * 2).toLocaleString(), 'fa-clock', '2 hours per trainee');
-  html += card('Companies', Object.keys(comps).length, 'fa-building', 'Inducted, name variants merged');
+    });
+    const mon = (dt) => dt.toLocaleString('en-GB', {month: 'short', year: 'numeric'});
+    const day = (dt) => dt.toLocaleString('en-GB', {day: 'numeric', month: 'short'});
+    html += card('People Inducted', rows.length, 'fa-clipboard-check', 'All time, induction log');
+    html += card('This Month', month, 'fa-calendar-alt', 'Inducted in ' + mon(today) + '<br>' + mon(pmStart) + ': ' + prevMonth.toLocaleString());
+    html += card('Last 7 Days', week, 'fa-calendar-week', 'Inducted ' + day(wkStart) + ' – ' + day(today));
+    html += card('Companies', Object.keys(comps).length, 'fa-building', 'Inducted, name variants merged');
+  } else {
+    const trainees = rows.filter(r => String(r['Employee Name'] || '').trim() || String(r['ID/Iqama'] || '').trim()).length;
+    const topics = Object.keys(countBy(rows, 'Training Topic')).length;
+    html += card('Trainees', trainees, 'fa-user-graduate', 'Task training tracker');
+    html += card('Training Hours', (trainees * 2).toLocaleString(), 'fa-clock', '2 hours per trainee');
+    html += card('Training Topics', topics, 'fa-book', 'Different courses delivered');
+    html += card('Companies', Object.keys(comps).length, 'fa-building', 'Trained, name variants merged');
+  }
   return html;
+}
+function mblTiPanelHtml(sk, color){
+  const d = APP_DATA[sk] || {rows: []};
+  const n = (d.rows || []).length;
+  const isInd = sk === 'induction';
+  let h = '<section class="mbl-ti-panel animate-in" id="mblTiPanel_' + sk + '">';
+  h += '<div class="mbl-ti-head"><div class="mbl-ti-title"><i class="fas ' + (isInd ? 'fa-clipboard-check' : 'fa-graduation-cap') + '"></i> ' + (isInd ? 'Induction' : 'Training') + '</div>';
+  h += '<div class="mbl-ti-meta">' + (isInd ? 'Induction log' : 'Task training tracker') + ' · ' + n.toLocaleString() + ' records</div>';
+  h += '<button class="header-btn mbl-ti-rec" onclick="mblTiShowRecords(\'' + sk + '\')"><i class="fas fa-table"></i> View records</button></div>';
+  h += '<div class="kpi-grid mbl-ti-kpis" id="kpiGrid_' + sk + '">' + mblTiPanelKPIs(sk, color) + '</div>';
+  h += '<div class="chart-grid mbl-ti-charts">';
+  if(isInd){
+    h += chartCard('cc_ind_company', 'Induction by Company', 'fa-chart-pie');
+    h += chartCard('cc_ind_project', 'By Project', 'fa-chart-bar');
+    h += chartCard('cc_ind_month', 'By Month', 'fa-calendar');
+  } else {
+    h += chartCard('cc_tr_topic', 'Training Topics', 'fa-chart-bar');
+    h += chartCard('cc_tr_area', 'By Area', 'fa-chart-pie');
+    h += chartCard('cc_tr_company', 'Trainees by Company', 'fa-building');
+  }
+  return h + '</div></section>';
+}
+function mblTiBuildCharts(sk, d){
+  if(sk === 'induction') buildIndDetailCharts(d);
+  else buildTrainDetailCharts(d);
+}
+/* Which list the Data Explorer shows on this page (default: induction log) */
+window.mblTiRecords = window.mblTiRecords || 'induction';
+function mblTiShowRecords(sk){
+  window.mblTiRecords = sk;
+  currentSubKey = sk; currentPage = 1; sortCol = null; sortDir = 'asc'; currentFilters = {};
+  const sel = document.getElementById('mblTiRecSel'); if(sel) sel.value = sk;
+  // a filter may have narrowed the other panel: restore it
+  ['induction', 'training'].forEach(k => {
+    const g = document.getElementById('kpiGrid_' + k);
+    if(g) g.innerHTML = mblTiPanelKPIs(k, '#00897b');
+    if(APP_DATA[k]) mblTiBuildCharts(k, APP_DATA[k]);
+  });
+  const badge = document.getElementById('filterLiveBadge'); if(badge) badge.remove();
+  renderSubData(sk);
+  const ex = document.getElementById('mblTiExplorer');
+  if(ex && window.event && window.event.type === 'click') ex.scrollIntoView({behavior: 'smooth', block: 'start'});
 }
 
 function buildCategoryKPIs(cat, activeSubKey){
   let html = '<div class="kpi-grid" id="kpiGrid">';
-  if(cat && cat.key === 'training'){
-    html = '<div class="kpi-grid kpi-grid-ti" id="kpiGrid">' + mblTrainingOverallKPIs(cat.color);
-    return html + '</div>';
-  }
   const subKeys = activeSubKey ? [activeSubKey] : cat.sub;
   subKeys.forEach(sk => {
     const d = APP_DATA[sk]; if(!d) return;
@@ -5362,6 +5430,10 @@ function buildIndDetailCharts(d){
 }
 
 function buildTrainDetailCharts(d){
+  const tc = {};
+  (d.rows||[]).forEach(r => { const c = mblTiCompany(r['Company']); if(c) tc[c] = (tc[c]||0) + 1; });
+  const tcl = Object.keys(tc).sort((a,b)=>tc[b]-tc[a]).slice(0,10);
+  if(document.getElementById('cc_tr_company')) makeChart('cc_tr_company','bar',{labels:tcl,datasets:[{label:'Trainees',data:tcl.map(l=>tc[l]),backgroundColor:tcl.map((_,i)=>PALETTE[i%PALETTE.length]+'cc'),borderWidth:1,borderRadius:6}]},{indexAxis:'y',plugins:{legend:{display:false}}});
   const topic = countBy(d.rows,'Training Topic');
   const topicLabels = Object.keys(topic).sort((a,b)=>topic[b]-topic[a]);
   makeChart('cc_tr_topic','bar',{labels:topicLabels,datasets:[{label:'Count',data:topicLabels.map(l=>topic[l]),backgroundColor:topicLabels.map((_,i)=>PALETTE[i%PALETTE.length]+'cc'),borderWidth:1,borderRadius:6}]},{indexAxis:'y',plugins:{legend:{display:false}}});
@@ -5588,6 +5660,14 @@ function mblRefreshCategoryDashboard(sk, filteredRows){
   var temp = { key: sk, label: orig.label, headers: orig.headers, rows: filteredRows, total_rows: filteredRows.length, color: orig.color };
   var prev = APP_DATA[sk];
   APP_DATA[sk] = temp;
+  if(cat.key === 'training' && (sk === 'training' || sk === 'induction')){
+    try {
+      var pg = document.getElementById('kpiGrid_' + sk);
+      if(pg) pg.innerHTML = mblTiPanelKPIs(sk, cat.color);
+      mblTiBuildCharts(sk, temp);
+    } finally { APP_DATA[sk] = prev; }
+    return;
+  }
   try {
     var kpiContainer = document.getElementById('kpiGrid');
     if(kpiContainer && typeof buildCategoryKPIs === 'function'){
