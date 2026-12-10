@@ -3732,6 +3732,8 @@ CATEGORIES.push({"key": "audit_trail", "label": "AUDIT TRAIL", "icon": "fa-histo
 CATEGORIES.push({"key": "hse_overtime", "label": "HSE OVERTIME", "icon": "fa-clock", "color": "#ffb74d", "sub": ["hse_overtime"]});
 (function(){ var i = CATEGORIES.findIndex(function(c){ return c.key === "hse_team"; });
   CATEGORIES.splice(i >= 0 ? i + 1 : CATEGORIES.length, 0, {"key": "org_chart", "label": "ORGANIZATION CHART", "icon": "fa-sitemap", "color": "#5b8fd1", "sub": ["org_chart"]}); })();
+(function(){ var i = CATEGORIES.findIndex(function(c){ return c.key === "org_chart"; });
+  CATEGORIES.splice(i >= 0 ? i + 1 : CATEGORIES.length, 0, {"key": "hse_records", "label": "HSE TEAM RECORDS", "icon": "fa-folder-open", "color": "#4fa3a5", "sub": ["hse_records"]}); })();
 FILE_MAP["drills"] = "HSE_Drills_and_Campaigns_Tracker_FY2026.xlsx";
 </script>
 <script>
@@ -3773,6 +3775,8 @@ function buildSidebar(){
       totalRows = (APP_DATA.clinic && (APP_DATA.clinic.total_rows || (APP_DATA.clinic.rows||[]).length)) || 0;
     } else if(cat.key === "audit_trail"){
       totalRows = 0;
+    } else if(cat.key === "hse_records"){
+      totalRows = (typeof window.mblRecordsCount === "function") ? window.mblRecordsCount() : 0;
     } else if(cat.key === "org_chart"){
       totalRows = (typeof window.mblOrgCount === "function") ? window.mblOrgCount() : 0;
     } else if(cat.key === "hse_overtime"){
@@ -3871,6 +3875,11 @@ function navigateToCore(key){
     document.getElementById('headerTitle').textContent = 'AUDIT TRAIL';
     document.getElementById('headerSubtitle').textContent = 'Who changed what · Timestamped log';
     if(typeof renderAuditTrailPage === 'function') renderAuditTrailPage();
+  } else if(key === 'hse_records'){
+    Object.values(charts).forEach(c => c.destroy && c.destroy()); charts = {};
+    document.getElementById('headerTitle').textContent = 'HSE TEAM RECORDS';
+    document.getElementById('headerSubtitle').textContent = 'Team details · Rental overtime · Weekly roster · PTW calendar · Export PDF, Word, Excel & PowerPoint';
+    if(typeof renderHseRecordsPage === 'function') renderHseRecordsPage();
   } else if(key === 'org_chart'){
     Object.values(charts).forEach(c => c.destroy && c.destroy()); charts = {};
     document.getElementById('headerTitle').textContent = 'ORGANIZATION CHART';
@@ -11404,7 +11413,8 @@ async function mblPublishLive(){
       medicalTeam: (function(){ try{ return JSON.parse(mblLS.getItem('MBL_MEDICAL_TEAM_V1')||'[]'); }catch(e){ return []; } })(),
       medicalPhotos: medPhotos,
       hseOvertime: (function(){ try{ if(typeof otLoad==='function') otLoad(); return Array.isArray(hseOvertimeData)?hseOvertimeData:[]; }catch(e){ return []; } })(),
-      orgChart: (function(){ try{ return (typeof window.mblOrgPayload==='function') ? window.mblOrgPayload() : null; }catch(e){ return null; } })()
+      orgChart: (function(){ try{ return (typeof window.mblOrgPayload==='function') ? window.mblOrgPayload() : null; }catch(e){ return null; } })(),
+      hseRecords: (function(){ try{ return (typeof window.mblRecordsPayload==='function') ? window.mblRecordsPayload() : null; }catch(e){ return null; } })()
     };
     Object.keys(APP_DATA).forEach(function(k){
       var src = APP_DATA[k] || {};
@@ -11521,6 +11531,9 @@ async function mblLoadLiveData(){
         try{ await medPutPhoto(medKeys[mi], d.medicalPhotos[medKeys[mi]]); }catch(e){}
       }
     }
+
+    // Apply HSE Team Records
+    if(d.hseRecords){ try{ if(typeof window.mblRecordsApplyLive==='function') window.mblRecordsApplyLive(d.hseRecords); }catch(e){} }
 
     // Apply Organization Chart
     if(d.orgChart){ try{ if(typeof window.mblOrgApplyLive==='function') window.mblOrgApplyLive(d.orgChart); }catch(e){} }
@@ -15737,7 +15750,10 @@ window.__mblInited = false;
   }
 
   /* ---------- exports ---------- */
-  function fileBase(){ return 'MBL_HSE_Organization_Chart_' + new Date().toISOString().slice(0,10); }
+  function fileBase(){
+    var d = new Date(), m = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][d.getMonth()];
+    return 'MBL HSE Organization Chart ' + (d.getDate()<10?'0':'') + d.getDate() + ' ' + m + ' ' + d.getFullYear();
+  }
   function hexRGB(h){ return [parseInt(h.slice(0,2),16), parseInt(h.slice(2,4),16), parseInt(h.slice(4,6),16)]; }
   function getJsPDF(W, H){
     var holder = document.createElement('div');
@@ -15845,6 +15861,8 @@ window.__mblInited = false;
     }).catch(function(e){ console.error(e); showToast('Could not build the PowerPoint: '+(e && e.message || e),'error'); });
   }
 
+  // shared with the HSE Team Records page
+  window.MBL_ASSETS = {logoMBL: LOGO_MBL, logoPAC: LOGO_PAC, logoTAS: LOGO_TAS, fontR: FONT_R, fontB: FONT_B, ensureFont: ensureFont};
   // test hook: same layout the exports use
   window.mblOrgLayout = function(){ return orgLayout(orgLoad()); };
   window.renderOrgChartPage = renderOrgChartPage;
@@ -15870,5 +15888,984 @@ window.__mblInited = false;
 </script>
 
 <!-- ORG CHART END -->
+<!-- HSE RECORDS START -->
+<style id="mbl-records-css">
+/* ===== HSE TEAM RECORDS PAGE ===== */
+.rec-wrap{display:flex;flex-direction:column;gap:16px;}
+.rec-tabs{display:flex;flex-wrap:wrap;gap:6px;padding:6px !important;}
+.rec-tab{height:36px;padding:0 14px;border-radius:9px;border:1px solid transparent;background:transparent;color:var(--text-secondary);font-size:13px;font-weight:600;cursor:pointer;font-family:inherit;display:inline-flex;align-items:center;gap:8px;}
+.rec-tab:hover{color:var(--text-primary);border-color:var(--glass-border);}
+.rec-tab.on{background:rgba(var(--accent-rgb),.14);border-color:rgba(var(--accent-rgb),.4);color:var(--text-primary);}
+.rec-tab .wk{font-size:10.5px;font-weight:700;padding:1px 6px;border-radius:6px;background:rgba(var(--accent-rgb),.16);color:var(--text-primary);}
+.rec-bar{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;padding:14px 18px !important;}
+.rec-bar h3{margin:0;font-size:15px;font-weight:700;color:var(--text-primary);}
+.rec-bar .meta{font-size:12px;color:var(--text-secondary);margin-top:3px;}
+.rec-week{display:flex;align-items:center;gap:6px;flex-wrap:wrap;}
+.rec-week .lbl{min-width:190px;text-align:center;font-size:13.5px;font-weight:700;color:var(--text-primary);}
+.rec-week input[type=date]{height:34px;border-radius:8px;border:1px solid var(--glass-border);background:var(--glass-bg);color:var(--text-primary);padding:0 8px;font-family:inherit;font-size:12.5px;}
+.rec-sub{display:flex;gap:6px;}
+.rec-card{padding:14px !important;overflow:hidden;}
+.rec-scale{position:relative;}
+.rec-sheet{transform-origin:0 0;position:absolute;left:0;top:0;background:#fff;padding:14px;border:1px solid #E1E6EB;}
+.rec-tbl{border-collapse:collapse;table-layout:fixed;color:#000;}
+.rec-tbl td{padding:1px 5px;vertical-align:middle;white-space:pre-wrap;overflow:hidden;line-height:1.2;}
+.rec-tbl tr.ref{cursor:pointer;}
+.rec-edit .rec-tbl tr.ref:hover td{box-shadow:inset 0 0 0 9999px rgba(43,93,138,.08);}
+.rec-empty{padding:28px 18px;text-align:center;color:var(--text-secondary);font-size:13px;}
+.rec-empty b{display:block;color:var(--text-primary);font-size:15px;margin-bottom:6px;}
+.rec-empty .org-actions{justify-content:center;margin-top:14px;}
+.rec-hint{font-size:12px;color:var(--text-secondary);padding:0 4px;}
+.rec-radio{display:flex;flex-direction:column;gap:8px;}
+.rec-radio label{display:flex;align-items:center;gap:10px;padding:10px 12px;border:1px solid var(--glass-border);border-radius:9px;cursor:pointer;font-size:13px;color:var(--text-primary);}
+.rec-radio input{accent-color:#2B5D8A;}
+.rec-fmt{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;}
+.rec-fmt button{height:64px;border-radius:10px;border:1px solid var(--glass-border);background:var(--glass-bg);color:var(--text-primary);font-size:12.5px;font-weight:600;cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;font-family:inherit;}
+.rec-fmt button:hover{border-color:rgba(var(--accent-rgb),.5);}
+.rec-fmt button i{font-size:18px;}
+@media (max-width:640px){ .rec-fmt{grid-template-columns:repeat(2,1fr);} .rec-week .lbl{min-width:0;width:100%;order:-1;} }
+</style>
+<script>
+/* ===== HSE TEAM RECORDS =====
+   Five documents the HSE team keeps up to date (personnel details, rental overtime,
+   rental technical data, weekly overtime roster, PTW coverage calendar). Each one is
+   built as a grid (rows, merged cells, fills, borders) that mirrors its Excel template;
+   the same grid is drawn on screen and written to PDF, Word, Excel and PowerPoint. */
+(function(){
+  var KEY = 'MBL_HSE_RECORDS_V1';
+  var MON = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+  var MONTH = ['January','February','March','April','May','June','July','August','September','October','November','December'];
+  var DAY = ['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'];
+  var rec = null, undo = [], tab = 'details', rosterSub = 'weekly', weekKey = null;
+
+  function esc(t){ return String(t==null?'':t).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
+  function isAdm(){ try{ return !!(window.isAdmin || (typeof isAdmin!=='undefined' && isAdmin)); }catch(e){ return false; } }
+  function toast(m,t){ try{ showToast(m,t||'info'); }catch(e){} }
+  function clean(s){ return String(s==null?'':s).replace(/\s+/g,' ').trim(); }
+  /** File and sheet names: no dashes, underscores or other separators. */
+  function cleanName(s){ return String(s||'').replace(/[\-_–—\/\\:*?"<>|.,()\[\]]+/g,' ').replace(/\s+/g,' ').trim(); }
+  function pad(n){ return (n<10?'0':'')+n; }
+  function ymd(d){ return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate()); }
+  function parse(k){ var p = k.split('-'); return new Date(+p[0], +p[1]-1, +p[2], 12); }
+  function addDays(d,n){ var x = new Date(d); x.setDate(x.getDate()+n); return x; }
+  function satOf(d){ var x = new Date(d); x.setHours(12,0,0,0); x.setDate(x.getDate() - ((x.getDay()+1)%7)); return x; }
+  function dShort(d){ return pad(d.getDate())+' '+MON[d.getMonth()]+' '+d.getFullYear(); }
+  function dLong(d){ return pad(d.getDate())+' '+MONTH[d.getMonth()].toUpperCase()+' '+d.getFullYear(); }
+  function dDash(d){ return pad(d.getDate())+'-'+MON[d.getMonth()]+'-'+d.getFullYear(); }
+  function weekLabel(k){ var a = parse(k), b = addDays(a,6);
+    return pad(a.getDate())+' '+MON[a.getMonth()]+(a.getFullYear()!==b.getFullYear()?' '+a.getFullYear():'')+' to '+dShort(b); }
+  function phone05(p){ var d = String(p||'').replace(/\D/g,''); if(d.indexOf('966')===0) d = '0'+d.slice(3); if(d.length===9 && d.charAt(0)==='5') d = '0'+d; return d || String(p||''); }
+
+  /* ---------- seed data (from the five Excel files) ---------- */
+  function seed(){
+    function D(name,position,idType,idNo,contact,shift,location,sponsor){ return {name:name,position:position,idType:idType,idNo:idNo,contact:contact,shift:shift,location:location,sponsor:sponsor}; }
+    var mbl = [
+      D('Mansour Mufti','HSSE Manager','MBL ID','13900','m.mufti@mbl.com.sa','Day','ALL ASP','MBL'),
+      D('Amr Abushal','Environment Manager','MBL ID','15569','a.abushal@mbl.com.sa','Day','ALL ASP','MBL'),
+      D('Nabi Amin','HSE Document Controller','MBL ID','17067','+966 53 041 7985','Day','ALL ASP','MBL'),
+      D('Hassan Marar','Sr. Safety Officer','MBL ID','15501','+966 54 931 7348','Day','ALL ASP','MBL'),
+      D('Mohammed Alhumud','Sr. Safety Officer','MBL ID','15459','+966 53 696 6970','Day','ALL ASP','MBL'),
+      D('Majed Sameer','Safety Officer','MBL ID','13754','+966 55 931 4491','Day','BENTLER','MBL'),
+      D('Ahmed Saleh','Safety Officer','MBL ID','13736','+966 54 877 1382','Day','JAVIS','MBL'),
+      D('Usama Amin','Safety Officer','MBL ID','14470','+966 58 387 9627','Day','SHING YOUNG','MBL'),
+      D('Abdullah Alhzaea','Safety Officer','MBL ID','15113','+966 56 516 9671','Day','LEAR','MBL'),
+      D('Shaikh Amir','Safety Officer','MBL ID','13675','+966 54 205 6307','Night','ALL ASP','MBL'),
+      D('Javaid','Safety Officer','MBL ID','','053 049 6527','Night','ALL ASP','MBL'),
+      D('Marwan Saleim Alrefaei','Sr. Safety Officer','MBL ID','15230','053 935 7646','Day','ALL ASP','MBL')];
+    var rental = [
+      D('Zakir Ullah','Permit Coordinator','Iqama','2631279821','057 358 2293','Day','FANG XIN','Rental'),
+      D('Kabir Khan','Safety Officer','Iqama','2594311520','+966 50 842 1599','Night','FANG XIN','Rental'),
+      D('Ruman Ullah Khan','Safety Officer','Iqama','2621501051','+966 57 232 2342','Night','FANG XIN','Rental'),
+      D('Sharif Ullah','Safety Officer','Iqama','2595621422','+966 58 311 9782','Day','FANG XIN','Rental'),
+      D('Ajmaeel Shah','Safety Officer','Iqama','2589767181','+966 57 463 7088','Day','BENTLER','Rental'),
+      D('Malik Roheel','Safety Officer','Iqama','2639911292','+966 53 243 5478','Night','BENTLER','Rental'),
+      D('Muhammad Ilyas','Safety Officer','Iqama','2584892737','+966 56 114 7264','Day','JAVIS','Rental'),
+      D('Ezaz Rehman','Safety Officer','Iqama','2621574686','+966 53 126 7166','Night','JAVIS','Rental'),
+      D('Mansour Abo Alfadl','Safety Officer','Iqama','2556670426','+966 53 515 7600','Day','SHING YOUNG','Rental'),
+      D('Masood Khan','Safety Officer','Iqama','0578416582','+966 57 841 6582','Night','SHING YOUNG','Rental'),
+      D('Asif Bashir','Safety Officer','Iqama','2575299348','+966 53 255 6928','Day','LEAR','Rental'),
+      D('Imran Khan','Lifting Supervisor','Iqama','2358906747','059 058 2483','Day','BENTLER','Rental'),
+      D('Kamran Khan','Lifting Supervisor','Iqama','2343732547','059 495 9049','Night','BENTLER','Rental')];
+    function O(n,p,i,m,s){ return {name:n,position:p,iqama:i,mobile:m,shift:s}; }
+    var ot = [O('Muhammad Ilyas','HSE Officer','2584892737','0561147264','Day'),O('Ajmaeel Shah','HSE Officer','2589767181','0574637088','Day'),
+      O('Asif Bashir','HSE Officer','2575299348','0532556928','Day'),O('Mansour Abulfadl','HSE Officer','2595061181','0535157600','Day'),
+      O('Sharif Ullah','HSE Officer','2595621422','0583119782','Day'),O('Kabir Khan','HSE Officer','2594311520','0508421599','Night'),
+      O('Malik Roheel Jafar','HSE Officer','2639911292','0532435478','Night'),O('Ezaz Ur Rehman','HSE Officer','2621574686','0531267166','Night'),
+      O('Ruman Ullah Khan','HSE Officer','2610501051','0572322342','Night'),O('Masood Khan','HSE Officer','2573977705','0578416582','Night'),
+      O('Zakir Ullah','Permit Coordinator','2631279821','0573582293','Day')];
+    var emails = ['sardarilyas102@gmail.com','ajmaeelshah12@gmail.com','asif.bashir3268@gmail.com','abulfadimansour@gmail.com','sharifullah6636@gmail.com',
+      'kabir89442@gmail.com','awange.1590@gmail.com','ezazrehman19@gmail.com','romankhan774545@gmail.com','mk5700472@gmail.com'];
+    var tech = ot.slice(0,10).map(function(o,i){ return {name:o.name, position:o.position, iqama:o.iqama, mobile:o.mobile, email:emails[i]}; });
+    function G(name, rows){ return {name:name, rows:rows.map(function(r){ return {shift:r[0], name:r[1], role:r[2], assign:r[3], remarks:r[4]||''}; })}; }
+    var BIC = 'Building In-Charge';
+    var weekly = [
+      G('Fangxin',[['Day','Sardar Ilyas',BIC,'Fangxin'],['Night','Malik Roheel',BIC,'Fangxin']]),
+      G('LEAR',[['Day','Asif Bashir',BIC,'LEAR'],['Night','Ezaz Ur Rehman',BIC,'LEAR']]),
+      G('Jvis',[['Day','Sharif Ullah',BIC,'Jvis'],['Night','Roman',BIC,'Jvis']]),
+      G('Bentler',[['Day','Ajmaeel Shah',BIC,'Bentler'],['Night','Kabir',BIC,'Bentler']]),
+      G('Shin Young',[['Day','Mansour Aboalfdl',BIC,'Shin Young'],['Night','Masood',BIC,'Shin Young']]),
+      G('Overall / Common',[['Day','Nabi Amin','HSE DC','All Areas','Cross-building support'],['Day','Zakir Ullah','Permit Coordinator','All Areas','Cross-building support'],
+        ['Day','Sardar Habib','Lifting Supervisor','Overall Area','All lifting operations'],['Night','Amir Shaikh','Overall Supervisor','All Areas','Night Shift Overall'],
+        ['Night','Imran Khan','Lifting Supervisor','Overall Area','All lifting operations']])];
+    var friday = JSON.parse(JSON.stringify(weekly)); friday[5].rows = friday[5].rows.slice(0,2);
+    // PTW coverage calendar, October to December 2026 (rows the file had filled in)
+    var ptw = {};
+    function P(k, st, cov, rem){ ptw[k] = {status:st, coverage:cov, remarks:rem||''}; }
+    for(var d = new Date(2026,9,1,12); d <= new Date(2026,11,4,12); d = addDays(d,1)){
+      var k = ymd(d), base = ptwDefault(d);
+      if(k >= '2026-11-21' && k <= '2026-11-26') continue;      // left blank in the file
+      P(k, k <= '2026-10-09' ? 'COVERED' : 'TO CONFIRM', base.coverage, base.remarks);
+    }
+    ['2026-10-03','2026-10-10','2026-10-17'].forEach(function(k){ ptw[k].remarks = 'Weekly night-shift PTW starts'; });
+    return {v:1, updatedAt:'',
+      details:{title:'MBL ASP - HSE Team Organization Details', project:'Project ASP  |  Health, Safety, Security & Environment', month:'September 2026',
+        sections:[{name:'MBL HSE Personnel Roster', total:'Total MBL HSE Personnels', rows:mbl},{name:'Rental HSE Personnel', total:'Total Rental HSE Personnels', rows:rental}]},
+      ot:{title:'MBL ASP RENTAL HSE OVERTIME DETAILS', dayDuty:'07:00 AM - 04:00 PM', dayOT:'04:00 PM - 07:00 PM', nightDuty:'07:00 PM - 04:00 AM', nightOT:'04:00 AM - 07:00 AM', rows:ot},
+      tech:{title:'MBL ASP RENTAL HSE TECHNICAL DATA', rows:tech},
+      roster:{weeks:{'2026-11-28':{weekly:weekly, friday:friday}}},
+      ptw:{days:ptw}};
+  }
+  /** The weekly night-shift permit pattern: Saturday from 7 PM, nights to Thursday, Friday day and night. */
+  function ptwDefault(d){
+    var w = d.getDay();
+    if(w===6) return {status:'TO CONFIRM', coverage:'From 07:00 PM', remarks:''};
+    if(w===5){ var n = addDays(d,1); return {status:'TO CONFIRM', coverage:'Day Shift - Covered\nNight Shift - Covered', remarks:'Until '+pad(n.getDate())+' '+MON[n.getMonth()]+' Morning 7AM Covered'}; }
+    return {status:'TO CONFIRM', coverage:'Night shift', remarks:''};
+  }
+  function ptwDay(k){ var v = rec.ptw.days[k]; return v ? v : ptwDefault(parse(k)); }
+
+  function valid(d){ return d && d.details && d.ot && d.tech && d.roster && d.ptw; }
+  function load(){
+    if(rec) return rec;
+    try{ var r = JSON.parse(mblLS.getItem(KEY)||'null'); if(valid(r)) rec = r; }catch(e){}
+    if(!rec) rec = seed();
+    return rec;
+  }
+  function save(detail){
+    rec.updatedAt = new Date().toISOString();
+    try{ mblLS.setItem(KEY, JSON.stringify(rec)); }catch(e){ toast('Could not save on this device (storage full?)','error'); }
+    try{ if(detail && typeof mblAudit==='function') mblAudit('HSE team records', detail); }catch(e){}
+    try{ if(typeof buildSidebar==='function') buildSidebar(); }catch(e){}
+  }
+  function snap(){ undo.push(JSON.stringify(rec)); if(undo.length>40) undo.shift(); }
+  function commit(detail){ save(detail); render(); }
+  window.mblRecordsPayload = function(){ return load(); };
+  window.mblRecordsCount = function(){ var r = load(); return r.details.sections.reduce(function(n,s){ return n + s.rows.length; }, 0); };
+  window.mblRecordsApplyLive = function(d){
+    if(!valid(d)) return;
+    var local = null; try{ local = JSON.parse(mblLS.getItem(KEY)||'null'); }catch(e){}
+    if(valid(local) && (local.updatedAt||'') > (d.updatedAt||'')) return;
+    rec = d; try{ mblLS.setItem(KEY, JSON.stringify(d)); }catch(e){}
+    try{ if(typeof currentCategory!=='undefined' && currentCategory==='hse_records') render(); }catch(e){}
+  };
+
+  /* ---------- grid builders (one per document) ---------- */
+  var BLACK = '000000';
+  function st(o){ return Object.assign({sz:11, al:'l', bd:false, color:BLACK, b:false, fill:null, wrap:true}, o||{}); }
+  function C(v, s, span){ return {v:v, s:s, span:span||1}; }
+  function row(h, cells, extra){ return Object.assign({h:h, cells:cells}, extra||{}); }
+
+  function gridDetails(){
+    var d = rec.details, F = 'Arial', PEACH = 'FDE9D9', ROW = 'F5F5F5';
+    var none = st({sz:10}), head = st({sz:10, b:true, al:'c', bd:true, fill:PEACH}), bar = st({sz:11, b:true, bd:true, fill:PEACH});
+    var cell = st({sz:10, bd:true, fill:ROW}), cellC = st({sz:10, bd:true, fill:ROW, al:'c'});
+    var rows = [];
+    rows.push(row(30, [C('',none), C(d.title, st({sz:18, b:true}), 9)]));
+    rows.push(row(30, [C('',none), C(d.project + '  |  ' + d.month, st({sz:10}), 9)]));
+    var hdr = ['#','Name','Position','ID Type','ID / Iqama No.','Contact / Email','Shift','Location / Zone','Sponsor'];
+    d.sections.forEach(function(sec, si){
+      if(si>0){ rows.push(row(15, [C('',none,10)])); rows.push(row(15, [C('',none,10)])); }
+      rows.push(row(30, [C('',none), C('  '+sec.name, bar, 9)], {keep:1}));
+      rows.push(row(30, [C('',none)].concat(hdr.map(function(h){ return C(h, head); })), {keep:1}));
+      sec.rows.forEach(function(p, i){
+        rows.push(row(30, [C('',none), C(i+1,cellC), C(p.name,cell), C(p.position,cell), C(p.idType,cellC), C(p.idNo,cellC), C(p.contact,cell),
+          C(p.shift,cellC), C(p.location,cellC), C(p.sponsor,cellC)], {ref:{doc:'details', sec:si, i:i}}));
+      });
+      rows.push(row(30, [C('',none)].concat([0,1,2,3,4,5,6,7,8].map(function(){ return C('',cell); }))));
+      rows.push(row(30, [C('',none), C('  '+sec.total, bar, 3), C(sec.rows.length, st({sz:12, b:true, al:'c', bd:true, fill:PEACH})),
+        C('',bar), C('',bar), C('',bar), C('',bar), C('',bar)], {ref:{doc:'detailsTitles'}}));
+    });
+    return {name:'MBL Personnel', font:F, cols:[3,11.4,26,28.7,26,15.6,30.1,10,21.3,22.4], rows:rows, repeat:0, landscape:true};
+  }
+  function gridOT(){
+    var o = rec.ot, F = 'Calibri', GREY = '808080';
+    var head = st({b:true, al:'c', bd:true, fill:GREY, color:'FFFFFF'}), cell = st({al:'c', bd:true, fill:'FFFFFF'});
+    var rows = [row(55.5, [C(o.title, st({sz:18, b:true, al:'c', bd:true, fill:'FFFFFF'}), 8)], {ref:{doc:'otTitles'}})];
+    rows.push(row(30.75, ['S.No','Name','Position','Iqama Number','Mobile Number','Shift','Duty Hours (07 to 04 PM/AM)','Overtime Hours (04 to 07 PM/AM)'].map(function(h){ return C(h, head); })));
+    o.rows.forEach(function(p, i){
+      var night = /night/i.test(p.shift);
+      rows.push(row(20.1, [C(i+1,cell), C(p.name,cell), C(p.position,cell), C(p.iqama,cell), C(p.mobile,cell), C(p.shift,cell),
+        C(night ? o.nightDuty : o.dayDuty, cell), C(night ? o.nightOT : o.dayOT, cell)], {ref:{doc:'ot', i:i}}));
+    });
+    return {name:'Rental HSE Overtime Data', font:F, cols:[8,24,22,18,16,12,28,35.7], rows:rows, repeat:2, landscape:true,
+      logo:{src:(window.MBL_ASSETS||{}).logoMBL, w:169, h:71, x:10, y:1}};
+  }
+  function gridTech(){
+    var t = rec.tech, F = 'Calibri';
+    var head = st({b:true, al:'c', bd:true, fill:'808080', color:'FFFFFF'}), cell = st({al:'c', bd:true, fill:'FFFFFF'});
+    var rows = [row(30, [C(t.title, st({sz:14, b:true, al:'c', bd:true, fill:'595959', color:'FFFFFF'}), 6)], {ref:{doc:'techTitles'}})];
+    rows.push(row(24, ['S.No','Name','Position','Iqama Number','Mobile Number','Email Address'].map(function(h){ return C(h, head); })));
+    t.rows.forEach(function(p, i){
+      rows.push(row(20.1, [C(i+1,cell), C(p.name,cell), C(p.position,cell), C(p.iqama,cell), C(p.mobile,cell), C(p.email,cell)], {ref:{doc:'tech', i:i}}));
+    });
+    return {name:'HSE Technical Data', font:F, cols:[8,22,18,18,16,35.7], rows:rows, repeat:2, landscape:false};
+  }
+  function rosterTitle(k, sub){
+    var a = parse(k), b = addDays(a,6);
+    return sub==='friday' ? 'OVERTIME ROSTER – FRIDAY (' + dLong(b) + ')'
+      : 'OVERTIME ROSTER – WEEKLY (' + pad(a.getDate())+' '+MONTH[a.getMonth()].toUpperCase()+(a.getFullYear()!==b.getFullYear()?' '+a.getFullYear():'') + ' TO ' + dLong(b) + ')';
+  }
+  function rosterSheetName(k, sub){
+    var a = parse(k), b = addDays(a,6);
+    return sub==='friday' ? 'Friday OT ' + dShort(b) : 'Weekly OT ' + pad(a.getDate())+' '+MON[a.getMonth()]+' to '+dShort(b);
+  }
+  function gridRoster(k, sub){
+    var w = rec.roster.weeks[k], groups = (w && w[sub]) || [];
+    var GREY = '808080', YEL = 'FFFF00', NIGHT = 'D9D9D9';
+    var hd = st({b:true, al:'c', bd:true, fill:GREY, color:'FFFFFF'});
+    var rows = [row(27.95, [C(rosterTitle(k, sub), st({sz:14, b:true, al:'c', fill:GREY, color:'FFFFFF'}), 6)]),
+      row(20.1, [C('Personnel Arrangement by Building / Area', st({b:true, al:'c'}), 6)]),
+      row(15, [C('', st(), 6)]),
+      row(35.25, ['Building / Area','Shift','Name','Duty / Role','Company / Assignment','Remarks'].map(function(h){ return C(h, hd); }))];
+    groups.forEach(function(g, gi){
+      if(gi>0) rows.push(row(15, [C('', st(), 6)]));
+      rows.push(row(15, [C(g.name.toUpperCase(), hd, 6)], {ref:{doc:'group', sub:sub, g:gi}, keep:1}));
+      g.rows.forEach(function(r, ri){
+        var day = !/night/i.test(r.shift), cs = st({bd:true, fill: day ? YEL : NIGHT});
+        rows.push(row(15, [C(g.name,cs), C(day?'Day Shift':'Night Shift',cs), C(r.name,cs), C(r.role,cs), C(r.assign,cs), C(r.remarks,cs)], {ref:{doc:'roster', sub:sub, g:gi, i:ri}}));
+      });
+    });
+    rows.push(row(15, [C('', st(), 6)])); rows.push(row(15, [C('', st(), 6)]));
+    rows.push(row(15, [C('LEGEND / COLOUR CODING', st({sz:10, b:true}), 6)], {keep:1}));
+    rows.push(row(15, [C('Day Shift', st({bd:true, fill:YEL})), C('Night Shift', st({bd:true, fill:NIGHT})), C('', st(), 4)]));
+    return {name:rosterSheetName(k, sub), font:'Arial', cols:[18,16.7,20,20,18,25], rows:rows, repeat:4, landscape:false};
+  }
+  /** PTW grid for a list of date keys, split into month blocks like the original file. */
+  function gridPTW(keys, title){
+    var NAVY = '1F4E78', GREEN = 'E2F0D9', PEACH = 'FDE9D9';
+    var hd = st({b:true, al:'c', bd:true, fill:NAVY, color:'FFFFFF'});
+    var rows = [], months = [];
+    keys.forEach(function(k){ var m = k.slice(0,7); if(months.indexOf(m)<0) months.push(m); });
+    var byMonth = months.length > 1 && !title;
+    months.forEach(function(m, mi){
+      var d0 = parse(m+'-01');
+      var t = title || ('PTW COVERAGE CALENDAR  – ' + MONTH[d0.getMonth()].toUpperCase() + ' ' + d0.getFullYear());
+      if(mi>0 && !byMonth) return;
+      if(mi>0) rows.push(row(15, [C('', st(), 5)]));
+      rows.push(row(32.1, [C(t, st({sz:14, b:true, al:'c', bd:true, fill:NAVY, color:'FFFFFF'}), 5)]));
+      rows.push(row(32.1, ['Date','Day','PTW Status','Coverage / Timing','Remarks'].map(function(h){ return C(h, hd); })));
+      keys.filter(function(k){ return byMonth ? k.slice(0,7)===m : true; }).forEach(function(k){
+        var d = parse(k), v = ptwDay(k), fri = d.getDay()===5;
+        var cs = st({al:'c', bd:true, b:fri, fill: v.status==='COVERED' ? GREEN : PEACH});
+        rows.push(row(32.1, [C(dDash(d),cs), C(DAY[d.getDay()],cs), C(v.status,cs), C(v.coverage,cs), C(v.remarks,cs)], {ref:{doc:'ptw', k:k}}));
+      });
+    });
+    rows.push(row(15, [C('', st(), 5)]));
+    rows.push(row(18, [C('Covered', st({al:'c', bd:true, fill:GREEN, sz:10})), C('To confirm', st({al:'c', bd:true, fill:PEACH, sz:10})), C('', st(), 3)]));
+    return {name:'PTW Coverage Calendar', font:'Calibri', cols:[25,27.7,22.1,34.3,40.7], rows:rows, repeat: byMonth ? 0 : 2, landscape:true};
+  }
+  function weekKeys(k){ var a = parse(k), out = []; for(var i=0;i<7;i++) out.push(ymd(addDays(a,i))); return out; }
+  function monthKeys(m){ var d = parse(m+'-01'), out = []; while(ymd(d).slice(0,7)===m){ out.push(ymd(d)); d = addDays(d,1); } return out; }
+
+  /* ---------- screen renderer ---------- */
+  function px(w){ return Math.round(w*7+5); }
+  function gridHTML(g, editable){
+    var W = g.cols.reduce(function(a,w){ return a+px(w); },0);
+    var font = g.font==='Arial' ? "Arial,'Liberation Sans',Helvetica,sans-serif" : "'OrgCarlito',Calibri,Carlito,Arial,sans-serif";
+    var h = '<table class="rec-tbl" style="width:'+W+'px;font-family:'+font+'"><colgroup>'+g.cols.map(function(w){ return '<col style="width:'+px(w)+'px">'; }).join('')+'</colgroup>';
+    g.rows.forEach(function(r, ri){
+      var ref = r.ref && editable ? ' class="ref" data-ref="'+esc(JSON.stringify(r.ref))+'"' : '';
+      h += '<tr'+ref+' style="height:'+(r.h*4/3).toFixed(1)+'px">';
+      r.cells.forEach(function(c, ci){
+        var s = c.s;
+        var css = 'font-size:'+s.sz+'pt;text-align:'+({l:'left',c:'center',r:'right'})[s.al]+';color:#'+s.color+';'+(s.b?'font-weight:700;':'')+
+          (s.fill?'background:#'+s.fill+';':'')+(s.bd?'border:1px solid #000;':'');
+        if(ri===0 && ci===0 && g.logo && g.logo.src) h += '<td colspan="'+c.span+'" style="'+css+';position:relative"><img alt="" src="'+g.logo.src+'" style="position:absolute;left:'+g.logo.x+'px;top:'+g.logo.y+'px;height:'+Math.min(g.logo.h, r.h*4/3-2)+'px">'+esc(c.v)+'</td>';
+        else h += '<td'+(c.span>1?' colspan="'+c.span+'"':'')+' style="'+css+'">'+esc(c.v)+'</td>';
+      });
+      h += '</tr>';
+    });
+    return {html: h+'</table>', W: W};
+  }
+
+  /* ---------- export: Excel (.xlsx) ---------- */
+  function xmlEsc(t){ return String(t==null?'':t).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g,''); }
+  function colName(i){ var s=''; i++; while(i>0){ var m=(i-1)%26; s=String.fromCharCode(65+m)+s; i=Math.floor((i-1)/26); } return s; }
+  function b64ToBytes(src){ var b = atob(String(src).split(',').pop()); var u = new Uint8Array(b.length); for(var i=0;i<b.length;i++) u[i]=b.charCodeAt(i); return u; }
+  function sheetSafe(n, used){ var s = cleanName(n).slice(0,31) || 'Sheet'; var b = s, i = 2; while(used[s.toLowerCase()]){ s = b.slice(0,28)+' '+(i++); } used[s.toLowerCase()] = 1; return s; }
+  function buildXlsx(doc){
+    var zip = new JSZip();
+    var fonts = ['<font><sz val="11"/><color rgb="FF000000"/><name val="Calibri"/><family val="2"/></font>'], fontIx = {};
+    var fills = ['<fill><patternFill patternType="none"/></fill>','<fill><patternFill patternType="gray125"/></fill>'], fillIx = {};
+    var borders = ['<border><left/><right/><top/><bottom/><diagonal/></border>',
+      '<border><left style="thin"><color rgb="FF000000"/></left><right style="thin"><color rgb="FF000000"/></right><top style="thin"><color rgb="FF000000"/></top><bottom style="thin"><color rgb="FF000000"/></bottom><diagonal/></border>'];
+    var xfs = ['<xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>'], xfIx = {};
+    function xf(s, face){
+      var fk = face+'|'+s.sz+'|'+s.b+'|'+s.color;
+      if(fontIx[fk]==null){ fontIx[fk] = fonts.length; fonts.push('<font>'+(s.b?'<b/>':'')+'<sz val="'+s.sz+'"/><color rgb="FF'+s.color+'"/><name val="'+face+'"/><family val="2"/></font>'); }
+      var fl = s.fill ? (fillIx[s.fill]!=null ? fillIx[s.fill] : (fillIx[s.fill] = fills.push('<fill><patternFill patternType="solid"><fgColor rgb="FF'+s.fill+'"/><bgColor indexed="64"/></patternFill></fill>')-1)) : 0;
+      var key = fontIx[fk]+'|'+fl+'|'+(s.bd?1:0)+'|'+s.al+'|'+s.wrap;
+      if(xfIx[key]==null){
+        xfIx[key] = xfs.length;
+        xfs.push('<xf numFmtId="0" fontId="'+fontIx[fk]+'" fillId="'+fl+'" borderId="'+(s.bd?1:0)+'" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="'+({l:'left',c:'center',r:'right'})[s.al]+'" vertical="center"'+(s.wrap?' wrapText="1"':'')+'/></xf>');
+      }
+      return xfIx[key];
+    }
+    var used = {}, sheetsXml = [], defined = [], hasImg = false;
+    doc.sheets.forEach(function(g, si){
+      var name = sheetSafe(g.name, used), n = si+1;
+      var merges = [], rowsXml = [];
+      g.rows.forEach(function(r, ri){
+        var col = 0, cells = '';
+        r.cells.forEach(function(c){
+          var s = xf(c.s, g.font), ref = colName(col)+(ri+1);
+          if(typeof c.v==='number') cells += '<c r="'+ref+'" s="'+s+'"><v>'+c.v+'</v></c>';
+          else if(c.v!=='' && c.v!=null) cells += '<c r="'+ref+'" s="'+s+'" t="inlineStr"><is><t xml:space="preserve">'+xmlEsc(c.v)+'</t></is></c>';
+          else cells += '<c r="'+ref+'" s="'+s+'"/>';
+          for(var k=1;k<c.span;k++) cells += '<c r="'+colName(col+k)+(ri+1)+'" s="'+s+'"/>';
+          if(c.span>1) merges.push(ref+':'+colName(col+c.span-1)+(ri+1));
+          col += c.span;
+        });
+        rowsXml.push('<row r="'+(ri+1)+'" ht="'+r.h+'" customHeight="1">'+cells+'</row>');
+      });
+      var x = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">'+
+        '<sheetPr><pageSetUpPr fitToPage="1"/></sheetPr><sheetViews><sheetView workbookViewId="0"'+(si===0?' tabSelected="1"':'')+'/></sheetViews><sheetFormatPr defaultRowHeight="15"/>'+
+        '<cols>'+g.cols.map(function(w,i){ return '<col min="'+(i+1)+'" max="'+(i+1)+'" width="'+w+'" customWidth="1"/>'; }).join('')+'</cols>'+
+        '<sheetData>'+rowsXml.join('')+'</sheetData>'+
+        (merges.length ? '<mergeCells count="'+merges.length+'">'+merges.map(function(m){ return '<mergeCell ref="'+m+'"/>'; }).join('')+'</mergeCells>' : '')+
+        '<pageMargins left="0.4" right="0.4" top="0.5" bottom="0.5" header="0.3" footer="0.3"/>'+
+        '<pageSetup paperSize="9" orientation="'+(g.landscape?'landscape':'portrait')+'" fitToWidth="1" fitToHeight="0"/>'+
+        (g.logo && g.logo.src ? '<drawing r:id="rId1"/>' : '')+'</worksheet>';
+      zip.file('xl/worksheets/sheet'+n+'.xml', x);
+      if(g.logo && g.logo.src){
+        hasImg = true;
+        zip.file('xl/worksheets/_rels/sheet'+n+'.xml.rels', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/drawing" Target="../drawings/drawing'+n+'.xml"/></Relationships>');
+        var cx = Math.round(g.logo.w*9525), cy = Math.round(g.logo.h*9525);
+        zip.file('xl/drawings/drawing'+n+'.xml', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<xdr:wsDr xmlns:xdr="http://schemas.openxmlformats.org/drawingml/2006/spreadsheetDrawing" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><xdr:oneCellAnchor><xdr:from><xdr:col>0</xdr:col><xdr:colOff>99390</xdr:colOff><xdr:row>0</xdr:row><xdr:rowOff>8283</xdr:rowOff></xdr:from><xdr:ext cx="'+cx+'" cy="'+cy+'"/><xdr:pic><xdr:nvPicPr><xdr:cNvPr id="2" name="MBL logo"/><xdr:cNvPicPr><a:picLocks noChangeAspect="1"/></xdr:cNvPicPr></xdr:nvPicPr><xdr:blipFill><a:blip xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" r:embed="rId1"/><a:stretch><a:fillRect/></a:stretch></xdr:blipFill><xdr:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="'+cx+'" cy="'+cy+'"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></xdr:spPr></xdr:pic><xdr:clientData/></xdr:oneCellAnchor></xdr:wsDr>');
+        zip.file('xl/drawings/_rels/drawing'+n+'.xml.rels', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="../media/logo'+n+'.png"/></Relationships>');
+        zip.file('xl/media/logo'+n+'.png', b64ToBytes(g.logo.src));
+      }
+      sheetsXml.push('<sheet name="'+xmlEsc(name)+'" sheetId="'+n+'" r:id="rId'+n+'"/>');
+      if(g.repeat) defined.push('<definedName name="_xlnm.Print_Titles" localSheetId="'+si+'">\''+xmlEsc(name).replace(/'/g,"''")+'\'!$1:$'+g.repeat+'</definedName>');
+    });
+    var N = doc.sheets.length;
+    zip.file('[Content_Types].xml', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Default Extension="png" ContentType="image/png"/>'+
+      '<Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>'+
+      doc.sheets.map(function(g,i){ return '<Override PartName="/xl/worksheets/sheet'+(i+1)+'.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>'+
+        (g.logo && g.logo.src ? '<Override PartName="/xl/drawings/drawing'+(i+1)+'.xml" ContentType="application/vnd.openxmlformats-officedocument.drawing+xml"/>' : ''); }).join('')+
+      '<Override PartName="/docProps/core.xml" ContentType="application/vnd.openxmlformats-package.core-properties+xml"/></Types>');
+    zip.file('_rels/.rels', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/package/2006/relationships/metadata/core-properties" Target="docProps/core.xml"/></Relationships>');
+    zip.file('docProps/core.xml', coreXml(doc.title));
+    zip.file('xl/workbook.xml', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><bookViews><workbookView/></bookViews><sheets>'+sheetsXml.join('')+'</sheets>'+(defined.length?'<definedNames>'+defined.join('')+'</definedNames>':'')+'</workbook>');
+    zip.file('xl/_rels/workbook.xml.rels', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'+
+      doc.sheets.map(function(g,i){ return '<Relationship Id="rId'+(i+1)+'" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet'+(i+1)+'.xml"/>'; }).join('')+
+      '<Relationship Id="rId'+(N+1)+'" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>');
+    zip.file('xl/styles.xml', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><fonts count="'+fonts.length+'">'+fonts.join('')+'</fonts><fills count="'+fills.length+'">'+fills.join('')+'</fills><borders count="'+borders.length+'">'+borders.join('')+'</borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="'+xfs.length+'">'+xfs.join('')+'</cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>');
+    return zip.generateAsync({type:'blob', mimeType:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'});
+  }
+  function coreXml(title){
+    var now = new Date().toISOString().replace(/\.\d+Z$/,'Z');
+    return '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<cp:coreProperties xmlns:cp="http://schemas.openxmlformats.org/package/2006/metadata/core-properties" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:dcterms="http://purl.org/dc/terms/" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"><dc:title>'+xmlEsc(title||'')+'</dc:title><dc:creator>MBL HSE Dashboard</dc:creator><dcterms:created xsi:type="dcterms:W3CDTF">'+now+'</dcterms:created><dcterms:modified xsi:type="dcterms:W3CDTF">'+now+'</dcterms:modified></cp:coreProperties>';
+  }
+
+  /* ---------- export: Word (.docx) ---------- */
+  function buildDocx(doc){
+    var zip = new JSZip(), land = doc.sheets.some(function(g){ return g.landscape; });
+    var pgW = land ? 16838 : 11906, pgH = land ? 11906 : 16838, mar = 567, avail = pgW - 2*mar;
+    var body = [], rels = [], imgN = 0;
+    doc.sheets.forEach(function(g, si){
+      var natural = g.cols.reduce(function(a,w){ return a+px(w)*15; },0);
+      var k = Math.min(1, avail/natural), fk = k < 1 ? Math.max(0.8, k) : 1;
+      var widths = g.cols.map(function(w){ return Math.round(px(w)*15*k); });
+      if(si>0) body.push('<w:p><w:r><w:br w:type="page"/></w:r></w:p>');
+      if(g.logo && g.logo.src){
+        imgN++; var rid = 'rIdImg'+imgN, cx = Math.round(g.logo.w*9525*0.9), cy = Math.round(g.logo.h*9525*0.9);
+        rels.push('<Relationship Id="'+rid+'" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="media/logo'+imgN+'.png"/>');
+        zip.file('word/media/logo'+imgN+'.png', b64ToBytes(g.logo.src));
+        body.push('<w:p><w:pPr><w:spacing w:after="60"/></w:pPr><w:r><w:drawing><wp:inline distT="0" distB="0" distL="0" distR="0"><wp:extent cx="'+cx+'" cy="'+cy+'"/><wp:docPr id="'+imgN+'" name="MBL logo"/><wp:cNvGraphicFramePr><a:graphicFrameLocks xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" noChangeAspect="1"/></wp:cNvGraphicFramePr><a:graphic xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/picture"><pic:pic xmlns:pic="http://schemas.openxmlformats.org/drawingml/2006/picture"><pic:nvPicPr><pic:cNvPr id="0" name="logo.png"/><pic:cNvPicPr/></pic:nvPicPr><pic:blipFill><a:blip r:embed="'+rid+'"/><a:stretch><a:fillRect/></a:stretch></pic:blipFill><pic:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="'+cx+'" cy="'+cy+'"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></pic:spPr></pic:pic></a:graphicData></a:graphic></wp:inline></w:drawing></w:r></w:p>');
+      }
+      var t = '<w:tbl><w:tblPr><w:tblW w:w="'+widths.reduce(function(a,b){return a+b;},0)+'" w:type="dxa"/><w:tblLayout w:type="fixed"/><w:tblCellMar><w:top w:w="20" w:type="dxa"/><w:left w:w="70" w:type="dxa"/><w:bottom w:w="20" w:type="dxa"/><w:right w:w="70" w:type="dxa"/></w:tblCellMar></w:tblPr><w:tblGrid>'+
+        widths.map(function(w){ return '<w:gridCol w:w="'+w+'"/>'; }).join('')+'</w:tblGrid>';
+      g.rows.forEach(function(r, ri){
+        t += '<w:tr><w:trPr><w:cantSplit/><w:trHeight w:val="'+Math.round(r.h*20*Math.max(fk,0.85))+'" w:hRule="atLeast"/>'+(ri < g.repeat ? '<w:tblHeader/>' : '')+'</w:trPr>';
+        var col = 0;
+        r.cells.forEach(function(c){
+          var s = c.s, w = 0; for(var i=0;i<c.span;i++) w += widths[col+i];
+          var bd = s.bd ? '<w:top w:val="single" w:sz="4" w:color="000000"/><w:left w:val="single" w:sz="4" w:color="000000"/><w:bottom w:val="single" w:sz="4" w:color="000000"/><w:right w:val="single" w:sz="4" w:color="000000"/>'
+                        : '<w:top w:val="nil"/><w:left w:val="nil"/><w:bottom w:val="nil"/><w:right w:val="nil"/>';
+          var runs = String(c.v==null?'':c.v).split('\n').map(function(line, li){ return (li?'<w:br/>':'')+'<w:t xml:space="preserve">'+xmlEsc(line)+'</w:t>'; }).join('');
+          t += '<w:tc><w:tcPr><w:tcW w:w="'+w+'" w:type="dxa"/>'+(c.span>1?'<w:gridSpan w:val="'+c.span+'"/>':'')+'<w:tcBorders>'+bd+'</w:tcBorders>'+
+            (s.fill?'<w:shd w:val="clear" w:color="auto" w:fill="'+s.fill+'"/>':'')+'<w:vAlign w:val="center"/></w:tcPr>'+
+            '<w:p><w:pPr>'+(r.keep?'<w:keepNext/>':'')+'<w:spacing w:before="0" w:after="0" w:line="240" w:lineRule="auto"/><w:jc w:val="'+({l:'left',c:'center',r:'right'})[s.al]+'"/></w:pPr>'+
+            '<w:r><w:rPr><w:rFonts w:ascii="'+g.font+'" w:hAnsi="'+g.font+'" w:cs="'+g.font+'"/>'+(s.b?'<w:b/>':'')+'<w:color w:val="'+s.color+'"/><w:sz w:val="'+Math.round(s.sz*2*fk)+'"/></w:rPr>'+runs+'</w:r></w:p></w:tc>';
+          col += c.span;
+        });
+        t += '</w:tr>';
+      });
+      body.push(t+'</w:tbl>');
+    });
+    body.push('<w:sectPr><w:pgSz w:w="'+pgW+'" w:h="'+pgH+'"'+(land?' w:orient="landscape"':'')+'/><w:pgMar w:top="'+mar+'" w:right="'+mar+'" w:bottom="'+mar+'" w:left="'+mar+'" w:header="300" w:footer="300" w:gutter="0"/></w:sectPr>');
+    zip.file('[Content_Types].xml', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Default Extension="png" ContentType="image/png"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/><Override PartName="/word/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml"/><Override PartName="/docProps/core.xml" ContentType="application/vnd.openxmlformats-package.core-properties+xml"/></Types>');
+    zip.file('_rels/.rels', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/package/2006/relationships/metadata/core-properties" Target="docProps/core.xml"/></Relationships>');
+    zip.file('docProps/core.xml', coreXml(doc.title));
+    zip.file('word/_rels/document.xml.rels', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rIdStyles" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/>'+rels.join('')+'</Relationships>');
+    zip.file('word/styles.xml', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<w:styles xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:docDefaults><w:rPrDefault><w:rPr><w:rFonts w:ascii="Calibri" w:hAnsi="Calibri" w:cs="Calibri"/><w:sz w:val="20"/></w:rPr></w:rPrDefault><w:pPrDefault><w:pPr><w:spacing w:after="0" w:line="240" w:lineRule="auto"/></w:pPr></w:pPrDefault></w:docDefaults><w:style w:type="paragraph" w:default="1" w:styleId="Normal"><w:name w:val="Normal"/></w:style></w:styles>');
+    zip.file('word/document.xml', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing"><w:body>'+body.join('')+'</w:body></w:document>');
+    return zip.generateAsync({type:'blob', mimeType:'application/vnd.openxmlformats-officedocument.wordprocessingml.document'});
+  }
+
+  /* ---------- export: PDF ---------- */
+  function hexRGB(h){ return [parseInt(h.slice(0,2),16), parseInt(h.slice(2,4),16), parseInt(h.slice(4,6),16)]; }
+  function newPdf(land){
+    var holder = document.createElement('div');
+    holder.style.cssText = 'position:fixed;left:-10000px;top:0;width:8px;height:8px;background:#fff;';
+    document.body.appendChild(holder);
+    var fmt = land ? [841.89, 595.28] : [595.28, 841.89];
+    var opt = {margin:0, filename:'tmp.pdf', image:{type:'jpeg',quality:0.9}, html2canvas:{scale:1, logging:false, backgroundColor:'#ffffff'}, jsPDF:{unit:'pt', format:fmt, orientation: land?'landscape':'portrait'}};
+    return Promise.resolve(html2pdf().set(opt).from(holder).toPdf().get('pdf')).then(function(pdf){
+      if(holder.parentNode) holder.parentNode.removeChild(holder);
+      pdf.addPage(fmt, land?'landscape':'portrait'); pdf.deletePage(1); pdf.setPage(1);
+      return pdf;
+    }, function(e){ if(holder.parentNode) holder.parentNode.removeChild(holder); throw e; });
+  }
+  function buildPdf(doc){
+    var land = doc.sheets.some(function(g){ return g.landscape; });
+    return newPdf(land).then(function(pdf){
+      var A = window.MBL_ASSETS || {}, hasCarlito = false;
+      try{ if(A.fontR){ pdf.addFileToVFS('RecCarlito-Regular.ttf', A.fontR); pdf.addFont('RecCarlito-Regular.ttf','RecCarlito','normal');
+        pdf.addFileToVFS('RecCarlito-Bold.ttf', A.fontB); pdf.addFont('RecCarlito-Bold.ttf','RecCarlito','bold'); hasCarlito = true; } }catch(e){}
+      var PW = pdf.internal.pageSize.getWidth(), PH = pdf.internal.pageSize.getHeight(), M = 28;
+      doc.sheets.forEach(function(g, si){
+        if(si>0) pdf.addPage();
+        var face = g.font==='Calibri' && hasCarlito ? 'RecCarlito' : 'helvetica';
+        var natural = g.cols.reduce(function(a,w){ return a+px(w)*0.75; },0);
+        var k = Math.min(1, (PW-2*M)/natural);
+        var ws = g.cols.map(function(w){ return px(w)*0.75*k; });
+        var x0 = M + ((PW-2*M) - ws.reduce(function(a,b){return a+b;},0))/2;
+        // measure every row first (wrapped text can make a row taller)
+        var lay = g.rows.map(function(r){
+          var col = 0, need = r.h*k;
+          var cells = r.cells.map(function(c){
+            var w = 0; for(var i=0;i<c.span;i++) w += ws[col+i];
+            var cx = x0; for(var j=0;j<col;j++) cx += ws[j];
+            col += c.span;
+            pdf.setFont(face, c.s.b?'bold':'normal'); pdf.setFontSize(c.s.sz*k);
+            var lines = [];
+            String(c.v==null?'':c.v).split('\n').forEach(function(l){ lines = lines.concat(c.s.wrap ? pdf.splitTextToSize(l, Math.max(4, w-6*k)) : [l]); });
+            need = Math.max(need, lines.length*c.s.sz*k*1.18 + 4*k);
+            return {c:c, x:cx, w:w, lines:lines};
+          });
+          return {r:r, h:need, cells:cells};
+        });
+        function drawRow(L, y){
+          L.cells.forEach(function(cl){
+            var s = cl.c.s;
+            if(s.fill){ var f = hexRGB(s.fill); pdf.setFillColor(f[0],f[1],f[2]); pdf.rect(cl.x, y, cl.w, L.h, 'F'); }
+          });
+          L.cells.forEach(function(cl){
+            var s = cl.c.s, lh = s.sz*k*1.18;
+            pdf.setFont(face, s.b?'bold':'normal'); pdf.setFontSize(s.sz*k);
+            var cc = hexRGB(s.color); pdf.setTextColor(cc[0],cc[1],cc[2]);
+            var ty = y + (L.h - cl.lines.length*lh)/2 + s.sz*k*0.88;
+            cl.lines.forEach(function(line, li){
+              var tx = s.al==='c' ? cl.x + cl.w/2 : (s.al==='r' ? cl.x + cl.w - 3*k : cl.x + 3*k);
+              pdf.text(String(line), tx, ty + li*lh, {align: s.al==='c' ? 'center' : (s.al==='r' ? 'right' : 'left'), baseline:'alphabetic'});
+            });
+            if(s.bd){ pdf.setDrawColor(0,0,0); pdf.setLineWidth(0.5); pdf.rect(cl.x, y, cl.w, L.h, 'S'); }
+          });
+        }
+        var y = M, logoDone = false;
+        lay.forEach(function(L, ri){
+          var nx = L.r.keep && lay[ri+1] ? lay[ri+1].h : 0;
+          if(y + L.h + nx > PH - M && ri > g.repeat){
+            pdf.addPage(); y = M;
+            for(var h=0; h<g.repeat; h++){ drawRow(lay[h], y); y += lay[h].h; }
+          }
+          drawRow(L, y);
+          if(ri===0 && g.logo && g.logo.src && !logoDone){
+            var lh2 = Math.min(L.h-2, g.logo.h*0.75*k), lw = lh2*g.logo.w/g.logo.h;
+            try{ pdf.addImage(g.logo.src, 'PNG', x0 + 6*k, y + 1, lw, lh2, undefined, 'FAST'); }catch(e){}
+            logoDone = true;
+          }
+          y += L.h;
+        });
+      });
+      pdf.setProperties({title: doc.title, creator:'MBL HSE Dashboard'});
+      return pdf.output('blob');
+    });
+  }
+
+  /* ---------- export: PowerPoint (.pptx) ---------- */
+  function buildPptx(doc){
+    var Ctor = window.PptxGenJS || window.pptxgenjs;
+    var pptx = new Ctor(); pptx.layout = 'LAYOUT_WIDE'; pptx.title = doc.title; pptx.company = 'MBL';
+    var SW = 13.333, SH = 7.5, M = 0.35;
+    doc.sheets.forEach(function(g){
+      var natural = g.cols.reduce(function(a,w){ return a+px(w)/96; },0);
+      var k = Math.min(1, (SW-2*M)/natural);
+      var colW = g.cols.map(function(w){ return px(w)/96*k; });
+      var tw = colW.reduce(function(a,b){return a+b;},0), x0 = (SW-tw)/2;
+      function cellsOf(r){
+        return r.cells.map(function(c){
+          var s = c.s, bd = s.bd ? {type:'solid', pt:0.75, color:'000000'} : {type:'none'};
+          var o = {fontFace:g.font, fontSize: Math.max(6, Math.round(s.sz*k*10)/10), bold:s.b, color:s.color, align:({l:'left',c:'center',r:'right'})[s.al], valign:'middle',
+            border:[bd,bd,bd,bd], margin:[1,3,1,3]};
+          if(s.fill) o.fill = {color:s.fill};
+          if(c.span>1) o.colspan = c.span;
+          return {text: String(c.v==null?'':c.v), options:o};
+        });
+      }
+      function rowH(r){ var lines = 1; r.cells.forEach(function(c){ lines = Math.max(lines, String(c.v==null?'':c.v).split('\n').length); });
+        return Math.max(r.h*k, lines*11*k*1.25)/72; }
+      var head = g.rows.slice(0, g.repeat), body = g.rows.slice(g.repeat);
+      var headH = head.reduce(function(a,r){ return a+rowH(r); },0);
+      var pages = [], cur = [], used = headH;
+      body.forEach(function(r){ var h = rowH(r); if(cur.length && used + h > SH-2*M){ var carry = []; while(cur.length > 1 && cur[cur.length-1].keep) carry.unshift(cur.pop()); pages.push(cur); cur = carry; used = headH + carry.reduce(function(a2,x){ return a2+rowH(x); },0); } cur.push(r); used += h; });
+      if(cur.length || !pages.length) pages.push(cur);
+      pages.forEach(function(pg){
+        var slide = pptx.addSlide(); slide.background = {color:'FFFFFF'};
+        var rows = head.concat(pg);
+        slide.addTable(rows.map(cellsOf), {x:x0, y:M, w:tw, colW:colW, rowH:rows.map(rowH), autoPage:false});
+        if(g.logo && g.logo.src){
+          var lh = Math.min(rowH(rows[0])-0.02, g.logo.h/96*k), lw = lh*g.logo.w/g.logo.h;
+          slide.addImage({data:g.logo.src, x:x0+0.08, y:M+0.01, w:lw, h:lh});
+        }
+      });
+    });
+    return pptx.write({outputType:'blob'});
+  }
+
+  /* ---------- export dispatcher ---------- */
+  function download(blob, name){
+    var a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name;
+    document.body.appendChild(a); a.click(); setTimeout(function(){ URL.revokeObjectURL(a.href); a.remove(); }, 1500);
+  }
+  function runExport(doc, fmt){
+    var base = cleanName(doc.file);
+    var job;
+    if(fmt==='xlsx'){ if(!window.JSZip) return toast('Excel export needs the PowerPoint library, which did not load. Check the connection.','error'); job = buildXlsx(doc); }
+    else if(fmt==='docx'){ if(!window.JSZip) return toast('Word export needs the PowerPoint library, which did not load. Check the connection.','error'); job = buildDocx(doc); }
+    else if(fmt==='pdf'){ if(typeof html2pdf==='undefined') return toast('PDF library did not load. Check the connection and try again.','error'); job = buildPdf(doc); }
+    else { if(!(window.PptxGenJS||window.pptxgenjs)) return toast('PowerPoint library did not load. Check the connection and try again.','error'); job = buildPptx(doc); }
+    toast('Building '+({xlsx:'Excel',docx:'Word',pdf:'PDF',pptx:'PowerPoint'})[fmt]+' file…','info');
+    var ready = (window.MBL_ASSETS && window.MBL_ASSETS.ensureFont) ? window.MBL_ASSETS.ensureFont() : Promise.resolve();
+    Promise.resolve(ready).then(function(){ return job; }).then(function(blob){
+      download(blob, base+'.'+fmt);
+      try{ mblAudit('HSE team records','Exported '+base+'.'+fmt); }catch(e){}
+      toast('Downloaded '+base+'.'+fmt,'success');
+    }).catch(function(e){ console.error(e); toast('Could not build the file: '+(e && e.message || e),'error'); });
+  }
+  /** The document for the current tab, and for the weekly ones the chosen scope. */
+  function docFor(scope){
+    if(tab==='details') return {title:rec.details.title, file:'MBL ASP HSE Team Details '+rec.details.month, sheets:[gridDetails()]};
+    if(tab==='ot') return {title:rec.ot.title, file:'MBL ASP Rental HSE Overtime Details', sheets:[gridOT()]};
+    if(tab==='tech') return {title:rec.tech.title, file:'MBL ASP Rental HSE Technical Data', sheets:[gridTech()]};
+    if(tab==='roster'){
+      var a = parse(weekKey), b = addDays(a,6);
+      var w = rec.roster.weeks[weekKey] || {};
+      var sheets = [];
+      if(scope!=='friday' && (w.weekly||[]).length) sheets.push(gridRoster(weekKey,'weekly'));
+      if(scope!=='weekly' && (w.friday||[]).length) sheets.push(gridRoster(weekKey,'friday'));
+      var label = scope==='friday' ? 'Friday '+dShort(b) : weekLabel(weekKey);
+      return {title:'Overtime Roster by Building '+label, file:'Overtime Roster by Building '+label, sheets:sheets};
+    }
+    if(tab==='ptw'){
+      if(scope && scope.indexOf('m:')===0){
+        var m = scope.slice(2), d0 = parse(m+'-01');
+        return {title:'PTW Coverage Calendar '+MONTH[d0.getMonth()]+' '+d0.getFullYear(), file:'PTW Coverage Calendar '+MONTH[d0.getMonth()]+' '+d0.getFullYear(), sheets:[gridPTW(monthKeys(m))]};
+      }
+      if(scope==='all'){
+        var ks = Object.keys(rec.ptw.days).sort(), months = {};
+        ks.forEach(function(k){ months[k.slice(0,7)] = 1; });
+        var all = []; Object.keys(months).sort().forEach(function(m){ all = all.concat(monthKeys(m)); });
+        var f = parse(all[0]), l = parse(all[all.length-1]);
+        var lbl = MONTH[f.getMonth()]+(f.getFullYear()!==l.getFullYear()?' '+f.getFullYear():'')+' to '+MONTH[l.getMonth()]+' '+l.getFullYear();
+        return {title:'PTW Coverage Calendar '+lbl, file:'PTW Coverage Calendar '+lbl, sheets:[gridPTW(all)]};
+      }
+      var a2 = parse(weekKey), b2 = addDays(a2,6);
+      var t = 'PTW COVERAGE CALENDAR  – WEEK ' + pad(a2.getDate())+' '+MONTH[a2.getMonth()].toUpperCase()+(a2.getFullYear()!==b2.getFullYear()?' '+a2.getFullYear():'')+' TO '+dLong(b2);
+      return {title:'PTW Coverage Calendar '+weekLabel(weekKey), file:'PTW Coverage Calendar '+weekLabel(weekKey), sheets:[gridPTW(weekKeys(weekKey), t)]};
+    }
+  }
+  function openExport(){
+    var scopes = null;
+    if(tab==='roster'){
+      var w = rec.roster.weeks[weekKey] || {};
+      if(!(w.weekly||[]).length && !(w.friday||[]).length){ toast('There is no roster for this week yet.','info'); return; }
+      scopes = [['both','Weekly and Friday rosters (two sheets)'],['weekly','Weekly roster only'],['friday','Friday roster only']];
+    }
+    if(tab==='ptw'){
+      var ks = weekKeys(weekKey), ms = [];
+      ks.forEach(function(k){ var m = k.slice(0,7); if(ms.indexOf(m)<0) ms.push(m); });
+      scopes = [['week','This week · '+weekLabel(weekKey)]].concat(ms.map(function(m){ var d = parse(m+'-01'); return ['m:'+m, 'Whole month · '+MONTH[d.getMonth()]+' '+d.getFullYear()]; }))
+        .concat([['all','Every month with records (like the original file)']]);
+    }
+    var body = '';
+    if(scopes) body += '<div class="org-f full"><label>What to export</label><div class="rec-radio">'+scopes.map(function(s,i){ return '<label><input type="radio" name="recScope" value="'+s[0]+'"'+(i===0?' checked':'')+'> '+esc(s[1])+'</label>'; }).join('')+'</div></div>';
+    body += '<div class="org-f full"><label>File type</label><div class="rec-fmt">'+
+      '<button type="button" data-f="pdf"><i class="fas fa-file-pdf" style="color:#c0392b"></i>PDF</button>'+
+      '<button type="button" data-f="docx"><i class="fas fa-file-word" style="color:#2b579a"></i>Word</button>'+
+      '<button type="button" data-f="xlsx"><i class="fas fa-file-excel" style="color:#217346"></i>Excel</button>'+
+      '<button type="button" data-f="pptx"><i class="fas fa-file-powerpoint" style="color:#d24726"></i>PowerPoint</button></div>'+
+      '<div class="hint" id="recFileHint"></div></div>';
+    var m = modal('Export '+({details:'Team Details',ot:'Rental Overtime',tech:'Rental Technical Data',roster:'Overtime Roster',ptw:'PTW Coverage Calendar'})[tab], body, '<span class="grow"></span><button class="org-btn" onclick="mblRecClose()">Close</button>');
+    function scope(){ var r = m.querySelector('input[name=recScope]:checked'); return r ? r.value : null; }
+    function hint(){ m.querySelector('#recFileHint').textContent = 'File name: ' + cleanName(docFor(scope()).file); }
+    m.querySelectorAll('input[name=recScope]').forEach(function(r){ r.onchange = hint; }); hint();
+    m.querySelectorAll('.rec-fmt button').forEach(function(b){ b.onclick = function(){ var d = docFor(scope()); if(!d.sheets.length){ toast('Nothing to export for that choice.','info'); return; } runExport(d, b.dataset.f); }; });
+  }
+
+  /* ---------- page ---------- */
+  var TABS = [['details','Team Details','fa-id-card'],['ot','Rental Overtime','fa-business-time'],['tech','Rental Technical Data','fa-address-book'],['roster','Overtime Roster','fa-calendar-week'],['ptw','PTW Coverage Calendar','fa-calendar-check']];
+  function render(){
+    load();
+    var area = document.getElementById('contentArea'); if(!area) return;
+    if(typeof currentCategory!=='undefined' && currentCategory!=='hse_records') return;
+    if(!weekKey) weekKey = ymd(satOf(new Date()));
+    var adm = isAdm();
+    var h = '<div class="rec-wrap"><div class="glass-card rec-tabs" role="tablist">';
+    TABS.forEach(function(t){ h += '<button class="rec-tab'+(tab===t[0]?' on':'')+'" role="tab" aria-selected="'+(tab===t[0])+'" onclick="mblRecTab(\''+t[0]+'\')"><i class="fas '+t[2]+'"></i>'+t[1]+(t[0]==='roster'||t[0]==='ptw'?' <span class="wk">Weekly</span>':'')+'</button>'; });
+    h += '</div>';
+    h += '<div class="glass-card rec-bar">'+barHTML(adm)+'</div>';
+    h += bodyHTML(adm);
+    if(!adm) h += '<div class="rec-hint">Log in as admin to edit. Anyone can export.</div>';
+    else h += '<div class="rec-hint">Click a row to edit it. Changes save on this device; use <b>Publish Live</b> to share them with every viewer.</div>';
+    h += '</div>';
+    var ready = (window.MBL_ASSETS && window.MBL_ASSETS.ensureFont) ? window.MBL_ASSETS.ensureFont() : Promise.resolve();
+    Promise.resolve(ready).then(function(){
+      area.innerHTML = h; fit();
+      var sheet = area.querySelector('.rec-sheet');
+      if(sheet && adm) sheet.addEventListener('click', function(e){ var tr = e.target.closest('tr.ref'); if(tr) editRef(JSON.parse(tr.dataset.ref)); });
+    });
+  }
+  function weekNav(){
+    var a = parse(weekKey);
+    var isNow = weekKey === ymd(satOf(new Date()));
+    return '<div class="rec-week"><button class="org-btn" title="Previous week" onclick="mblRecWeek(-7)"><i class="fas fa-chevron-left"></i></button>'+
+      '<span class="lbl">'+esc(weekLabel(weekKey))+'</span>'+
+      '<button class="org-btn" title="Next week" onclick="mblRecWeek(7)"><i class="fas fa-chevron-right"></i></button>'+
+      (isNow ? '' : '<button class="org-btn" onclick="mblRecWeek(0)">This week</button>')+
+      '<input type="date" title="Jump to the week of a date" value="'+ymd(a)+'" onchange="mblRecJump(this.value)"></div>';
+  }
+  function barHTML(adm){
+    var h = '', title = '', meta = '', tools = '';
+    var undoBtn = adm ? '<button class="org-btn" onclick="mblRecUndo()"'+(undo.length?'':' disabled')+'><i class="fas fa-undo"></i>Undo</button>' : '';
+    var exp = '<button class="org-btn primary" onclick="mblRecExport()"><i class="fas fa-file-export"></i>Export</button>';
+    if(tab==='details'){
+      var n1 = rec.details.sections[0].rows.length, n2 = (rec.details.sections[1]||{rows:[]}).rows.length;
+      title = 'MBL ASP HSE Team Details'; meta = n1+' MBL · '+n2+' rental · '+esc(rec.details.month);
+      if(adm) tools = '<button class="org-btn" onclick="mblRecAdd()"><i class="fas fa-user-plus"></i>Add person</button><button class="org-btn" onclick="mblRecTitles()"><i class="fas fa-heading"></i>Titles &amp; month</button>'+undoBtn;
+    } else if(tab==='ot'){
+      title = 'Rental HSE Overtime Details'; meta = rec.ot.rows.length+' officers · duty and overtime hours follow each shift';
+      if(adm) tools = '<button class="org-btn" onclick="mblRecAdd()"><i class="fas fa-user-plus"></i>Add officer</button><button class="org-btn" onclick="mblRecTitles()"><i class="fas fa-clock"></i>Title &amp; hours</button>'+undoBtn;
+    } else if(tab==='tech'){
+      title = 'Rental HSE Technical Data'; meta = rec.tech.rows.length+' officers';
+      if(adm) tools = '<button class="org-btn" onclick="mblRecAdd()"><i class="fas fa-user-plus"></i>Add officer</button><button class="org-btn" onclick="mblRecTitles()"><i class="fas fa-heading"></i>Title</button>'+undoBtn;
+    } else if(tab==='roster'){
+      var w = rec.roster.weeks[weekKey];
+      title = 'Overtime Roster by Building'; meta = w ? (count(w.weekly)+' on the weekly roster · '+count(w.friday)+' on Friday') : 'No roster saved for this week';
+      tools = '<span class="rec-sub"><button class="org-btn'+(rosterSub==='weekly'?' primary':'')+'" onclick="mblRecSub(\'weekly\')">Weekly</button><button class="org-btn'+(rosterSub==='friday'?' primary':'')+'" onclick="mblRecSub(\'friday\')">Friday '+esc(dShort(addDays(parse(weekKey),6)).slice(0,6))+'</button></span>';
+      if(adm && w) tools += '<button class="org-btn" onclick="mblRecAdd()"><i class="fas fa-user-plus"></i>Add person</button><button class="org-btn" onclick="mblRecAddGroup()"><i class="fas fa-building"></i>Add building</button>'+
+        (rosterSub==='friday' ? '<button class="org-btn" onclick="mblRecFridayFromWeekly()" title="Replace the Friday roster with a copy of the weekly one"><i class="fas fa-copy"></i>Copy weekly</button>' : '')+
+        '<button class="org-btn danger" onclick="mblRecClearWeek()" title="Remove this week\'s roster"><i class="fas fa-trash"></i>Remove week</button>'+undoBtn;
+    } else if(tab==='ptw'){
+      var ks = weekKeys(weekKey), cov = ks.filter(function(k){ return ptwDay(k).status==='COVERED'; }).length;
+      title = 'PTW Coverage Calendar'; meta = cov+' of 7 days covered this week';
+      if(adm) tools = '<button class="org-btn" onclick="mblRecPtwWeek(\'COVERED\')"><i class="fas fa-check-double"></i>Mark week covered</button><button class="org-btn" onclick="mblRecPtwWeek(\'RESET\')" title="Put the standard Saturday to Friday pattern back"><i class="fas fa-redo"></i>Standard pattern</button>'+undoBtn;
+    }
+    h += '<div><h3>'+title+'</h3><div class="meta">'+meta+'</div></div>';
+    if(tab==='roster' || tab==='ptw') h += weekNav();
+    h += '<div class="org-actions">'+tools+exp+'</div>';
+    return h;
+  }
+  function count(gs){ return (gs||[]).reduce(function(n,g){ return n + g.rows.length; }, 0); }
+  function bodyHTML(adm){
+    var g;
+    if(tab==='details') g = gridDetails();
+    else if(tab==='ot') g = gridOT();
+    else if(tab==='tech') g = gridTech();
+    else if(tab==='roster'){
+      var w = rec.roster.weeks[weekKey];
+      if(!w || !(w[rosterSub]||[]).length){
+        var prev = prevRosterWeek(weekKey);
+        var h = '<div class="glass-card rec-empty"><b>No '+(rosterSub==='friday'?'Friday ':'')+'roster for '+esc(weekLabel(weekKey))+' yet</b>';
+        if(adm){
+          h += 'Start from an earlier week and change only who is different, or start with an empty roster.<div class="org-actions">';
+          if(w && rosterSub==='friday' && (w.weekly||[]).length) h += '<button class="org-btn primary" onclick="mblRecFridayFromWeekly()"><i class="fas fa-copy"></i>Copy this week\'s weekly roster</button>';
+          if(prev) h += '<button class="org-btn'+(w?'':' primary')+'" onclick="mblRecCopyWeek(\''+prev+'\')"><i class="fas fa-copy"></i>Copy week of '+esc(weekLabel(prev))+'</button>';
+          h += '<button class="org-btn" onclick="mblRecBlankWeek()"><i class="fas fa-file"></i>Start empty</button></div>';
+        } else h += 'Ask the admin to add it.';
+        return h + '</div>';
+      }
+      g = gridRoster(weekKey, rosterSub);
+    }
+    else g = gridPTW(weekKeys(weekKey), 'PTW COVERAGE CALENDAR  – WEEK '+weekLabel(weekKey).toUpperCase());
+    var r = gridHTML(g, adm);
+    return '<div class="glass-card rec-card"><div class="rec-scale'+(adm?' rec-edit':'')+'" id="recScale"><div class="rec-sheet" data-w="'+(r.W+30)+'">'+r.html+'</div></div></div>';
+  }
+  function fit(){
+    var wrap = document.getElementById('recScale'); if(!wrap) return;
+    var sh = wrap.querySelector('.rec-sheet'); if(!sh) return;
+    var W = +sh.dataset.w, avail = wrap.parentNode.clientWidth - 28;
+    var k = Math.min(1, avail/W);
+    sh.style.transform = 'scale('+k+')';
+    wrap.style.height = (sh.offsetHeight*k)+'px'; wrap.style.width = (W*k)+'px';
+  }
+  window.addEventListener('resize', function(){ if(document.getElementById('recScale')) fit(); });
+  function prevRosterWeek(k){
+    var ks = Object.keys(rec.roster.weeks).filter(function(x){ var w = rec.roster.weeks[x]; return x < k && w && ((w.weekly||[]).length || (w.friday||[]).length); }).sort();
+    if(ks.length) return ks[ks.length-1];
+    var later = Object.keys(rec.roster.weeks).filter(function(x){ return x > k; }).sort();
+    return later[0] || null;
+  }
+
+  /* ---------- dialogs ---------- */
+  function close(){ var m = document.getElementById('recModal'); if(m) m.remove(); document.removeEventListener('keydown', escKey); }
+  function escKey(e){ if(e.key==='Escape') close(); }
+  function modal(title, body, foot){
+    close();
+    var d = document.createElement('div'); d.id = 'recModal'; d.className = 'org-modal-back';
+    d.innerHTML = '<div class="org-modal" role="dialog" aria-modal="true" aria-label="'+esc(title)+'"><div class="org-modal-h"><span>'+esc(title)+'</span><button class="org-ib" title="Close" onclick="mblRecClose()"><i class="fas fa-times"></i></button></div><div class="org-modal-b">'+body+'</div><div class="org-modal-f">'+foot+'</div></div>';
+    d.addEventListener('mousedown', function(e){ if(e.target===d) close(); });
+    d.addEventListener('input', function(e){ var f = e.target.closest && e.target.closest('.org-f'); if(f) f.classList.remove('bad'); });
+    document.body.appendChild(d); document.addEventListener('keydown', escKey);
+    var f = d.querySelector('input:not([type=radio]),select'); if(f) setTimeout(function(){ f.focus(); }, 30);
+    return d;
+  }
+  function F(id, label, val, o){ o = o||{};
+    return '<div class="org-f'+(o.full?' full':'')+'" id="f_'+id+'"><label for="'+id+'">'+label+'</label>'+
+      (o.area ? '<textarea id="'+id+'" rows="2" style="width:100%;border-radius:8px;border:1px solid var(--glass-border);background:var(--glass-bg);color:var(--text-primary);padding:8px 10px;font-size:13.5px;font-family:inherit;resize:vertical">'+esc(val||'')+'</textarea>'
+              : '<input id="'+id+'" type="'+(o.type||'text')+'" value="'+esc(val||'')+'"'+(o.ph?' placeholder="'+esc(o.ph)+'"':'')+(o.list?' list="'+o.list+'"':'')+' autocomplete="off">')+
+      (o.hint?'<div class="hint">'+o.hint+'</div>':'')+'<div class="err">'+(o.err||'')+'</div></div>'; }
+  function S(id, label, opts, val, o){ o = o||{};
+    return '<div class="org-f'+(o.full?' full':'')+'" id="f_'+id+'"><label for="'+id+'">'+label+'</label><select id="'+id+'">'+
+      opts.map(function(x){ x = Array.isArray(x) ? x : [x,x]; return '<option value="'+esc(x[0])+'"'+(String(x[0])===String(val)?' selected':'')+'>'+esc(x[1])+'</option>'; }).join('')+'</select>'+(o.hint?'<div class="hint">'+o.hint+'</div>':'')+'</div>'; }
+  function V(id){ var e = document.getElementById(id); return e ? clean(e.value) : ''; }
+  function VR(id){ var e = document.getElementById(id); return e ? String(e.value||'').replace(/\r/g,'').trim() : ''; }
+  function need(ids){ var ok = true; ids.forEach(function(id){ var bad = !V(id); var e = document.getElementById('f_'+id); if(e) e.classList.toggle('bad', bad); if(bad) ok = false; }); if(!ok){ var b = document.querySelector('#recModal .org-f.bad input'); if(b) b.focus(); } return ok; }
+  function datalist(id, vals){ var u = {}; vals.forEach(function(v){ if(v) u[v]=1; }); return '<datalist id="'+id+'">'+Object.keys(u).sort().map(function(v){ return '<option value="'+esc(v)+'">'; }).join('')+'</datalist>'; }
+  function footer(isNew, delFn, moveFns){
+    return (isNew ? '' : '<button class="org-btn danger" id="recDel"><i class="fas fa-trash"></i>Remove</button>')+
+      (moveFns ? '<button class="org-ib" id="recUp" title="Move up"><i class="fas fa-arrow-up"></i></button><button class="org-ib" id="recDown" title="Move down"><i class="fas fa-arrow-down"></i></button>' : '')+
+      '<span class="grow"></span><button class="org-btn" onclick="mblRecClose()">Cancel</button><button class="org-btn primary" id="recSave">'+(isNew?'Add':'Save changes')+'</button>';
+  }
+  function wireMove(m, list, i){
+    var up = m.querySelector('#recUp'), dn = m.querySelector('#recDown');
+    if(up){ up.disabled = i<=0; up.onclick = function(){ snap(); var t = list[i-1]; list[i-1] = list[i]; list[i] = t; close(); commit('Moved row'); }; }
+    if(dn){ dn.disabled = i>=list.length-1; dn.onclick = function(){ snap(); var t = list[i+1]; list[i+1] = list[i]; list[i] = t; close(); commit('Moved row'); }; }
+  }
+  function wireDel(m, list, i, label){
+    var b = m.querySelector('#recDel'); if(!b) return;
+    b.onclick = function(){ if(!window.confirm('Remove '+label+'?')) return; snap(); list.splice(i,1); close(); commit('Removed '+label); toast('Removed '+label+'. Use Undo to bring it back.','info'); };
+  }
+  function allPeople(){
+    var out = [];
+    rec.details.sections.forEach(function(s){ s.rows.forEach(function(p){ out.push({name:p.name, position:p.position, id:p.idNo, phone:p.contact, sponsor:p.sponsor, shift:p.shift, location:p.location}); }); });
+    return out;
+  }
+
+  function editRef(r){
+    if(!isAdm()) return;
+    if(r.doc==='details') return editDetails(r.sec, r.i);
+    if(r.doc==='detailsTitles' || r.doc==='otTitles' || r.doc==='techTitles') return editTitles();
+    if(r.doc==='ot') return editOT(r.i);
+    if(r.doc==='tech') return editTech(r.i);
+    if(r.doc==='roster') return editRoster(r.sub, r.g, r.i);
+    if(r.doc==='group') return editGroup(r.sub, r.g);
+    if(r.doc==='ptw') return editPTW(r.k);
+  }
+  function editDetails(si, i){
+    var secs = rec.details.sections, sec = secs[si], p = sec && i!=null ? sec.rows[i] : null, isNew = !p;
+    var d = p || {name:'',position:'Safety Officer',idType:'Iqama',idNo:'',contact:'',shift:'Day',location:'',sponsor: si===0?'MBL':'Rental'};
+    var people = allPeople();
+    var body = S('rSec','List',secs.map(function(s,ix){ return [ix, s.name]; }), si==null?1:si, {full:true}) +
+      F('rName','Name',d.name,{err:'Enter a name.'}) + F('rPos','Position',d.position,{list:'rPosL', err:'Enter a position.'}) +
+      S('rIdType','ID type',['MBL ID','Iqama','ID',''].map(function(x){ return [x, x||'None']; }), d.idType) + F('rId','ID / Iqama No.',d.idNo) +
+      F('rContact','Contact / Email',d.contact,{ph:'+966 5x xxx xxxx or name@mbl.com.sa'}) + S('rShift','Shift',['Day','Night'], d.shift) +
+      F('rLoc','Location / Zone',d.location,{list:'rLocL'}) + F('rSpon','Sponsor',d.sponsor,{list:'rSponL'}) +
+      datalist('rPosL', people.map(function(x){ return x.position; })) + datalist('rLocL', people.map(function(x){ return x.location; })) + datalist('rSponL', ['MBL','Rental'].concat(people.map(function(x){ return x.sponsor; })));
+    var m = modal(isNew ? 'Add a person' : 'Edit '+d.name, body, footer(isNew, true, !isNew));
+    if(!isNew){ wireMove(m, sec.rows, i); wireDel(m, sec.rows, i, d.name); }
+    m.querySelector('#recSave').onclick = function(){
+      if(!need(['rName','rPos'])) return;
+      snap();
+      var t = p || {};
+      t.name = V('rName'); t.position = V('rPos'); t.idType = V('rIdType'); t.idNo = V('rId'); t.contact = V('rContact'); t.shift = V('rShift'); t.location = V('rLoc'); t.sponsor = V('rSpon');
+      var to = +V('rSec');
+      if(p && to!==si){ sec.rows.splice(i,1); secs[to].rows.push(t); }
+      else if(!p) secs[to].rows.push(t);
+      close(); commit((isNew?'Added ':'Updated ')+t.name);
+    };
+  }
+  /** A select that fills the form from the Team Details list. */
+  function fromDetails(){
+    var ps = allPeople().filter(function(x){ return /rental/i.test(x.sponsor); }).concat(allPeople().filter(function(x){ return !/rental/i.test(x.sponsor); }));
+    return '<div class="org-f full"><label for="rFrom">Fill from Team Details</label><select id="rFrom"><option value="">Type the details yourself</option>'+
+      ps.map(function(x, i){ return '<option value="'+i+'">'+esc(x.name+' · '+x.position)+'</option>'; }).join('')+'</select><div class="hint">Picks up name, Iqama, mobile and shift. You can still change them.</div></div>';
+  }
+  function wireFrom(m, fill){
+    var s = m.querySelector('#rFrom'); if(!s) return;
+    var ps = allPeople().filter(function(x){ return /rental/i.test(x.sponsor); }).concat(allPeople().filter(function(x){ return !/rental/i.test(x.sponsor); }));
+    s.onchange = function(){ var x = ps[+s.value]; if(s.value==='' || !x) return; fill(x); };
+  }
+  function setV(m, id, v){ var e = m.querySelector('#'+id); if(e) e.value = v; }
+  function editOT(i){
+    var p = i!=null ? rec.ot.rows[i] : null, isNew = !p, d = p || {name:'',position:'HSE Officer',iqama:'',mobile:'',shift:'Day'};
+    var body = (isNew ? fromDetails() : '') + F('rName','Name',d.name,{err:'Enter a name.'}) + F('rPos','Position',d.position,{list:'rPosL', err:'Enter a position.'}) +
+      F('rIq','Iqama Number',d.iqama) + F('rMob','Mobile Number',d.mobile,{ph:'05xxxxxxxx'}) + S('rShift','Shift',['Day','Night'],d.shift,{hint:'Duty and overtime hours fill in from the shift.'}) +
+      datalist('rPosL', rec.ot.rows.map(function(x){ return x.position; }).concat(['HSE Officer','Permit Coordinator']));
+    var m = modal(isNew ? 'Add an officer' : 'Edit '+d.name, body, footer(isNew, true, !isNew));
+    wireFrom(m, function(x){ setV(m,'rName',x.name); setV(m,'rIq',x.id); setV(m,'rMob',phone05(x.phone)); setV(m,'rShift',/night/i.test(x.shift)?'Night':'Day'); setV(m,'rPos', /officer/i.test(x.position) ? 'HSE Officer' : x.position); });
+    if(!isNew){ wireMove(m, rec.ot.rows, i); wireDel(m, rec.ot.rows, i, d.name); }
+    m.querySelector('#recSave').onclick = function(){
+      if(!need(['rName','rPos'])) return;
+      snap(); var t = p || {}; t.name = V('rName'); t.position = V('rPos'); t.iqama = V('rIq'); t.mobile = V('rMob'); t.shift = V('rShift');
+      if(!p) rec.ot.rows.push(t); close(); commit((isNew?'Added ':'Updated ')+t.name+' (rental overtime)');
+    };
+  }
+  function editTech(i){
+    var p = i!=null ? rec.tech.rows[i] : null, isNew = !p, d = p || {name:'',position:'HSE Officer',iqama:'',mobile:'',email:''};
+    var body = (isNew ? fromDetails() : '') + F('rName','Name',d.name,{err:'Enter a name.'}) + F('rPos','Position',d.position,{list:'rPosL', err:'Enter a position.'}) +
+      F('rIq','Iqama Number',d.iqama) + F('rMob','Mobile Number',d.mobile,{ph:'05xxxxxxxx'}) + F('rMail','Email Address',d.email,{type:'email', full:true}) +
+      datalist('rPosL', rec.tech.rows.map(function(x){ return x.position; }).concat(['HSE Officer','Permit Coordinator']));
+    var m = modal(isNew ? 'Add an officer' : 'Edit '+d.name, body, footer(isNew, true, !isNew));
+    wireFrom(m, function(x){ setV(m,'rName',x.name); setV(m,'rIq',x.id); setV(m,'rMob',phone05(x.phone)); setV(m,'rPos', /officer/i.test(x.position) ? 'HSE Officer' : x.position); if(/@/.test(x.phone)) setV(m,'rMail',x.phone); });
+    if(!isNew){ wireMove(m, rec.tech.rows, i); wireDel(m, rec.tech.rows, i, d.name); }
+    m.querySelector('#recSave').onclick = function(){
+      if(!need(['rName','rPos'])) return;
+      snap(); var t = p || {}; t.name = V('rName'); t.position = V('rPos'); t.iqama = V('rIq'); t.mobile = V('rMob'); t.email = V('rMail');
+      if(!p) rec.tech.rows.push(t); close(); commit((isNew?'Added ':'Updated ')+t.name+' (technical data)');
+    };
+  }
+  function weekGroups(sub){ var w = rec.roster.weeks[weekKey]; if(!w) w = rec.roster.weeks[weekKey] = {weekly:[], friday:[]}; if(!w[sub]) w[sub] = []; return w[sub]; }
+  function editRoster(sub, gi, i){
+    var groups = weekGroups(sub), g = gi!=null ? groups[gi] : null, r = g && i!=null ? g.rows[i] : null, isNew = !r;
+    var d = r || {shift:'Day', name:'', role:'Building In-Charge', assign:'', remarks:''};
+    var names = []; Object.keys(rec.roster.weeks).forEach(function(k){ ['weekly','friday'].forEach(function(s){ (rec.roster.weeks[k][s]||[]).forEach(function(gg){ gg.rows.forEach(function(x){ names.push(x.name); }); }); }); });
+    allPeople().forEach(function(x){ names.push(x.name); });
+    var roles = ['Building In-Charge','HSE DC','Permit Coordinator','Lifting Supervisor','Overall Supervisor'];
+    var gOpts = groups.map(function(x, ix){ return [ix, x.name]; }).concat([['__new','+ New building / area…']]);
+    var body = S('rGroup','Building / Area', gOpts, gi!=null ? gi : (groups.length ? 0 : '__new')) + F('rNewG','New building name','',{ph:'e.g. Gate 3', err:'Enter the building name.'}) +
+      S('rShift','Shift',[['Day','Day Shift'],['Night','Night Shift']], /night/i.test(d.shift)?'Night':'Day') + F('rName','Name',d.name,{list:'rNameL', err:'Enter a name.'}) +
+      F('rRole','Duty / Role',d.role,{list:'rRoleL'}) + F('rAssign','Company / Assignment',d.assign,{hint:'Leave empty to use the building name.'}) + F('rRem','Remarks',d.remarks,{full:true}) +
+      datalist('rNameL', names) + datalist('rRoleL', roles);
+    var m = modal((isNew ? 'Add to ' : 'Edit ')+(sub==='friday'?'Friday':'weekly')+' roster', body, footer(isNew, true, !isNew));
+    function toggle(){ m.querySelector('#f_rNewG').style.display = V('rGroup')==='__new' ? '' : 'none'; }
+    m.querySelector('#rGroup').onchange = toggle; toggle();
+    if(!isNew){ wireMove(m, g.rows, i); wireDel(m, g.rows, i, d.name); }
+    m.querySelector('#recSave').onclick = function(){
+      var ids = ['rName']; if(V('rGroup')==='__new') ids.push('rNewG'); if(!need(ids)) return;
+      snap();
+      groups = weekGroups(sub);
+      var to;
+      if(V('rGroup')==='__new'){ to = groups.length; groups.push({name:V('rNewG'), rows:[]}); } else to = +V('rGroup');
+      var t = r || {}; t.shift = V('rShift'); t.name = V('rName'); t.role = V('rRole'); t.assign = V('rAssign') || groups[to].name; if(g && to!==gi && t.assign===g.name) t.assign = groups[to].name; t.remarks = V('rRem');
+      if(r && to!==gi){ g.rows.splice(i,1); groups[to].rows.push(t); } else if(!r) groups[to].rows.push(t);
+      close(); commit((isNew?'Added ':'Updated ')+t.name+' on the '+sub+' roster for '+weekLabel(weekKey));
+    };
+  }
+  function editGroup(sub, gi){
+    var groups = weekGroups(sub), g = gi!=null ? groups[gi] : null, isNew = !g;
+    var body = F('rGName','Building / Area name', g ? g.name : '', {full:true, err:'Enter a name.', hint:'Shown in capitals as the section bar.'});
+    var m = modal(isNew ? 'Add a building' : 'Edit building '+g.name, body, footer(isNew, true, !isNew));
+    if(!isNew){ wireMove(m, groups, gi); var b = m.querySelector('#recDel'); b.onclick = function(){
+      if(!window.confirm('Remove '+g.name+' and its '+g.rows.length+' people from this roster?')) return; snap(); groups.splice(gi,1); close(); commit('Removed building '+g.name); }; }
+    m.querySelector('#recSave').onclick = function(){
+      if(!need(['rGName'])) return; snap();
+      var nm = V('rGName');
+      if(g){ var old = g.name; g.rows.forEach(function(r){ if(r.assign===old) r.assign = nm; }); g.name = nm; } else groups.push({name:nm, rows:[]});
+      close(); commit((isNew?'Added building ':'Renamed building ')+nm);
+    };
+  }
+  function editPTW(k){
+    var d = parse(k), v = ptwDay(k);
+    var body = '<div class="org-f full"><label>Status</label><div class="org-seg" id="rSt">'+[['COVERED','Covered'],['TO CONFIRM','To confirm']].map(function(x){ return '<button type="button" data-v="'+x[0]+'" class="'+(v.status===x[0]?'on':'')+'">'+x[1]+'</button>'; }).join('')+'</div></div>'+
+      F('rCov','Coverage / Timing', v.coverage, {area:true, full:true, hint:'Press Enter for a second line, for example Day Shift and Night Shift.'}) + F('rRem','Remarks', v.remarks, {full:true});
+    var m = modal(DAY[d.getDay()]+' '+dShort(d), body, '<button class="org-btn" id="rStd" title="Use the standard text for this day"><i class="fas fa-redo"></i>Standard text</button><span class="grow"></span><button class="org-btn" onclick="mblRecClose()">Cancel</button><button class="org-btn primary" id="recSave">Save changes</button>');
+    var stv = v.status;
+    m.querySelectorAll('#rSt button').forEach(function(b){ b.onclick = function(){ stv = b.dataset.v; m.querySelectorAll('#rSt button').forEach(function(x){ x.classList.toggle('on', x===b); }); }; });
+    m.querySelector('#rStd').onclick = function(){ var s = ptwDefault(d); setV(m,'rCov',s.coverage); setV(m,'rRem',s.remarks); };
+    m.querySelector('#recSave').onclick = function(){
+      snap(); rec.ptw.days[k] = {status:stv, coverage:VR('rCov'), remarks:V('rRem')};
+      close(); commit('PTW '+dShort(d)+' '+stv.toLowerCase());
+    };
+  }
+  function editTitles(){
+    var body, m;
+    if(tab==='details'){
+      var d = rec.details;
+      body = F('rT','Title',d.title,{full:true, err:'Enter a title.'}) + F('rP','Project line',d.project,{full:true}) + F('rM','Month shown',d.month,{ph:'e.g. December 2026', hint:'Also used in the file name.'}) +
+        d.sections.map(function(s, i){ return F('rS'+i,'List '+(i+1)+' name',s.name) + F('rTt'+i,'List '+(i+1)+' total label',s.total); }).join('');
+      m = modal('Titles and month', body, '<span class="grow"></span><button class="org-btn" onclick="mblRecClose()">Cancel</button><button class="org-btn primary" id="recSave">Save changes</button>');
+      m.querySelector('#recSave').onclick = function(){ if(!need(['rT'])) return; snap(); d.title = V('rT'); d.project = V('rP'); d.month = V('rM');
+        d.sections.forEach(function(s,i){ s.name = V('rS'+i) || s.name; s.total = V('rTt'+i) || s.total; }); close(); commit('Updated team details titles'); };
+    } else if(tab==='ot'){
+      var o = rec.ot;
+      body = F('rT','Title',o.title,{full:true, err:'Enter a title.'}) + F('rDD','Day shift duty hours',o.dayDuty) + F('rDO','Day shift overtime hours',o.dayOT) + F('rND','Night shift duty hours',o.nightDuty) + F('rNO','Night shift overtime hours',o.nightOT);
+      m = modal('Title and hours', body, '<span class="grow"></span><button class="org-btn" onclick="mblRecClose()">Cancel</button><button class="org-btn primary" id="recSave">Save changes</button>');
+      m.querySelector('#recSave').onclick = function(){ if(!need(['rT'])) return; snap(); o.title = V('rT'); o.dayDuty = V('rDD'); o.dayOT = V('rDO'); o.nightDuty = V('rND'); o.nightOT = V('rNO'); close(); commit('Updated overtime hours'); };
+    } else if(tab==='tech'){
+      body = F('rT','Title',rec.tech.title,{full:true, err:'Enter a title.'});
+      m = modal('Title', body, '<span class="grow"></span><button class="org-btn" onclick="mblRecClose()">Cancel</button><button class="org-btn primary" id="recSave">Save changes</button>');
+      m.querySelector('#recSave').onclick = function(){ if(!need(['rT'])) return; snap(); rec.tech.title = V('rT'); close(); commit('Updated technical data title'); };
+    }
+  }
+
+  /* ---------- actions ---------- */
+  window.mblRecTab = function(t){ tab = t; close(); render(); };
+  window.mblRecSub = function(s){ rosterSub = s; render(); };
+  window.mblRecWeek = function(n){ weekKey = n===0 ? ymd(satOf(new Date())) : ymd(addDays(parse(weekKey), n)); render(); };
+  window.mblRecJump = function(v){ if(!v) return; weekKey = ymd(satOf(parse(v))); render(); };
+  window.mblRecUndo = function(){ if(!undo.length) return; rec = JSON.parse(undo.pop()); save('Undo'); render(); };
+  window.mblRecClose = close;
+  window.mblRecExport = openExport;
+  window.mblRecTitles = editTitles;
+  window.mblRecAdd = function(){
+    if(tab==='details') editDetails(0, null);
+    else if(tab==='ot') editOT(null);
+    else if(tab==='tech') editTech(null);
+    else if(tab==='roster') editRoster(rosterSub, null, null);
+  };
+  window.mblRecAddGroup = function(){ editGroup(rosterSub, null); };
+  window.mblRecCopyWeek = function(from){
+    snap(); var src = rec.roster.weeks[from] || {};
+    var w = rec.roster.weeks[weekKey] || (rec.roster.weeks[weekKey] = {weekly:[], friday:[]});
+    if(!(w.weekly||[]).length) w.weekly = JSON.parse(JSON.stringify(src.weekly||[]));
+    if(!(w.friday||[]).length) w.friday = JSON.parse(JSON.stringify(src.friday||[]));
+    commit('Copied roster from '+weekLabel(from)+' to '+weekLabel(weekKey));
+    toast('Copied from '+weekLabel(from)+'. Change anyone who is different this week.','success');
+  };
+  window.mblRecBlankWeek = function(){ snap(); var w = rec.roster.weeks[weekKey] || (rec.roster.weeks[weekKey] = {weekly:[], friday:[]});
+    var g = w[rosterSub] || (w[rosterSub] = []); if(!g.length) g.push({name:'Overall / Common', rows:[]}); commit('Started an empty roster for '+weekLabel(weekKey)); };
+  window.mblRecFridayFromWeekly = function(){
+    var w = rec.roster.weeks[weekKey]; if(!w || !(w.weekly||[]).length) return;
+    if((w.friday||[]).length && !window.confirm('Replace the Friday roster with a copy of this week\'s weekly roster?')) return;
+    snap(); w.friday = JSON.parse(JSON.stringify(w.weekly)); rosterSub = 'friday'; commit('Copied weekly roster to Friday for '+weekLabel(weekKey));
+  };
+  window.mblRecClearWeek = function(){
+    if(!window.confirm('Remove the weekly and Friday rosters for '+weekLabel(weekKey)+'?')) return;
+    snap(); delete rec.roster.weeks[weekKey]; commit('Removed roster for '+weekLabel(weekKey));
+  };
+  window.mblRecPtwWeek = function(mode){
+    snap();
+    weekKeys(weekKey).forEach(function(k){
+      if(mode==='RESET'){ var s = ptwDefault(parse(k)); s.status = ptwDay(k).status; rec.ptw.days[k] = s; }
+      else { var v = ptwDay(k); rec.ptw.days[k] = {status:'COVERED', coverage:v.coverage, remarks:v.remarks}; }
+    });
+    commit(mode==='RESET' ? 'Standard PTW pattern for '+weekLabel(weekKey) : 'PTW covered for '+weekLabel(weekKey));
+  };
+  window.renderHseRecordsPage = function(){ undo = undo || []; render(); };
+  // test hooks
+  window.mblRecDoc = function(t, scope, wk){ load(); var o = tab, ow = weekKey; tab = t; weekKey = wk || weekKey || ymd(satOf(new Date())); var d = docFor(scope); tab = o; weekKey = ow; return d; };
+  window.mblRecBuild = {xlsx:buildXlsx, docx:buildDocx, pdf:buildPdf, pptx:buildPptx, cleanName:cleanName};
+  ['enterApp','doLogout'].forEach(function(fn){
+    var orig = window[fn]; if(typeof orig!=='function') return;
+    window[fn] = function(){ var r = orig.apply(this, arguments);
+      try{ if(typeof currentCategory!=='undefined' && currentCategory==='hse_records') render(); }catch(e){}
+      return r; };
+  });
+})();
+</script>
+
+<!-- HSE RECORDS END -->
 </body>
 </html>
