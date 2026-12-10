@@ -16944,6 +16944,10 @@ body[data-theme] .rec-week input{background:var(--t-input-bg);border-color:var(-
   }
   function otmMonth(m){ return rec.otm.months[m] || null; }
   function hasArabic(s){ return /[؀-ۿ]/.test(String(s||'')); }
+  /* Headings that start in English keep each Arabic word as its own piece in the original file, so Word shows
+     those words in the order they are typed, left to right. A left-to-right mark after each Arabic word keeps
+     that same order here. Headings that start in Arabic are ordinary right-to-left text and are left alone. */
+  function pageOrder(s){ return String(s).replace(/([؀-ۿ]+)(?=[^؀-ۿ]+[؀-ۿ])/g, '$1\u200E'); }
 
   /* ---- layout: every line, fill and word of the form, in points on an A4 page ---- */
   var PW = 595.5, PH = 842;
@@ -16955,7 +16959,7 @@ body[data-theme] .rec-week input{background:var(--t-input-bg);border-color:var(-
     var TW = cx[16] - X0;
     function span(a, b){ return {x:cx[a], w:cx[b+1]-cx[a]}; }
     function rect(x,y,w,h,fill,stroke){ P.push({t:'rect', x:x, y:y, w:w, h:h, fill:fill||null, stroke:!!stroke}); }
-    function text(s,x,y,w,h,o){ if(s==null || s==='') return; P.push(Object.assign({t:'text', s:String(s), x:x, y:y, w:w, h:h, size:11, color:'000000', align:'c', valign:'m', font:'sans', sc:1, dir: hasArabic(s) && o && o.rtl ? 'rtl' : 'ltr'}, o||{})); }
+    function text(s,x,y,w,h,o){ if(s==null || s==='') return; if(hasArabic(s) && !(o && o.rtl)) s = pageOrder(s); P.push(Object.assign({t:'text', s:String(s), x:x, y:y, w:w, h:h, size:11, color:'000000', align:'c', valign:'m', font:'sans', sc:1, dir: hasArabic(s) && o && o.rtl ? 'rtl' : 'ltr'}, o||{})); }
     function poly(ox, oy, pts, fill){ P.push({t:'poly', fill:fill, pts:pts.map(function(p){ return [E(ox+p[0]), E(oy+p[1])]; })}); }
     function hit(x,y,w,h,ref){ P.push({t:'hit', x:x, y:y, w:w, h:h, ref:ref}); }
     // page decoration (header corner, left band, footer band)
@@ -17229,6 +17233,7 @@ body[data-theme] .rec-week input{background:var(--t-input-bg);border-color:var(-
   /* Excel: the same form laid out on a sheet */
   function gridOtm(m){
     var f = otmMonth(m), S = function(o){ return st(Object.assign({sz:10}, o)); };
+    var C = function(v, s2, span){ v = String(v==null?'':v); if(hasArabic(v) && !/^[؀-ۿ]/.test(v)) v = pageOrder(v); return {v:v, s:s2, span:span||1}; };
     var bar = S({b:true, al:'c', bd:true, fill:SLATE, color:'FFFFFF', sz:11}), lbl = S({b:true, al:'c', bd:true, fill:GREYF}), val = S({bd:true, sz:12}), valC = S({bd:true, sz:12, al:'c'});
     var none = S({}), rows = [];
     rows.push(row(48, [C('', none, 5), C('', none, 2)], {}));
