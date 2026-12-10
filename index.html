@@ -17609,7 +17609,39 @@ body[data-theme] .rec-week input{background:var(--t-input-bg);border-color:var(-
       var name = cleanName(doc.file)+'.'+fmt;
       return runExport(doc, fmt).then(function(){ return {downloaded:name}; });
     },
-    show: function(t, period){ showRecords(t, period); return {shown:t, period:period||null}; }
+    show: function(t, period){ showRecords(t, period); return {shown:t, period:period||null}; },
+    /** A report from the assistant ({title, subtitle, summary[], sections[{heading, columns[], rows[][]}]}) as a document. */
+    exportReport: function(rep, fmt){
+      var N = Math.max(4, Math.min(9, rep.sections.reduce(function(a, s){ return Math.max(a, s.columns.length); }, 0)));
+      var F = 'Calibri', none = st({sz:10});
+      var title = st({sz:16, b:true, al:'c', bd:true, fill:'FFFFFF', color:'000000'}), sub = st({sz:10, al:'c', color:'404040'});
+      var line = st({sz:10.5}), bar = st({sz:11, b:true, bd:true, fill:'D9D9D9'});
+      var head = st({sz:10, b:true, al:'c', bd:true, fill:'808080', color:'FFFFFF'});
+      var cell = st({sz:10, bd:true, fill:'FFFFFF'}), num = st({sz:10, bd:true, fill:'FFFFFF', al:'c'});
+      function fill(cells, n){   // spread a narrower table over the page: the first columns take the extra width
+        var k = cells.length, base = Math.floor(n/k), extra = n - base*k;
+        return cells.map(function(c, i){ return C(c.v, c.s, base + (i < extra ? 1 : 0)); });
+      }
+      var rows = [row(40, [C(rep.title, title, N)])];
+      if(rep.subtitle) rows.push(row(22, [C(rep.subtitle, sub, N)]));
+      (rep.summary||[]).forEach(function(t, i){ rows.push(row(18, [C((i===0?'':'')+'•  '+t, line, N)])); });
+      rep.sections.forEach(function(sec){
+        rows.push(row(12, [C('', none, N)], {keep:1}));
+        rows.push(row(24, [C('  '+sec.heading, bar, N)], {keep:1}));
+        if(!sec.rows.length){ rows.push(row(20, [C(sec.empty || 'No records in this period.', cell, N)])); return; }
+        var n = sec.columns.length;
+        var span = function(cells){ return n < N ? fill(cells, N) : cells; };
+        rows.push(row(22, span(sec.columns.map(function(h){ return C(h, head); })), {keep:1}));
+        sec.rows.forEach(function(r){
+          rows.push(row(18, span(r.map(function(v){ return C(v==null?'':v, typeof v==='number' ? num : cell); }))));
+        });
+      });
+      var widths = []; for(var i=0;i<N;i++) widths.push(Math.max(12, Math.round(150/N)));
+      var g = {name:cleanName(rep.title).slice(0,31) || 'Report', font:F, cols:widths, rows:rows, repeat:0, landscape:N > 5,
+        logo:{src:(window.MBL_ASSETS||{}).logoMBL, w:169, h:71, x:10, y:1}};
+      var doc = {title:rep.title, file:rep.file || rep.title, sheets:[g]};
+      return runExport(doc, fmt||'pdf').then(function(){ return {downloaded: cleanName(doc.file)+'.'+(fmt||'pdf')}; });
+    }
   };
   // test hooks
   window.mblRecDoc = function(t, scope, wk){ load(); var o = tab, ow = weekKey, om = monthKey; tab = t; if(t==='otm') monthKey = wk || monthKey || mk(new Date()); else weekKey = wk || weekKey || ymd(satOf(new Date())); var d = docFor(scope); tab = o; weekKey = ow; monthKey = om; return d; };
@@ -17627,7 +17659,7 @@ body[data-theme] .rec-week input{background:var(--t-input-bg);border-color:var(-
 <!-- MBL AGENT START -->
 <style id="mbl-agent-css">
 /* ===== HSE ASSISTANT (bottom right) ===== */
-.mba-launch{position:fixed;right:20px;bottom:20px;z-index:9000;width:56px;height:56px;border-radius:16px;border:1px solid var(--t-border-strong,rgba(0,0,0,.14));
+.mba-launch{position:fixed;right:26px;bottom:28px;z-index:9000;width:56px;height:56px;border-radius:16px;border:1px solid var(--t-border-strong,rgba(0,0,0,.14));
   background:var(--t-surface,#fff);box-shadow:0 2px 6px rgba(0,0,0,.06),0 8px 24px rgba(0,0,0,.07);cursor:pointer;display:none;align-items:center;justify-content:center;padding:0;
   transition:transform .16s ease,border-color .16s ease;}
 .mba-launch:hover{transform:translateY(-2px);border-color:var(--t-accent,#2B5D8A);}
@@ -17678,7 +17710,29 @@ body.mba-open .mba-panel{display:flex;}
 .mba-typing span:nth-child(2){animation-delay:.15s;}.mba-typing span:nth-child(3){animation-delay:.3s;}
 @keyframes mbaDot{0%,60%,100%{opacity:.3;}30%{opacity:1;}}
 @media (prefers-reduced-motion: reduce){.mba-typing span{animation:none;opacity:.6;}}
-@media (max-width:520px){.mba-launch{right:12px;bottom:12px;}.mba-panel{right:12px;bottom:12px;width:calc(100vw - 24px);height:calc(100vh - 24px);}}
+.mba-panel{bottom:28px;}
+/* the admin's Import Excel button lives in the same corner: stack above it */
+body:not(.viewer-mode) .mba-launch{bottom:92px;}
+body:not(.viewer-mode) .mba-panel{bottom:92px;height:min(600px,calc(100vh - 112px));}
+@media (max-width:1024px){.mba-launch{right:12px;bottom:14px;}body:not(.viewer-mode) .mba-launch{bottom:76px;}.mba-panel{right:12px;}body:not(.viewer-mode) .mba-panel{bottom:76px;height:calc(100vh - 92px);}}
+@media (max-width:520px){.mba-panel,body:not(.viewer-mode) .mba-panel{right:8px;left:8px;bottom:8px;width:auto;height:calc(100vh - 16px);}}
+/* answer cards */
+.mba-card{align-self:stretch;background:var(--t-surface,#fff);border:1px solid var(--t-border,rgba(0,0,0,.1));border-radius:12px;padding:11px 12px;font-size:12.5px;line-height:1.5;}
+.mba-card h4{margin:0 0 2px;font-size:13.5px;font-weight:700;color:var(--t-text,#1f2937);}
+.mba-card .sub{font-size:11.5px;color:var(--t-text-2,#6b7280);margin-bottom:6px;}
+.mba-card ul{margin:4px 0 6px;padding-left:18px;}
+.mba-card li{margin:1px 0;}
+.mba-card .sh{font-weight:700;font-size:12px;margin:8px 0 4px;color:var(--t-text,#1f2937);}
+.mba-tw{overflow-x:auto;border:1px solid var(--t-border,rgba(0,0,0,.1));border-radius:8px;}
+.mba-tbl{border-collapse:collapse;width:100%;font-size:11.5px;}
+.mba-tbl th{background:var(--t-surface-2,#f3f4f6);text-align:left;font-weight:600;padding:5px 7px;white-space:nowrap;border-bottom:1px solid var(--t-border,rgba(0,0,0,.1));}
+.mba-tbl td{padding:4px 7px;border-top:1px solid var(--t-border,rgba(0,0,0,.06));vertical-align:top;max-width:220px;}
+.mba-tbl td.n{text-align:right;font-variant-numeric:tabular-nums;}
+.mba-more{font-size:11px;color:var(--t-text-2,#6b7280);margin-top:3px;}
+.mba-dl{display:flex;flex-wrap:wrap;gap:6px;margin-top:9px;padding-top:9px;border-top:1px solid var(--t-border,rgba(0,0,0,.08));}
+.mba-dl span{font-size:11.5px;color:var(--t-text-2,#6b7280);align-self:center;margin-right:2px;}
+.mba-dl button{height:28px;padding:0 10px;border-radius:7px;border:1px solid var(--t-border-strong,rgba(0,0,0,.14));background:var(--t-surface,#fff);color:var(--t-text,#1f2937);font:inherit;font-size:11.5px;cursor:pointer;display:inline-flex;align-items:center;gap:5px;}
+.mba-dl button:hover{border-color:var(--t-accent,#2B5D8A);color:var(--t-accent,#2B5D8A);}
 @media print{.mba-launch,.mba-panel{display:none !important;}}
 </style>
 <button type="button" class="mba-launch" id="mbaLaunch" aria-label="Open HSE Assistant" title="HSE Assistant">
@@ -17722,6 +17776,737 @@ body.mba-open .mba-panel{display:flex;}
    Runs every action here, on the page, on the dashboard's own data. With the Claude brain switched on
    (ANTHROPIC_API_KEY on the server) it understands any request; without it, it still carries out the
    common requests below: overtime form, roster, PTW calendar, team files, org chart, pages and themes. */
+/* ===== HSE Assistant: built-in analyst =====
+   Answers questions about the dashboard's own records without any outside service:
+   person reports, counts, top lists, breakdowns, monthly trends, comparisons between periods,
+   follow-ups ("and October?", "what about Kabir Khan?", "download it in Excel"), searches and expiries. */
+var MBLBrain = (function(){
+  var MONTHS = ['january','february','march','april','may','june','july','august','september','october','november','december'];
+  var MSHORT = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+  var NUMW = {a:1, an:1, one:1, two:2, three:3, four:4, five:5, six:6, seven:7, eight:8, nine:9, ten:10, eleven:11, twelve:12, couple:2, few:3, several:3};
+  var DAY = 86400000;
+
+  /* ---------- text and dates ---------- */
+  function norm(s){ return String(s==null?'':s).toLowerCase().replace(/[’']/g,'').replace(/[^a-z0-9؀-ۿ]+/g,' ').trim(); }
+  function toks(s){ return norm(s).split(' ').filter(Boolean); }
+  function pad(n){ return (n<10?'0':'')+n; }
+  function ymd(d){ return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate()); }
+  function today(){ var d = new Date(); return new Date(d.getFullYear(), d.getMonth(), d.getDate()); }
+  function addDays(d, n){ return new Date(d.getFullYear(), d.getMonth(), d.getDate()+n); }
+  function monthStart(y, m){ return new Date(y, m, 1); }
+  function monthEnd(y, m){ return new Date(y, m+1, 0); }
+  function fmtD(d){ return d.getDate()+' '+MSHORT[d.getMonth()]+' '+d.getFullYear(); }
+  function mKey(d){ return d.getFullYear()+'-'+pad(d.getMonth()+1); }
+  function mName(k){ var p = k.split('-'); return MSHORT[+p[1]-1]+' '+p[0]; }
+  function pct(a, b){ var v = a/b*100; return v > 0 && v < 1 ? '<1%' : Math.round(v)+'%'; }
+  function num(n){ return Number(n||0).toLocaleString('en-US', {maximumFractionDigits:1}); }
+  function plural(n, one, many){ return num(n)+' '+(n===1 ? one : (many || one+'s')); }
+  function title(s){ s = String(s||'').trim(); return s===s.toUpperCase() && /[A-Z]{3}/.test(s) && / /.test(s) && /[A-Z]{5}/.test(s) ? s.toLowerCase().replace(/\b[a-z]/g, function(c){ return c.toUpperCase(); }).replace(/\b(Mbl|Hse|Ptw|Tuv|Asp|Ppe|Huta|Midu)\b/g, function(w){ return w.toUpperCase(); }) : s; }
+  function parseDate(v){
+    if(v==null || v==='') return null;
+    if(v instanceof Date) return isNaN(v) ? null : new Date(v.getFullYear(), v.getMonth(), v.getDate());
+    if(typeof v==='number'){ if(v > 20000 && v < 80000){ var e = new Date(Math.round((v-25569)*DAY)); return new Date(e.getUTCFullYear(), e.getUTCMonth(), e.getUTCDate()); } return null; }
+    var s = String(v).trim(), m;
+    if((m = s.match(/^(\d{4})[-\/.](\d{1,2})[-\/.](\d{1,2})/))) return new Date(+m[1], +m[2]-1, +m[3]);
+    if((m = s.match(/^(\d{1,2})[-\/.](\d{1,2})[-\/.](\d{4})/))){ var a = +m[1], b = +m[2]; return b > 12 ? new Date(+m[3], a-1, b) : new Date(+m[3], b-1, a); }
+    if((m = s.match(/^(\d{1,2})[ -]([A-Za-z]{3})[a-z]*[ -,]+(\d{4})/))){ var i = MSHORT.map(function(x){ return x.toLowerCase(); }).indexOf(m[2].toLowerCase()); if(i>=0) return new Date(+m[3], i, +m[1]); }
+    var t = Date.parse(s); if(!isNaN(t)){ var d = new Date(t); return new Date(d.getFullYear(), d.getMonth(), d.getDate()); }
+    return null;
+  }
+
+  /* ---------- what each data set means ---------- */
+  var HINTS = {
+    violations:{one:'violation', re:/violat|warning letter|\bwarnings?\b|penalt|offen[cs]e|offender/, date:['ISSUING DATE','Date'], people:[['ISSUER','issued'],['RECIEVER','received'],['RECEIVER','received']],
+      dims:{company:['COMPANY'], area:['LOCATION / ZONE'], category:['VIOLATION CATEGORY'], action:['ACTION TAKEN'], position:['RECIVER POSITION']}, text:['DESCRIPTION'],
+      show:['ISSUING DATE','ISSUER','RECIEVER','COMPANY','LOCATION / ZONE','VIOLATION CATEGORY','ACTION TAKEN','DESCRIPTION']},
+    observations:{one:'observation', re:/observ|unsafe acts?\b|unsafe conditions?\b|\bsor\b|hazard classif|classifications? of hazard|good practices?\b|unsafe practices?\b/, date:['Timestamp','Date'], people:[['Observation Taken By','recorded']],
+      dims:{company:['Observation belongs to which company?'], area:['Area/Building'], type:['Type Of Observation'], category:['Classification of Hazard'], risk:['Potential Consequences']},
+      text:['Short Description of Observation','Corrective Action  /  Immediate Action Taken'],
+      show:['Timestamp','Observation Taken By','Area/Building','Type Of Observation','Classification of Hazard','Potential Consequences','Short Description of Observation']},
+    ptw:{one:'permit', re:/permit|\bptws?\b/, date:['Request Date'], people:[],
+      dims:{company:['Company'], area:['Building'], type:['Type of Permit'], status:['Status'], shift:['Shift']}, text:['Description','Location','Remarks'],
+      show:['Permit Number','Request Date','Building','Company','Type of Permit','Status','Description']},
+    incidents:{one:'incident', re:/incident|near ?miss|accident|injur|\blti\b|property damage|first aid case|dangerous occurrence/, date:['Event Date'], people:[['Reported By','reported'],['Action Owner','owns the action for']],
+      dims:{company:['Company'], area:['Building / Area'], type:['Event Type'], category:['Incident Category'], severity:['Severity'], status:['Status']},
+      text:['Description / What Happened','Root Cause','Immediate Cause','Exact Location'],
+      show:['Record ID','Event Date','Event Type','Incident Category','Building / Area','Company','Severity','Status','Description / What Happened']},
+    training:{one:'training record', re:/\btrain|toolbox|\btbt\b/, date:['Date'], people:[['Employee Name','attended'],['Instructor Name','delivered']],
+      dims:{company:['Company'], area:['Building/Area'], topic:['Training Topic']}, text:['Training Topic'],
+      show:['Date','Employee Name','Company','Building/Area','Training Topic','Instructor Name']},
+    induction:{one:'induction', re:/induct/, date:['Date'], people:[['Employee Name','was inducted']],
+      dims:{company:['Company'], topic:['Training Topic'], position:['Position'], project:['Project']}, text:['Training Topic'],
+      show:['Date','Employee Name','ID/Iqama','Company','Position','Training Topic']},
+    equipment:{one:'equipment item', re:/equipment|\bcranes?\b|forklift|manlift|boom lift|excavator|loader|\btuv\b|insurance|operators?\b|licen[cs]e|expir/, date:['Critical Expiry Date'], people:[['Operator Name','operates']],
+      dims:{company:['Company Name'], contractor:['Contractor'], type:['Equipment Type'], category:['Category'], status:['Compliance Status']}, text:['Equipment Type','Brand/Model'],
+      show:['Equipment Code','Equipment Type','Operator Name','Company Name','Compliance Status','Critical Expiry Date']},
+    drills:{one:'drill or campaign', re:/\bdrills?\b|campaign|evacuation/, date:['Actual Date','Planned Date'], people:[['Responsible Person','was responsible for']],
+      dims:{category:['Category'], area:['Building'], status:['Status'], topic:['HSE Topic'], frequency:['Frequency']}, text:['HSE Topic','Findings / Observations'],
+      show:['Actual Date','Category','HSE Topic','Building','Status','Actual Participants','Attendance %']},
+    clinic:{one:'clinic visit', re:/clinic|patients?\b|nurse|medical|illness|sick|medication/, date:['Date','Timestamp'], people:[['Patient / Employee Name','visited the clinic'],['Reporting Nurse','treated']],
+      dims:{company:['Company'], area:['Location / Area'], type:['Visit Type']}, text:['Chief Complaint','Treatment / Medication Given'],
+      show:['Date','Patient / Employee Name','Company','Location / Area','Visit Type','Chief Complaint']},
+    hira:{one:'hazard', re:/\bhira\b|risk register|hazard register|risk assessment|risk rating|critical risks?|high risks?/, date:[], people:[],
+      dims:{activity:['Activity / Phase'], rating:['Pre-Mitigation\nRating'], residual:['Post-Mitigation\nRating']}, text:['Hazard Description','Control Measures (Hierarchy of Controls)'],
+      show:['Item No.','Activity / Phase','Hazard Description','Pre-Mitigation\nRating','Post-Mitigation\nRating']},
+    manpower_daily:{one:'day', re:/manpower|man ?hours?|manhours|man-hours|workforce|head ?count|\bworkers on site\b/, date:['Date'], people:[], dims:{}, text:[]}
+  };
+  var DIMWORDS = [
+    ['person', /\bwho\b|\bissuers?\b|\bobservers?\b|\brecorders?\b|\bofficers?\b|\bpersons?\b|\bpeople\b|\binspectors?\b|\bby whom\b|\bnames?\b|\bstaff\b|\bemployees?\b|\binstructors?\b|\bnurses?\b|\boperators?\b|\breporters?\b/],
+    ['receiver', /\breceiv|\breciev|\boffenders?\b|\bviolators?\b|\breceivers?\b/],
+    ['company', /compan|contractor|\bvendors?\b|\bfirms?\b/],
+    ['area', /\bareas?\b|locations?|\bzones?\b|buildings?|\bsites?\b|\bwhere\b/],
+    ['category', /categor|classif|hazards?\b|\bkinds?\b/],
+    ['type', /\btypes?\b/],
+    ['status', /\bstatus/],
+    ['severity', /severity/],
+    ['topic', /topics?\b|subjects?\b/],
+    ['action', /\bactions? taken\b|\bpunishment|\bpenalt/],
+    ['position', /\bpositions?\b|\bjobs?\b|designation|\broles?\b|\btrades?\b/],
+    ['risk', /\brisk level|potential consequence/],
+    ['month', /\bmonths?\b|monthly/],
+    ['week', /\bweeks?\b|weekly/],
+    ['weekday', /\bweekdays?\b|day of (the )?week/],
+    ['shift', /\bshifts?\b/]
+  ];
+  var STOP = {};
+  ('a an and are as at be by can could do does did for from give get had has have how i in is it its me my of on or our please provide report reports show tell the their them there these this those to was we were what when which who whom why will with you your all any about also total number count many much list top most least best worst per each breakdown summary summarize overview details detail data record records last past previous this next month months week weeks year years day days today yesterday since between compare versus vs than more less give need want see make prepare generate send download export file pdf excel word ppt powerpoint doc docx xlsx pptx table chart trend trends status highest lowest only just so far performance activity activities did done much hse mbl asp site project kindly pls plz okay ok thanks thank hi hello dear sir').split(' ').forEach(function(w){ STOP[w] = 1; });
+
+  function data(){ return typeof APP_DATA!=='undefined' ? APP_DATA : {}; }
+  function findCol(headers, names){
+    for(var i=0;i<names.length;i++){ var n = norm(names[i]); for(var j=0;j<headers.length;j++) if(norm(headers[j])===n) return headers[j]; }
+    return null;
+  }
+  var schemaCache = null, schemaSig = '';
+  function schema(){
+    var d = data(), sig = Object.keys(d).map(function(k){ return k+':'+(d[k] && d[k].rows ? d[k].rows.length : 0); }).join('|');
+    if(schemaCache && sig===schemaSig) return schemaCache;
+    var out = {};
+    Object.keys(d).forEach(function(k){
+      var ds = d[k]; if(!ds || !Array.isArray(ds.rows) || !ds.rows.length) return;
+      var H = ds.headers && ds.headers.length ? ds.headers : Object.keys(ds.rows[0]);
+      var h = HINTS[k] || {};
+      var s = {key:k, label:title(ds.label||k), one:h.one||'record', re:h.re||null, rows:ds.rows, headers:H, people:[], dims:{}, text:[], show:[]};
+      s.date = findCol(H, h.date||[]) || (h.date && !h.date.length ? null : H.filter(function(x){ return /date|timestamp/i.test(x); })[0] || null);
+      (h.people||[]).forEach(function(p){ var c = findCol(H, [p[0]]); if(c && !s.people.some(function(x){ return x.col===c; })) s.people.push({col:c, verb:p[1]}); });
+      if(!h.people) H.forEach(function(c){ if(/name|issuer|reciev|receiv|taken by|reported by|person|instructor|nurse|operator/i.test(c)) s.people.push({col:c, verb:'is listed in'}); });
+      Object.keys(h.dims||{}).forEach(function(dk){ var c = findCol(H, h.dims[dk]); if(c) s.dims[dk] = c; });
+      if(!h.dims){
+        H.forEach(function(c){
+          if(c===s.date || s.people.some(function(p){ return p.col===c; })) return;
+          var vals = {}, n = 0, len = 0;
+          ds.rows.slice(0, 800).forEach(function(r){ var v = r[c]; if(typeof v==='string' && v){ if(!vals[v]){ vals[v] = 1; n++; } len += v.length; } });
+          if(n >= 2 && n <= 60 && len/Math.max(1, ds.rows.length) < 40) s.dims[norm(c).replace(/ /g,'_')] = c;
+        });
+      }
+      s.text = (h.text||[]).map(function(c){ return findCol(H, [c]); }).filter(Boolean);
+      s.show = (h.show||H.slice(0,7)).map(function(c){ return findCol(H, [c]); }).filter(Boolean);
+      out[k] = s;
+    });
+    schemaCache = out; schemaSig = sig; peopleCache = null; valueCache = {};
+    return out;
+  }
+  function rowDate(s, r){
+    if(!s.date) return null;
+    var d = parseDate(r[s.date]);
+    if(!d && s.key==='drills') d = parseDate(r['Planned Date']);
+    return d;
+  }
+
+  /* ---------- people ---------- */
+  var peopleCache = null, ROLEW = {};
+  'hse safety officer officers supervisor manager engineer foreman team department dept site the and of lead senior sr jr assistant coordinator inspector admin all staff'.split(' ').forEach(function(w){ ROLEW[w] = 1; });
+  function peopleIndex(){
+    if(peopleCache) return peopleCache;
+    var S = schema(), idx = {};
+    function add(name, src, job){
+      var k = norm(name); if(!k || k.length < 3 || /^(not mentioned|n a|na|nil|none|unknown|hse)$/.test(k)) return;
+      if(k.split(' ').every(function(t){ return ROLEW[t]; })) return;   // "Safety Officer" is a job, not a person
+      var e = idx[k] || (idx[k] = {key:k, names:{}, srcs:{}, job:'', n:0});
+      e.names[String(name).trim()] = (e.names[String(name).trim()]||0)+1; e.n++;
+      if(src) e.srcs[src] = 1; if(job && !e.job) e.job = job;
+      if(src==='org' || src==='team' || src==='staff') e.staff = true;
+    }
+    Object.keys(S).forEach(function(k){ var s = S[k]; s.people.forEach(function(p){ var staff = /^(issued|recorded|reported|delivered|treated|was responsible for)$/.test(p.verb);
+      s.rows.forEach(function(r){ var v = r[p.col]; if(typeof v==='string' && v.length < 60) add(v, staff ? 'staff' : k); }); }); });
+    try{ (window.mblOrgPayload ? window.mblOrgPayload().people : []).forEach(function(p){ add(p.name, 'org', p.job); }); }catch(e){}
+    try{ var R = window.mblRecordsPayload ? window.mblRecordsPayload() : null;
+      if(R && R.details) R.details.sections.forEach(function(sec){ sec.rows.forEach(function(p){ add(p.name, 'team', p.position); }); }); }catch(e){}
+    Object.keys(idx).forEach(function(k){ var e = idx[k]; e.tokens = k.split(' ');
+      e.name = Object.keys(e.names).sort(function(a,b){ return (/[a-z]/.test(b)?1:0)-(/[a-z]/.test(a)?1:0) || e.names[b]-e.names[a] || b.length-a.length; })[0]; e.name = title(e.name); });
+    peopleCache = idx; return idx;
+  }
+  function near(a, b){
+    if(a===b) return true;
+    if(a.length < 5 || b.length < 5 || Math.abs(a.length-b.length) > 1) return false;
+    var dp = []; for(var i=0;i<=a.length;i++){ dp[i] = [i]; } for(var j=0;j<=b.length;j++) dp[0][j] = j;
+    for(i=1;i<=a.length;i++) for(j=1;j<=b.length;j++) dp[i][j] = Math.min(dp[i-1][j]+1, dp[i][j-1]+1, dp[i-1][j-1]+(a[i-1]===b[j-1]?0:1));
+    return dp[a.length][b.length] <= 1;
+  }
+  /** The person a question is about: {key, name, keys[] (spellings counted as this person), job} or {ambiguous:[names]}. */
+  function findPerson(qt){
+    var idx = peopleIndex(), best = null, bestScore = 0, qset = {};
+    qt.forEach(function(t){ qset[t] = 1; });
+    function cover(T){   // every name token needs its own word in the question (exact, or one letter off)
+      var used = {};
+      return T.every(function(t){
+        for(var i=0;i<qt.length;i++) if(!used[i] && qt[i]===t){ used[i] = 1; return true; }
+        for(i=0;i<qt.length;i++) if(!used[i] && near(qt[i], t) && !qset[t]){ used[i] = 1; return true; }
+        return false;
+      }) && T.some(function(t){ return qset[t]; });
+    }
+    Object.keys(idx).forEach(function(k){
+      var e = idx[k], T = e.tokens.filter(function(t){ return t.length > 1; }), sc = 0;
+      if(T.length >= 2 && cover(T)) sc = 10*T.length + (T.every(function(t){ return qset[t]; }) ? 1 : 0);
+      else if(T.length===1 && T[0].length >= 4 && qset[T[0]] && !STOP[T[0]]) sc = 5;
+      if(sc > bestScore || (sc===bestScore && sc && e.n > best.n)){ best = e; bestScore = sc; }
+    });
+    if(!best){   // first name only: "did Usama issue …"
+      var cand = {};
+      qt.forEach(function(t){ if(t.length < 4 || STOP[t] || ROLEW[t]) return;
+        Object.keys(idx).forEach(function(k){ var e = idx[k]; if(e.tokens.length >= 2 && e.tokens[0]===t) cand[k] = e; }); });
+      var ck = Object.keys(cand);
+      if(ck.length===1) best = cand[ck[0]];
+      else if(ck.length > 1) best = pickOne(ck.map(function(k){ return cand[k]; }));
+      if(best && best.ambiguous) return best;
+      if(!best) return null;
+    }
+    if(best.tokens.length===1){
+      var t = best.tokens[0];
+      var full = Object.keys(idx).filter(function(k){ var e = idx[k]; return e.tokens.length >= 2 && e.tokens[0]===t; });
+      if(full.length===1) best = idx[full[0]];
+      else if(full.length > 1){ best = pickOne(full.map(function(k){ return idx[k]; })); if(best.ambiguous) return best; }
+    }
+    var first = best.tokens[0], keys = [best.key];
+    var sameFirst = Object.keys(idx).filter(function(k){ return idx[k].tokens.length >= 2 && idx[k].tokens[0]===first && (idx[k].staff || k===best.key); });
+    Object.keys(idx).forEach(function(k){
+      var e = idx[k]; if(k===best.key) return;
+      if(e.tokens.length===1 && e.tokens[0]===first && sameFirst.length===1) keys.push(k);   // "Ajmaeel" for "Ajmaeel Shah"
+      else if(e.tokens.length >= 2 && e.tokens.every(function(t, i){ return near(t, best.tokens[i]||''); }) && e.tokens.length===best.tokens.length) keys.push(k);   // spelling variants
+    });
+    var job = best.job; keys.forEach(function(k){ if(!job && idx[k].job) job = idx[k].job; });
+    return {key:best.key, name:best.name, keys:keys, job:job, aliases:keys.filter(function(k){ return k!==best.key; }).map(function(k){ return idx[k].name; })};
+  }
+  /** Several people share a first name: take the one team member if the others barely appear, otherwise ask. */
+  function pickOne(list){
+    list.sort(function(a,b){ return (b.staff?1:0)-(a.staff?1:0) || b.n-a.n; });
+    var staff = list.filter(function(e){ return e.staff; });
+    if(staff.length===1 && list.every(function(e){ return e===staff[0] || e.n < 3; })) return staff[0];
+    return {ambiguous: list.slice(0, 8).map(function(e){ return e.name; })};
+  }
+  function isPerson(v, P){ var k = norm(v); return P.keys.indexOf(k) >= 0; }
+
+  /* ---------- values (companies, areas, categories …) ---------- */
+  var valueCache = {};
+  var GENERIC = /^(other|others|n a|na|none|nil|yes|no|day|night|not mentioned|all|total|asp|mbl|hse|true|false|ok|done|open|closed|valid)$/;
+  function values(s){
+    if(valueCache[s.key]) return valueCache[s.key];
+    var out = [];
+    Object.keys(s.dims).forEach(function(dk){
+      var c = s.dims[dk], seen = {};
+      s.rows.forEach(function(r){ var v = r[c]; if(v==null || v==='' || typeof v==='object') return; v = String(v); var n = norm(v); if(n.length < 3 || n.length > 50 || seen[n]) return; seen[n] = v; });
+      Object.keys(seen).forEach(function(n){ out.push({dim:dk, col:c, n:n, v:seen[n]}); });
+    });
+    out.sort(function(a,b){ return b.n.length-a.n.length; });
+    return valueCache[s.key] = out;
+  }
+  function findValues(s, qn){
+    var q = ' '+qn+' ', found = [], used = [];
+    values(s).forEach(function(x){
+      if(GENERIC.test(x.n) && !/\b(open|closed|valid)\b/.test(x.n)) return;
+      var hit = q.indexOf(' '+x.n+' '); if(hit < 0) hit = q.indexOf(' '+x.n+'s '); if(hit < 0) return;
+      if(GENERIC.test(x.n) && !new RegExp('\\b(status|permits?|are|is)\\b').test(qn)) return;
+      var a = hit, b = hit + x.n.length;
+      if(used.some(function(u){ return a < u[1] && b > u[0]; })) return;
+      if(found.some(function(f){ return f.dim===x.dim; }) && x.n.split(' ').length===1) return;
+      used.push([a,b]); found.push(x);
+    });
+    return found;
+  }
+
+  /* ---------- time ---------- */
+  function monthIndex(w){ w = w.slice(0,3); for(var i=0;i<12;i++) if(MONTHS[i].slice(0,3)===w) return i; return -1; }
+  var MRE = '(january|february|march|april|may|june|july|august|september|october|november|december|jan|feb|mar|apr|jun|jul|aug|sept|sep|oct|nov|dec)';
+  function pastMonth(i, y){ var t = today(); if(y) return [y, i]; return [i > t.getMonth() ? t.getFullYear()-1 : t.getFullYear(), i]; }
+  function parseTime(qn){
+    var t = today(), m, r = null, months = [];
+    function rng(from, to, label){ return {from:from, to:to, label:label || (fmtD(from)+' to '+fmtD(to))}; }
+    function nw(x){ return /^\d+$/.test(x) ? +x : (NUMW[x] || 1); }
+    if(/\btoday\b/.test(qn)) return rng(t, t, 'today ('+fmtD(t)+')');
+    if(/\byesterday\b/.test(qn)){ var y = addDays(t,-1); return rng(y, y, 'yesterday ('+fmtD(y)+')'); }
+    if((m = qn.match(/\b(?:last|past|previous|recent|latest)\s+(\d+|a|an|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|couple|few|several)\s*(?:of\s+)?(days?|weeks?|months?|years?)\b/))){
+      var n = nw(m[1]), u = m[2].charAt(0), from;
+      if(u==='d') from = addDays(t, -(n-1));
+      else if(u==='w') from = addDays(t, -(7*n-1));
+      else if(u==='m') from = addDays(new Date(t.getFullYear(), t.getMonth()-n, t.getDate()), 1);
+      else from = addDays(new Date(t.getFullYear()-n, t.getMonth(), t.getDate()), 1);
+      return rng(from, t, 'the last '+(m[1].match(/\d/)?m[1]:n)+' '+m[2].replace(/s$/,'')+(n>1?'s':'')+' ('+fmtD(from)+' to '+fmtD(t)+')');
+    }
+    if(/\b(this|current) week\b/.test(qn)){ var s0 = addDays(t, -((t.getDay()+1)%7)); return rng(s0, addDays(s0,6), 'this week ('+fmtD(s0)+' to '+fmtD(addDays(s0,6))+')'); }
+    if(/\b(last|previous|past) week\b/.test(qn)){ var s1 = addDays(t, -((t.getDay()+1)%7)-7); return rng(s1, addDays(s1,6), 'last week ('+fmtD(s1)+' to '+fmtD(addDays(s1,6))+')'); }
+    if(/\b(this|current) month\b|\bmtd\b|\bmonth to date\b/.test(qn)) return rng(monthStart(t.getFullYear(), t.getMonth()), t, MONTHS[t.getMonth()].replace(/^./,function(c){return c.toUpperCase();})+' '+t.getFullYear()+' so far');
+    if(/\b(last|previous|past) month\b/.test(qn)){ var lm = new Date(t.getFullYear(), t.getMonth()-1, 1); return rng(lm, monthEnd(lm.getFullYear(), lm.getMonth()), MSHORT[lm.getMonth()]+' '+lm.getFullYear()); }
+    if(/\b(this|current) year\b|\bytd\b|\byear to date\b|\bso far this year\b/.test(qn)) return rng(new Date(t.getFullYear(),0,1), t, t.getFullYear()+' so far');
+    if(/\b(last|previous) year\b/.test(qn)){ var ly = t.getFullYear()-1; return rng(new Date(ly,0,1), new Date(ly,11,31), String(ly)); }
+    if((m = qn.match(/\bq([1-4])(?:\s+(20\d\d))?\b/))){ var qy = m[2] ? +m[2] : t.getFullYear(), qs = (+m[1]-1)*3; return rng(monthStart(qy, qs), monthEnd(qy, qs+2), 'Q'+m[1]+' '+qy); }
+    var dates = []; qn.replace(/\b(20\d\d) (\d{1,2}) (\d{1,2})\b/g, function(a, y, mo, d){ dates.push(new Date(+y, +mo-1, +d)); return a; });
+    if(dates.length >= 2){ dates.sort(function(a,b){ return a-b; }); return rng(dates[0], dates[dates.length-1]); }
+    var re = new RegExp('\\b'+MRE+'\\b(?:\\s+(20\\d\\d))?', 'g'), mm;
+    while((mm = re.exec(qn))){ if(mm[1]==='may' && !/\bmay\s+(20\d\d|month)|\bin may\b|\bof may\b|\bmay (and|to|till|until|vs)\b|\b(and|to|till|until|vs|since|from) may\b/.test(qn)) continue; var pm = pastMonth(monthIndex(mm[1]), mm[2] ? +mm[2] : 0); months.push(pm); }
+    if(/\bsince\b/.test(qn) && months.length){ var f = monthStart(months[0][0], months[0][1]); return rng(f, t, 'since '+fmtD(f)); }
+    if(months.length){
+      months.sort(function(a,b){ return a[0]-b[0] || a[1]-b[1]; });
+      var a0 = months[0], b0 = months[months.length-1];
+      var out = rng(monthStart(a0[0], a0[1]), monthEnd(b0[0], b0[1]), months.length===1 ? MSHORT[a0[1]]+' '+a0[0] : MSHORT[a0[1]]+' '+a0[0]+' to '+MSHORT[b0[1]]+' '+b0[0]);
+      if(months.length > 1) out.months = months.map(function(x){ return x[0]+'-'+pad(x[1]+1); });
+      if(out.to > t && out.from <= t) out.to = t;
+      return out;
+    }
+    if(dates.length===1){ var dd = dates[0]; return /\bsince|after|from\b/.test(qn) ? rng(dd, t, 'since '+fmtD(dd)) : rng(dd, dd, fmtD(dd)); }
+    if((m = qn.match(/\b(?:in|for|during|of|year)\s+(20\d\d)\b/))) return rng(new Date(+m[1],0,1), new Date(+m[1],11,31), m[1]);
+    return null;
+  }
+  function inRange(d, R){ return !R || (d && d >= R.from && d <= R.to); }
+  function prevRange(R){
+    if(R.from.getDate()===1){   // calendar months: compare with the same days of the month(s) before
+      var span = (R.to.getFullYear()-R.from.getFullYear())*12 + R.to.getMonth()-R.from.getMonth() + 1;
+      var f = new Date(R.from.getFullYear(), R.from.getMonth()-span, 1);
+      var whole = R.to.getDate()===monthEnd(R.to.getFullYear(), R.to.getMonth()).getDate();
+      var t2 = whole ? monthEnd(f.getFullYear(), f.getMonth()+span-1) : new Date(f.getFullYear(), f.getMonth()+span-1, Math.min(R.to.getDate(), monthEnd(f.getFullYear(), f.getMonth()+span-1).getDate()));
+      var lab = whole && span===1 ? MSHORT[f.getMonth()]+' '+f.getFullYear() : fmtD(f)+' to '+fmtD(t2);
+      return {from:f, to:t2, label:lab};
+    }
+    var len = Math.round((R.to - R.from)/DAY)+1, to = addDays(R.from, -1); return {from:addDays(to, -(len-1)), to:to, label:fmtD(addDays(to, -(len-1)))+' to '+fmtD(to)}; }
+
+  /* ---------- understanding a question ---------- */
+  function parse(text){
+    var qn = norm(text), qt = qn.split(' ');
+    var S = schema(), ds = [];
+    Object.keys(S).forEach(function(k){ if(S[k].re && S[k].re.test(qn)) ds.push(k); });
+    if(ds.indexOf('induction') >= 0 && ds.indexOf('training') >= 0 && !/\btrain/.test(qn.replace(/induction training/g,''))) ds.splice(ds.indexOf('training'), 1);
+    if(ds.length > 1 && ds.indexOf('equipment') >= 0 && !/equipment|crane|forklift|manlift|tuv|insurance|licen/.test(qn)) ds.splice(ds.indexOf('equipment'), 1);
+    if(ds.indexOf('observations') >= 0 && ds.indexOf('drills') >= 0 && !/\bdrills?\b|campaign/.test(qn)) ds.splice(ds.indexOf('drills'), 1);
+    var q = {raw:text, qn:qn, qt:qt, ds:ds, range:parseTime(qn), intent:{}};
+    q.person = findPerson(qt.filter(function(t){ return !STOP[t] || t.length > 3 && !/^(report|total|month|week|year|show|list|give|last|past|this|what|when|which|many|much|from|with|about|since|today)$/.test(t); }));
+    if(q.person && !q.person.ambiguous){
+      // a person's name is not also a company or area filter
+      q.personTokens = q.person.key.split(' ');
+    }
+    var I = q.intent;
+    I.count = /\bhow many\b|\bnumber of\b|\bcount\b|\btotal\b|\bhow much\b/.test(qn);
+    I.top = /\btop\b|\bmost\b|\bhighest\b|\bmaximum\b|\bmax\b|\bleading\b|\bbest\b|\bworst\b|\bleast\b|\blowest\b|\bminimum\b|\bfewest\b|\brank|\bwhich \w+ (has|have|had|got|issued|recorded)\b/.test(qn);
+    I.asc = /\bleast\b|\blowest\b|\bminimum\b|\bfewest\b|\bbottom\b/.test(qn);
+    I.trend = /\btrend|\bmonthly\b|\bper month\b|\bby month\b|\beach month\b|\bmonth by month\b|\bover time\b|\bweekly\b|\bper week\b|\bby week\b/.test(qn);
+    I.compare = /\bcompare|\bcomparison\b|\bvs\b|\bversus\b|\bagainst\b|\bdifference\b|\bincrease|\bdecrease|\bimprov|\bchange\b/.test(qn);
+    I.list = /\blist\b|\bshow me\b|\bshow all\b|\bwhich ones\b|\bdetails? of\b|\bgive me (the|all)\b|\brecords? of\b|\bwho (are|were|was|is)\b|\blatest\b|\brecent\b|\blast \d* ?(violation|observation|incident|permit)/.test(qn);
+    I.report = /\breport\b|\bsummary\b|\bsummar|\boverview\b|\banaly|\binsight|\bperformance\b|\bactivity\b|\bactivities\b|\bstatistic|\bstats\b|\bkpi|\bhow (is|are|was|were|did)\b|\bdoing\b|\bstatus\b/.test(qn);
+    I.expiry = /\bexpir|\bdue\b|\bvalid\b|\brenew/.test(qn);
+    var n = qn.match(/\b(?:top|best|worst|bottom|first|last|latest)\s+(\d+|one|two|three|four|five|six|seven|eight|nine|ten)\b(?!\s*(?:days?|weeks?|months?|years?)\b)/);
+    q.n = n ? (/^\d+$/.test(n[1]) ? +n[1] : NUMW[n[1]]) : null;
+    // group by
+    q.by = null;
+    var byM = qn.match(/\b(?:by|per|each|every|wise|breakdown of|split by|grouped by|group by|according to)\s+(\w+(?:\s\w+)?)/);
+    var scope = byM ? byM[1] : (I.top || /\bwhich\b|\bwho\b|\bwhere\b/.test(qn) ? qn : '');
+    if(scope){ for(var i=0;i<DIMWORDS.length;i++){ if(DIMWORDS[i][1].test(scope)){ q.by = DIMWORDS[i][0]; break; } } }
+    if(q.by==='person' && /\breceiv|\breciev|\boffender|\bviolator/.test(qn)) q.by = 'receiver';
+    if(!q.by && I.trend) q.by = /\bweek/.test(qn) ? 'week' : 'month';
+    var fm = qn.match(/\b(?:about|regarding|related to|mention(?:ing|s)?|containing|with the word|involving)\s+(.+?)(?:\s+(?:in|for|during|from|since|this|last|by)\b|$)/);
+    q.keyword = fm ? fm[1].trim() : null;
+    var fmt = /\b(excel|xlsx|xls|spreadsheet)\b/.test(qn) ? 'xlsx' : /\b(word|docx?)\b/.test(qn) ? 'docx' : /\b(ppt|pptx|powerpoint|slides?)\b/.test(qn) ? 'pptx' : /\bpdf\b/.test(qn) ? 'pdf' : null;
+    q.fmt = fmt; q.wantsFile = !!fmt || /\b(download|export|file|print|save)\b/.test(qn);
+    q.filters = {};
+    var personSpan = q.person && !q.person.ambiguous ? ' '+q.person.key+' ' : '';
+    Object.keys(S).forEach(function(k){ var f = findValues(S[k], qn); if(personSpan) f = f.filter(function(x){ return personSpan.indexOf(' '+x.n+' ') < 0; }); if(f.length) q.filters[k] = f; });
+    return q;
+  }
+
+  /* ---------- running a query ---------- */
+  function dimCol(s, by){
+    if(!by) return null;
+    if(by==='person') return s.people[0] ? s.people[0].col : null;
+    if(by==='receiver') return (s.people[1] && /reciev|receiv/i.test(s.people[1].col)) ? s.people[1].col : (s.people[0] ? s.people[0].col : null);
+    if(by==='month' || by==='week' || by==='weekday') return by;
+    if(s.dims[by]) return s.dims[by];
+    var alt = {type:'category', category:'type', area:'company', topic:'category', contractor:'company'}[by];
+    return alt && s.dims[alt] && by!=='area' ? s.dims[alt] : null;
+  }
+  function keyOf(s, r, col){
+    if(col==='month'){ var d = rowDate(s, r); return d ? mKey(d) : '(no date)'; }
+    if(col==='week'){ var w = rowDate(s, r); if(!w) return '(no date)'; var st = addDays(w, -((w.getDay()+1)%7)); return ymd(st); }
+    if(col==='weekday'){ var x = rowDate(s, r); return x ? ['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'][x.getDay()] : '(no date)'; }
+    var v = r[col]; v = v==null || v==='' ? '(blank)' : String(v).trim(); return v;
+  }
+  function group(s, rows, col){
+    var m = {}, labels = {};
+    rows.forEach(function(r){ var v = keyOf(s, r, col), k = col==='month'||col==='week'||col==='weekday' ? v : norm(v) || v; m[k] = (m[k]||0)+1; if(!labels[k]) labels[k] = title(v); });
+    var out = Object.keys(m).map(function(k){ return {k:k, label: col==='month' && /^\d{4}-\d\d$/.test(k) ? mName(k) : col==='week' && /^\d{4}/.test(k) ? 'Week of '+fmtD(parseDate(k)) : labels[k], n:m[k]}; });
+    if(col==='month' || col==='week') out.sort(function(a,b){ return a.k < b.k ? -1 : 1; });
+    else out.sort(function(a,b){ return b.n-a.n || (a.label < b.label ? -1 : 1); });
+    return out;
+  }
+  function select(s, q, opt){
+    opt = opt || {};
+    var R = opt.range!==undefined ? opt.range : q.range, F = q.filters[s.key] || [], P = opt.person!==undefined ? opt.person : (q.person && !q.person.ambiguous ? q.person : null);
+    var role = opt.role || null, kw = q.keyword ? norm(q.keyword) : null;
+    return s.rows.filter(function(r){
+      if(R && !inRange(rowDate(s, r), R)) return false;
+      for(var i=0;i<F.length;i++) if(norm(r[F[i].col])!==F[i].n) return false;
+      if(P){ var hit = (role ? [role] : s.people).some(function(p){ return isPerson(r[p.col], P); }); if(!hit) return false; }
+      if(kw){ var txt = norm(s.text.concat(Object.keys(s.dims).map(function(d){ return s.dims[d]; })).map(function(c){ return r[c]; }).join(' ')); if(txt.indexOf(kw) < 0) return false; }
+      return true;
+    });
+  }
+  function filterText(q, k){ return (q.filters[k]||[]).map(function(f){ return f.v; }).join(', '); }
+  function cellVal(s, r, c){ var v = r[c]; if(c===s.date || /date|timestamp/i.test(c)){ var d = parseDate(v); return d ? fmtD(d) : (v==null?'':String(v)); } v = v==null ? '' : String(v); return v.length > 140 ? v.slice(0,137)+'…' : v; }
+  function rowsTable(s, rows, cols, limit){
+    cols = cols || s.show; var sorted = rows.slice();
+    if(s.date) sorted.sort(function(a,b){ var x = rowDate(s,a), y = rowDate(s,b); return (y||0)-(x||0); });
+    return {columns: cols.map(function(c){ return title(c.replace(/\n/g,' ')); }), rows: sorted.slice(0, limit||500).map(function(r){ return cols.map(function(c){ return cellVal(s, r, c); }); })};
+  }
+  function headLabel(s){ return ({ptw:'PTW log', hira:'HIRA register', drills:'Drills and campaigns', induction:'Inductions', training:'Training records', observations:'Safety observations', incidents:'Incidents', violations:'Violations', equipment:'Equipment', clinic:'Clinic visits', manpower_daily:'Manpower'})[s.key] ||
+    s.label.replace(/^(.)(.*)$/, function(a,b,c){ return b+c.toLowerCase(); }).replace(/\b(ptw|hse|hira|asp|mbl)\b/g, function(w){ return w.toUpperCase(); }); }
+  function many(s){ return s.one==='equipment item' ? 'equipment items' : s.one==='drill or campaign' ? 'drills and campaigns' : s.one==='day' ? 'days' : s.one+'s'; }
+  function dimName(by){ return {person:'person', receiver:'receiver', company:'company', area:'area', category:'category', type:'type', status:'status', severity:'severity', topic:'topic', action:'action taken', position:'position', risk:'risk level', month:'month', week:'week', weekday:'weekday', shift:'shift', contractor:'contractor', activity:'activity', rating:'risk rating', residual:'residual risk'}[by] || by; }
+
+  /* ---------- answers ---------- */
+  function card(t, lines, sections, rep){
+    var sub = (rep && rep.subtitle) || '';
+    var when = sub.split(' · ')[0];
+    var file = ((rep && rep.file) || (t+(when && t.indexOf(when) < 0 ? ' '+when.replace(/^the /,'').replace(/\(.*?\)/g,'') : ''))).replace(/[·•]/g,' ').replace(/\s+/g,' ').trim();
+    return {title:t, lines:lines||[], sections:sections||[], report: rep===false ? null : {title:t, subtitle:sub, summary:lines||[], sections:sections||[], file:file.slice(0, 110)}};
+  }
+  function datasetAnswer(k, q){
+    var s = schema()[k], I = q.intent, rows = select(s, q), P = q.person && !q.person.ambiguous ? q.person : null;
+    var role = null;
+    if(P && s.people.length > 1){
+      if(/\breceiv|\breciev|\bgot\b|\bagainst\b|\bgiven to\b/.test(q.qn)) role = s.people.filter(function(p){ return /reciev|receiv|employee|patient/i.test(p.col); })[0] || null;
+      else if(/\bissu|\bgave\b|\bwrote\b|\bby\b|\bdeliver|\bconduct|\binstruct|\btreat/.test(q.qn)) role = s.people[k==='training'||k==='clinic' ? 1 : 0];
+      if(role) rows = select(s, q, {role:role});
+    }
+    var where = [q.range ? q.range.label : 'all records', filterText(q, k), P ? (role ? ({'was inducted':'inducted', 'owns the action for':'action owner', 'visited the clinic':'patient', 'treated':'treated by', 'operates':'operated by', 'was responsible for':'led by'}[role.verb] || role.verb+' by')+' '+P.name : 'involving '+P.name) : '', q.keyword ? 'about "'+q.keyword+'"' : ''].filter(Boolean).join(' · ');
+    var T = headLabel(s)+(P ? ' · '+P.name : '')+(filterText(q,k) ? ' · '+filterText(q,k) : '');
+    var sub = where;
+
+    if(k==='manpower_daily') return manpower(s, q, rows);
+    if(k==='equipment' && (I.expiry || /\bexpir/.test(q.qn))) return expiry(s, q);
+    if(k==='hira' && !q.by && !I.count) q.by = /residual|after|post/.test(q.qn) ? 'residual' : 'rating';
+
+    // compare periods: "violations October vs November", "this month compared to last month"
+    if(I.compare && (q.range && q.range.months && q.range.months.length >= 2 || /\blast month\b|\bprevious\b|\bthis month\b|\bthis week\b/.test(q.qn))){
+      var periods = [];
+      if(q.range && q.range.months && q.range.months.length >= 2) periods = q.range.months.map(function(m){ var p = m.split('-'); return {from:monthStart(+p[0], +p[1]-1), to:monthEnd(+p[0], +p[1]-1), label:mName(m)}; });
+      else { var R0 = q.range || {from:monthStart(today().getFullYear(), today().getMonth()), to:today(), label:'this month'}; periods = [prevRange(R0), R0]; periods[0].label = /month/.test(q.qn) && !q.range ? 'last month' : periods[0].label; }
+      var counts = periods.map(function(p){ return select(s, q, {range:p, role:role}).length; });
+      var lines = periods.map(function(p, i){ return p.label+': '+plural(counts[i], s.one); });
+      var a = counts[counts.length-2], b = counts[counts.length-1];
+      lines.push(a===b ? 'No change.' : (b > a ? 'Up ' : 'Down ')+num(Math.abs(b-a))+(a ? ' ('+Math.round(Math.abs(b-a)/a*100)+'%)' : '')+' from '+periods[periods.length-2].label+' to '+periods[periods.length-1].label+'.');
+      var gcol = dimCol(s, q.by) || dimCol(s, 'category') || dimCol(s, 'type') || dimCol(s, 'company');
+      var sec = [];
+      if(gcol && gcol!=='month'){
+        var gs = periods.map(function(p){ var m = {}; group(s, select(s, q, {range:p, role:role}), gcol).forEach(function(x){ m[x.label] = x.n; }); return m; });
+        var keys = {}; gs.forEach(function(m){ Object.keys(m).forEach(function(x){ keys[x] = (keys[x]||0) + m[x]; }); });
+        sec.push({heading:'By '+dimName(q.by || Object.keys(s.dims).filter(function(d){ return s.dims[d]===gcol; })[0]), columns:[title(gcol.replace(/\n/g,' '))].concat(periods.map(function(p){ return p.label; })),
+          rows:Object.keys(keys).sort(function(x,y){ return keys[y]-keys[x]; }).slice(0, 15).map(function(x){ return [x].concat(gs.map(function(m){ return m[x]||0; })); })});
+      }
+      return card(T+' · comparison', lines, sec, {subtitle:periods.map(function(p){ return p.label; }).join(' vs ')});
+    }
+
+    // group by (top N, which X has most, by month …)
+    var col = dimCol(s, q.by);
+    if(col && (q.filters[k]||[]).some(function(f){ return f.col===col; })){ col = null; I.list = true; }
+    if(col){
+      var g = group(s, rows, col);
+      if(I.asc) g.sort(function(a,b){ return a.n-b.n; });
+      var nTop = q.n || (col==='month' || col==='week' ? 60 : (I.top ? 10 : 25));
+      var shown = g.slice(0, nTop), tot = rows.length;
+      var lines2 = [plural(tot, s.one, many(s))+' in '+where+'.'];
+      if(g.length && col!=='month' && col!=='week'){
+        lines2.push((I.asc ? 'Fewest: ' : 'Most: ')+shown[0].label+' with '+num(shown[0].n)+(tot ? ' ('+pct(shown[0].n, tot)+')' : '')+'.');
+        if(shown[1]) lines2.push('Next: '+shown.slice(1, 3).map(function(x){ return x.label+' ('+num(x.n)+')'; }).join(', ')+'.');
+      } else if(g.length){
+        var mx = g.slice().sort(function(a,b){ return b.n-a.n; })[0];
+        lines2.push('Busiest '+(col==='week'?'week':'month')+': '+mx.label+' with '+num(mx.n)+'. Average '+num(tot/g.length)+' per '+(col==='week'?'week':'month')+'.');
+      }
+      var colName = title(col==='month'?'Month':col==='week'?'Week':col==='weekday'?'Weekday':col.replace(/\n/g,' '));
+      return card(T+' by '+dimName(q.by), lines2, [{heading:(I.top||q.n ? (I.asc?'Bottom ':'Top ')+Math.min(nTop, g.length)+' ' : '')+'by '+dimName(q.by), columns:['#', colName, 'Count', 'Share'],
+        rows:shown.map(function(x, i){ return [i+1, x.label, x.n, tot ? pct(x.n, tot) : '']; })}], {subtitle:sub});
+    }
+
+    // plain count
+    if(I.count && !I.report && !I.list){
+      var lines3 = [plural(rows.length, s.one, many(s))+' in '+where+'.'];
+      var c1 = dimCol(s, 'category') || dimCol(s, 'type'), c2 = dimCol(s, 'company');
+      if(rows.length && c1){ var g1 = group(s, rows, c1); lines3.push('Mostly '+g1.slice(0,3).map(function(x){ return x.label+' ('+num(x.n)+')'; }).join(', ')+'.'); }
+      if(rows.length && c2 && !(q.filters[k]||[]).some(function(f){ return f.col===c2; })){ var g2 = group(s, rows, c2); lines3.push('Top company: '+g2[0].label+' ('+num(g2[0].n)+').'); }
+      if(q.range && s.date){ var pr = prevRange(q.range), pc = select(s, q, {range:pr, role:role}).length; if(pc || rows.length) lines3.push('The period before ('+pr.label+'): '+num(pc)+'.'); }
+      return card(T, lines3, rows.length ? [{heading:'Records', columns:rowsTable(s, rows).columns, rows:rowsTable(s, rows).rows}] : [], {subtitle:sub});
+    }
+
+    // list
+    if(I.list && !I.report){
+      var lim = q.n || (/\blatest\b|\brecent\b|\blast\b/.test(q.qn) && !q.range ? 10 : 500);
+      var tb = rowsTable(s, rows, null, lim);
+      return card(T, [plural(rows.length, s.one, many(s))+' in '+where+'.'+(rows.length > tb.rows.length ? ' Showing the latest '+tb.rows.length+'.' : '')], [{heading:'Records', columns:tb.columns, rows:tb.rows}], {subtitle:sub});
+    }
+
+    // summary report (default)
+    return summary(s, q, rows, T, where);
+  }
+  function summary(s, q, rows, T, where){
+    var lines = [plural(rows.length, s.one, many(s))+' in '+where+'.'], secs = [];
+    if(q.range && s.date){ var pr = prevRange(q.range), pc = select(s, q, {range:pr}).length; lines.push('The period before ('+pr.label+'): '+num(pc)+(pc ? ' · '+(rows.length >= pc ? 'up ' : 'down ')+Math.round(Math.abs(rows.length-pc)/pc*100)+'%' : '')+'.'); }
+    if(s.date && rows.length){ var gm = group(s, rows, 'month'); if(gm.length > 1) secs.push({heading:'By month', columns:['Month','Count'], rows:gm.map(function(x){ return [x.label, x.n]; })}); }
+    ['category','type','company','area','status','severity','action','topic','risk','rating','residual'].forEach(function(dk){
+      var c = s.dims[dk]; if(!c || !rows.length || (q.filters[s.key]||[]).some(function(f){ return f.col===c; })) return;
+      var g = group(s, rows, c); if(g.length < 1) return;
+      if(secs.length < 6) secs.push({heading:'By '+dimName(dk), columns:[title(c.replace(/\n/g,' ')),'Count','Share'], rows:g.slice(0, 10).map(function(x){ return [x.label, x.n, Math.round(x.n/rows.length*100)+'%']; })});
+      if(lines.length < 6 && g[0]) lines.push('Top '+dimName(dk)+': '+g[0].label+' ('+num(g[0].n)+')');
+    });
+    s.people.forEach(function(p){
+      if(!rows.length || q.person) return;
+      var g = group(s, rows, p.col).filter(function(x){ return !/^\(blank\)$|^not mentioned$/i.test(x.label); }); if(!g.length) return;
+      secs.push({heading:'Top people ('+p.col.replace(/\n/g,' ').toLowerCase()+')', columns:['Name','Count'], rows:g.slice(0, 10).map(function(x){ return [x.label, x.n]; })});
+      if(lines.length < 7) lines.push(({issued:'Top issuer', received:'Most received by', recorded:'Top observer', reported:'Top reporter', delivered:'Top instructor', attended:'Most attended by', 'was responsible for':'Most led by', 'owns the action for':'Top action owner', treated:'Top nurse', operates:'Top operator', 'was inducted':'Most inducted'})[p.verb] ? ({issued:'Top issuer', received:'Most received by', recorded:'Top observer', reported:'Top reporter', delivered:'Top instructor', attended:'Most attended by', 'was responsible for':'Most led by', 'owns the action for':'Top action owner', treated:'Top nurse', operates:'Top operator', 'was inducted':'Most inducted'})[p.verb]+': '+g[0].label+' ('+num(g[0].n)+')' : 'Most active: '+g[0].label+' ('+num(g[0].n)+')');
+    });
+    if(rows.length){ var tb = rowsTable(s, rows, null, 300); secs.push({heading:'Records', columns:tb.columns, rows:tb.rows}); }
+    return card(T+' report', lines, secs, {subtitle:where});
+  }
+  function manpower(s, q, rows){
+    var mp = findCol(s.headers, ['Total MP']), mh = findCol(s.headers, ['Total MH']), ot = findCol(s.headers, ['OT MH']);
+    var worked = rows.filter(function(r){ return +r[mp] > 0; });
+    var sum = function(c){ return rows.reduce(function(a, r){ return a + (+r[c]||0); }, 0); };
+    var tmh = sum(mh), tot = sum(ot), avg = worked.length ? sum(mp)/worked.length : 0, peak = worked.slice().sort(function(a,b){ return (+b[mp])-(+a[mp]); })[0];
+    var where = q.range ? q.range.label : 'all of '+(rows[0] && parseDate(rows[0][s.date]) ? parseDate(rows[0][s.date]).getFullYear() : 'the year');
+    if(!worked.length){ var lastDay = s.rows.filter(function(r){ return +r[mp] > 0; }).map(function(r){ return parseDate(r[s.date]); }).filter(Boolean).sort(function(a,b){ return b-a; })[0];
+      return card('Manpower and manhours', ['No manpower is recorded for '+where+'.'+(lastDay ? ' The latest day with manpower is '+fmtD(lastDay)+'.' : '')], [], false); }
+    var lines = ['Total manhours: '+num(tmh)+(tot ? ' (overtime '+num(tot)+')' : '')+' in '+where+'.', 'Working days with manpower: '+num(worked.length)+'. Average daily manpower: '+num(avg)+'.'];
+    if(peak) lines.push('Peak day: '+fmtD(parseDate(peak[s.date]))+' with '+num(+peak[mp])+' people.');
+    var byM = {}; rows.forEach(function(r){ var d = parseDate(r[s.date]); if(!d) return; var k = mKey(d); var o = byM[k] || (byM[k] = {mh:0, ot:0, mp:0, days:0}); o.mh += +r[mh]||0; o.ot += +r[ot]||0; if(+r[mp] > 0){ o.mp += +r[mp]; o.days++; } });
+    var sec = [{heading:'By month', columns:['Month','Manhours','Overtime manhours','Working days','Avg daily manpower'], rows:Object.keys(byM).sort().filter(function(k){ return byM[k].mh || byM[k].days; }).map(function(k){ var o = byM[k]; return [mName(k), Math.round(o.mh), Math.round(o.ot), o.days, o.days ? Math.round(o.mp/o.days) : 0]; })}];
+    var bcols = s.headers.filter(function(h){ return / MP$/.test(h) && h!==mp; });
+    if(bcols.length) sec.push({heading:'Average daily manpower by building', columns:['Building','Average'], rows:bcols.map(function(c){ var w = rows.filter(function(r){ return +r[c] > 0; }); return [c.replace(/ MP$/,''), w.length ? Math.round(w.reduce(function(a,r){ return a + (+r[c]); },0)/w.length) : 0]; })});
+    return card('Manpower and manhours', lines, sec, {subtitle:where});
+  }
+  function expiry(s, q){
+    var t = today(), m = q.qn.match(/\b(\d+)\s*(days?|weeks?|months?)\b/), days = 30;
+    if(m) days = +m[1] * (m[2].charAt(0)==='w' ? 7 : m[2].charAt(0)==='m' ? 30 : 1);
+    var expired = /\bexpired\b|\balready\b|\boverdue\b|\binvalid\b|\bnot valid\b/.test(q.qn);
+    var dcols = s.headers.filter(function(h){ return /date/i.test(h) && /licen|tuv|insurance|expiry/i.test(h); });
+    var F = q.filters[s.key] || [];
+    var items = [];
+    s.rows.forEach(function(r){
+      for(var i=0;i<F.length;i++) if(norm(r[F[i].col])!==F[i].n) return;
+      dcols.forEach(function(c){
+        var d = parseDate(r[c]); if(!d) return; var left = Math.round((d - t)/DAY);
+        if(expired ? left < 0 : (left >= 0 && left <= days)) items.push({r:r, c:c, d:d, left:left});
+      });
+    });
+    items.sort(function(a,b){ return a.d-b.d; });
+    var what = function(c){ return c.replace(/ (End )?Date$/i,'').replace(/^Critical Expiry$/i,'Critical expiry'); };
+    var lines = [expired ? items.length+' expired '+(items.length===1?'item':'items')+' (license, TUV or insurance).' : items.length+' '+(items.length===1?'item expires':'items expire')+' in the next '+days+' days (license, TUV or insurance).'];
+    var eq = {}; items.forEach(function(x){ eq[x.r['Equipment Code']||x.r['Plate/Serial No.']||Math.random()] = 1; });
+    if(items.length) lines.push(Object.keys(eq).length+' equipment '+(Object.keys(eq).length===1?'item is':'items are')+' affected. Soonest: '+(x0 = items[0], x0.r['Equipment Code']+' '+title(x0.r['Equipment Type']||'')+' · '+what(x0.c)+' on '+fmtD(x0.d))+'.');
+    var x0;
+    return card(expired ? 'Expired equipment documents' : 'Equipment documents expiring within '+days+' days', lines,
+      [{heading:'Items', columns:['Code','Type','Operator','Company','Document','Date','Days left'], rows:items.map(function(x){ return [x.r['Equipment Code']||'', title(x.r['Equipment Type']||''), title(x.r['Operator Name']||''), x.r['Company Name']||'', what(x.c), fmtD(x.d), x.left]; })}], {subtitle:'Checked on '+fmtD(t)});
+  }
+
+  /** Everything one person did in a period. */
+  function personReport(P, R){
+    var S = schema(), lines = [], secs = [], monthly = {}, colsUsed = [], counts = [];
+    var where = R ? R.label : 'all records';
+    var q = {filters:{}, keyword:null, range:R, person:P, qn:''};
+    var order = ['violations','observations','incidents','training','induction','drills','ptw','clinic','equipment'];
+    order.forEach(function(k){
+      var s = S[k]; if(!s) return;
+      s.people.forEach(function(p){
+        if(k==='clinic' && /patient/i.test(p.col)) return;   // medical visits stay private
+        var rows = select(s, q, {role:p}); var all = R ? select(s, q, {role:p, range:null}) : rows;
+        if(!all.length) return;
+        var label = ({violations: p.verb==='issued' ? 'Violations issued' : 'Violations received', observations:'Safety observations', incidents: p.verb==='reported' ? 'Incidents reported' : 'Incident actions owned',
+          training: p.verb==='delivered' ? 'Trainings delivered' : 'Trainings attended', induction:'Inductions', drills:'Drills and campaigns led', clinic:'Clinic visits treated', equipment:'Equipment operated', ptw:'Permits'})[k] || s.label;
+        counts.push({k:k, p:p, label:label, n:rows.length, all:all.length, rows:rows, s:s});
+        if(s.date && k!=='equipment'){ colsUsed.push(label); rows.forEach(function(r){ var d = rowDate(s, r); if(!d) return; var m = mKey(d); (monthly[m] = monthly[m] || {})[label] = (monthly[m][label]||0)+1; }); }
+      });
+    });
+    var head = P.name+(P.job ? ' · '+P.job : '');
+    if(!counts.length) return card(P.name+' report', ['I found '+P.name+' in the team list but not in any records'+(R?' for '+where:'')+'.'], [], {subtitle:where});
+    var total = counts.reduce(function(a, c){ return a + c.n; }, 0);
+    if(!total){
+      lines.push('No records for '+P.name+' in '+where+'.');
+      var latest = null; counts.forEach(function(c){ c.s.date && select(c.s, q, {role:c.p, range:null}).forEach(function(r){ var d = rowDate(c.s, r); if(d && (!latest || d > latest.d)) latest = {d:d, label:c.label}; }); });
+      if(latest) lines.push('Latest activity: '+latest.label.toLowerCase()+' on '+fmtD(latest.d)+'.');
+      lines.push('All time: '+counts.map(function(c){ return c.label.toLowerCase()+' '+num(c.all); }).join(', ')+'.');
+    }
+    if(total) counts.forEach(function(c){
+      if(c.n || !c.s.date || !R) return;
+      var lt = null; select(c.s, q, {role:c.p, range:null}).forEach(function(r){ var d = rowDate(c.s, r); if(d && (!lt || d > lt)) lt = d; });
+      if(lt && /violations issued|safety observations|incidents reported|trainings delivered/i.test(c.label)) lines.push(c.label+': none in this period'+(lt ? ' (latest '+fmtD(lt)+')' : '')+'.');
+    });
+    counts.forEach(function(c){
+      if(!c.n) return;
+      var s = c.s, line = c.label+': '+num(c.n);
+      // rank among everyone in the same role
+      if(c.k==='violations' || c.k==='observations' || (c.k==='incidents' && c.p.verb==='reported')){
+        var peers = group(s, select(s, {filters:{}, range:R, qn:''}, {person:null}), c.p.col).filter(function(x){ return !/^\(blank\)$|^not mentioned$/i.test(x.label); });
+        var mine = c.n, rank = 1 + peers.filter(function(x){ return x.n > mine && P.keys.indexOf(norm(x.label)) < 0; }).length;
+        if(peers.length > 1) line += ' · rank '+rank+' of '+peers.length;
+      }
+      var c1 = s.dims.type || s.dims.category;
+      if(c1){ var g = group(s, c.rows, c1); line += ' · '+g.slice(0, 3).map(function(x){ return x.label+' '+x.n; }).join(', '); }
+      lines.push(line);
+    });
+    // overtime from the monthly approval forms
+    try{
+      var A = window.mblRecAgent, sm = A && A.summary(), ot = [];
+      (sm ? sm.overtime_months : []).forEach(function(m){
+        var p = m.split('-'), from = monthStart(+p[0], +p[1]-1), to = monthEnd(+p[0], +p[1]-1);
+        if(R && (to < R.from || from > R.to)) return;
+        var f = A.otmGet(m); (f.rows||[]).forEach(function(r){ if(isPerson(r.name, P)) ot.push([mName(m), +r.ot||r.ot]); });
+      });
+      if(ot.length){ lines.push('Overtime approved: '+ot.map(function(x){ return x[0]+' '+x[1]+' h'; }).join(', ')); secs.push({heading:'Overtime approvals', columns:['Month','Hours'], rows:ot}); }
+    }catch(e){}
+    var mk = Object.keys(monthly).sort();
+    var used = colsUsed.filter(function(x, i){ return colsUsed.indexOf(x)===i && mk.some(function(m){ return monthly[m][x]; }); });
+    if(mk.length > 1 && used.length) secs.unshift({heading:'Month by month', columns:['Month'].concat(used), rows:mk.map(function(m){ return [mName(m)].concat(used.map(function(u){ return monthly[m][u]||0; })); })});
+    counts.forEach(function(c){
+      if(!c.n) return; var s = c.s;
+      ['category','type','company','area'].forEach(function(dk){
+        var col = s.dims[dk]; if(!col || c.n < 2) return;
+        var g = group(s, c.rows, col); if(g.length < 2 && dk!=='category') return;
+        secs.push({heading:c.label+' by '+dimName(dk), columns:[title(col), 'Count'], rows:g.slice(0, 8).map(function(x){ return [x.label, x.n]; })});
+      });
+      var cols = s.show.filter(function(x){ return x!==c.p.col; });
+      var tb = rowsTable(s, c.rows, cols, 300);
+      secs.push({heading:c.label+' (records)', columns:tb.columns, rows:tb.rows});
+    });
+    if(P.aliases && P.aliases.length) lines.push('Also counted as '+P.name+': records written as '+P.aliases.map(function(a){ return '"'+a+'"'; }).join(', ')+'.');
+    return card(P.name+' report', lines, secs, {subtitle:head+' · '+where, file:P.name+' HSE Report '+(R ? R.label.replace(/^the /,'').replace(/[()]/g,'') : 'All Records')});
+  }
+
+  function overall(q){
+    var S = schema(), R = q.range, lines = [], rows = [];
+    ['violations','observations','incidents','ptw','training','induction','drills','clinic'].forEach(function(k){
+      var s = S[k]; if(!s || !s.date) return;
+      var n = select(s, q).length, pr = R ? select(s, q, {range:prevRange(R)}).length : null;
+      rows.push([headLabel(s), n].concat(R ? [pr, n===pr ? '0' : (n > pr ? '+' : '')+(n-pr)] : []));
+    });
+    var label = R ? R.label : 'all records';
+    var v = S.violations ? select(S.violations, q) : [];
+    lines.push('Activity in '+label+(filterText(q,'violations') ? ' for '+filterText(q,'violations') : '')+':');
+    rows.forEach(function(r){ if(r[1] || r[2]) lines.push(r[0]+': '+num(r[1])+(R ? ' (before: '+num(r[2])+')' : '')); });
+    if(v.length && S.violations.dims.category){ var g = group(S.violations, v, S.violations.dims.category); lines.push('Most common violation: '+g[0].label+' ('+g[0].n+').'); }
+    if(v.length && S.violations.dims.company){ var g2 = group(S.violations, v, S.violations.dims.company); lines.push('Company with most violations: '+g2[0].label+' ('+g2[0].n+').'); }
+    if(S.manpower_daily){ var mh = findCol(S.manpower_daily.headers, ['Total MH']); var t = select(S.manpower_daily, q).reduce(function(a, r){ return a + (+r[mh]||0); }, 0); if(t) lines.push('Manhours: '+num(t)+'.'); }
+    return card('HSE summary · '+label, lines, [{heading:'Records by register', columns:['Register','Count'].concat(R ? ['Period before','Change'] : []), rows:rows}], {subtitle:label});
+  }
+  function entityOverview(q){
+    var S = schema(), lines = [], sec = [], names = {};
+    Object.keys(q.filters).forEach(function(k){
+      var s = S[k]; if(!s || k==='hira') return;
+      var rows = select(s, q); if(!rows.length) return;
+      q.filters[k].forEach(function(f){ names[f.v] = 1; });
+      lines.push(headLabel(s)+': '+num(rows.length));
+      var c = s.dims.category || s.dims.type; if(c){ var g = group(s, rows, c); sec.push({heading:headLabel(s)+' by '+dimName(s.dims.category===c?'category':'type'), columns:[title(c),'Count'], rows:g.slice(0,8).map(function(x){ return [x.label, x.n]; })}); }
+    });
+    if(!lines.length) return null;
+    var who = Object.keys(names).join(', ');
+    return card(who+' · '+(q.range ? q.range.label : 'all records'), [who+' in '+(q.range ? q.range.label : 'all records')+':'].concat(lines), sec, {subtitle:q.range ? q.range.label : 'All records'});
+  }
+  function search(q){
+    var S = schema(), words = q.qt.filter(function(w){ return w.length > 2 && !STOP[w] && !/^\d+$/.test(w); });
+    if(!words.length) return null;
+    var res = [], total = 0;
+    Object.keys(S).forEach(function(k){
+      var s = S[k], cols = s.text.concat(s.people.map(function(p){ return p.col; })).concat(Object.keys(s.dims).map(function(d){ return s.dims[d]; }));
+      var rows = s.rows.filter(function(r){ if(q.range && !inRange(rowDate(s, r), q.range)) return false; var t = ' '+norm(cols.map(function(c){ return r[c]; }).join(' '))+' '; return words.every(function(w){ return t.indexOf(' '+w) >= 0; }); });
+      if(rows.length){ total += rows.length; res.push({s:s, rows:rows}); }
+    });
+    if(!total) return null;
+    res.sort(function(a,b){ return b.rows.length-a.rows.length; });
+    var lines = ['I found '+plural(total, 'record')+' mentioning "'+words.join(' ')+'"'+(q.range ? ' in '+q.range.label : '')+':'].concat(res.map(function(x){ return headLabel(x.s)+': '+num(x.rows.length); }));
+    var secs = res.slice(0, 4).map(function(x){ var tb = rowsTable(x.s, x.rows, null, 200); return {heading:headLabel(x.s), columns:tb.columns, rows:tb.rows}; });
+    return card('Search: '+words.join(' '), lines, secs, {subtitle:q.range ? q.range.label : 'All records'});
+  }
+
+  /* ---------- the team (organization chart) ---------- */
+  function orgPeople(){ try{ return window.mblOrgPayload ? window.mblOrgPayload().people || [] : []; }catch(e){ return []; } }
+  function orgLookup(q){
+    var ppl = orgPeople(); if(!ppl.length) return null;
+    var qn = q.qn, P = q.person && !q.person.ambiguous ? q.person : null;
+    var contact = /\b(phone|mobile|number|contact|email|e mail|mail|reach|call)\b/.test(qn);
+    if(P && (contact || /\bwho is\b|\bposition\b|\bjob\b|\bdesignation\b|\brole\b/.test(qn))){
+      var m = ppl.filter(function(p){ return P.keys.indexOf(norm(p.name)) >= 0; })[0];
+      if(m){ var bits = [m.name+(m.job ? ' is the '+m.job : '')+'.']; if(m.phone) bits.push('Phone: '+m.phone); if(m.email) bits.push('Email: '+m.email); if(m.idNo) bits.push((m.idType||'ID')+': '+m.idNo); if(m.area) bits.push('Area: '+m.area); if(m.shift) bits.push('Shift: '+m.shift);
+        if(contact && !m.phone && !m.email) bits.push('No phone or email is saved for this person in the organization chart.');
+        return {text:bits.join('\n')}; }
+    }
+    if(/\bhow many\b.*\b(team|staff|members|people|officers|employees)\b|\bteam size\b|\bheadcount of (the )?hse\b/.test(qn) && !q.ds.length){
+      var byJob = {}; ppl.forEach(function(p){ var j = p.job || 'Other'; byJob[j] = (byJob[j]||0)+1; });
+      return {card:card('HSE team', ['The organization chart lists '+ppl.length+' people.'].concat(Object.keys(byJob).sort(function(a,b){ return byJob[b]-byJob[a]; }).map(function(j){ return j+': '+byJob[j]; })),
+        [{heading:'Team', columns:['Name','Position','Email','Phone'], rows:ppl.map(function(p){ return [p.name, p.job||'', p.email||'', p.phone||'']; })}], {subtitle:'Organization chart'})};
+    }
+    var w = qn.match(/\bwho (?:is|are) (?:the |our )?(.+?)\s*$/) || qn.match(/\b(?:name of|list of|list all|show all) (?:the |our )?(.+?)\s*$/);
+    if(w && !q.ds.length){
+      var hs = function(x){ return x.replace(/\b(hsse|qhse|ehs|hses|hse)\b/g, 'hse'); };
+      var want = toks(hs(w[1])).filter(function(t){ return !STOP[t] || t==='hse'; }).map(function(t){ return t.replace(/s$/,''); });
+      if(!want.length) return null;
+      var match = function(ws){ return ppl.filter(function(p){ var j = hs(norm(p.job)); return ws.every(function(t){ return j.indexOf(t) >= 0; }); }); };
+      var hits = match(want); if(!hits.length && want.length > 1) hits = match(want.filter(function(t){ return t!=='hse'; }));
+      if(!hits.length) return null;
+      if(hits.length <= 3) return {text:hits.map(function(p){ return p.name+' · '+p.job+(p.email ? ' · '+p.email : '')+(p.phone ? ' · '+p.phone : ''); }).join('\n')};
+      return {card:card(title(w[1]), [hits.length+' people match "'+w[1]+'".'], [{heading:'People', columns:['Name','Position','Email','Phone'], rows:hits.map(function(p){ return [p.name, p.job||'', p.email||'', p.phone||'']; })}], {subtitle:'Organization chart'})};
+    }
+    return null;
+  }
+
+  /* ---------- conversation ---------- */
+  var last = null;
+  function answer(text){
+    var q = parse(text), I = q.intent;
+    // follow-ups
+    if(last && last.card && /^(\s*(please|pls|kindly)?\s*)?(download|export|save|send|give|share|print)?\s*(it|this|that|the report|report|same|them)?\s*(as|in|to)?\s*(a |an )?(pdf|excel|word|ppt|powerpoint|xlsx|docx|pptx|file)\b/.test(q.qn.replace(/^(please |pls |kindly )?(download|export|save|send|give|share|print) me /,'$2 ')) && !q.ds.length && !q.person){
+      return {export:last.card, fmt:q.fmt || 'pdf'};
+    }
+    var bare = !q.ds.length && !q.person && !Object.keys(q.filters).length && !q.keyword;
+    var follow = /^(and|what about|how about|same for|now|also|only|just|in|for|by|per|then)\b/.test(q.qn) || q.qt.length <= 3;
+    if(last && bare && follow && (q.range || q.by || I.trend) && q.qt.length <= 8){ var m = last.q; m.range = q.range || m.range; if(q.by){ m.by = q.by; } if(I.trend) m.intent.trend = true; q = m; }
+    else if(last && !q.ds.length && q.person && !q.person.ambiguous && /^(and|what about|how about|same for|now|also)\b/.test(q.qn) && last.q.ds.length){ var m2 = last.q; m2.person = q.person; m2.range = q.range || m2.range; q = m2; }
+    else if(last && !q.ds.length && !q.person && Object.keys(q.filters).length && /^(and|what about|how about|same for|only|just)\b/.test(q.qn) && last.q.ds.length){ var m3 = last.q; Object.keys(q.filters).forEach(function(k){ m3.filters[k] = q.filters[k]; }); m3.range = q.range || m3.range; q = m3; }
+    else if(last && q.person && !q.ds.length && !q.range && last.q.person && /^(and|what about|how about|same for|now)\b/.test(q.qn)){ q.range = last.q.range; }
+    I = q.intent;
+    var out = null;
+    if(q.person && q.person.ambiguous) return {text:'Which person do you mean? '+q.person.ambiguous.map(function(n){ return '"'+n+'"'; }).join(', ')+'. Write the full name.'};
+    var org = orgLookup(q); if(org) return org;
+    if(q.person && (!q.ds.length || (I.report && !I.count && !q.by))) out = personReport(q.person, q.range);
+    else if(q.ds.length){
+      if(q.ds.length > 1 && !q.by && (I.count || I.report)){
+        var parts = q.ds.map(function(k){ return datasetAnswer(k, q); });
+        out = card(parts.map(function(c){ return c.title.split(' · ')[0]; }).join(' and '), [].concat.apply([], parts.map(function(c){ return c.lines.slice(0, 2); })), [].concat.apply([], parts.map(function(c){ return c.sections.slice(0, 3); })), {subtitle:q.range ? q.range.label : 'All records'});
+      } else out = datasetAnswer(q.ds[0], q);
+    }
+    else if(Object.keys(q.filters).length && (I.report || I.count || q.range || q.qt.length <= 6)) out = entityOverview(q);
+    if(!out && (I.report || I.count) && (q.range || /\bhow (are|is) (we|things|the site|it going)\b|\boverall\b|\bdashboard\b|\bsite\b/.test(q.qn))) out = overall(q);
+    if(!out && q.range && q.qt.length <= 5) out = overall(q);
+    if(!out) out = search(q);
+    if(out && out.title){ last = {q:q, card:out}; if(q.wantsFile && q.fmt) return {card:out, export:out, fmt:q.fmt}; }
+    return out ? {card:out} : null;
+  }
+  function reset(){ last = null; }
+  function personByName(name){ var p = findPerson(toks(name)); return p; }
+  function dsOf(k){ return schema()[k] || null; }
+  return {answer:answer, reset:reset, parse:parse, parseTime:parseTime,
+    inDates:function(k, r, from, to){ if(!from && !to) return true; var s = dsOf(k); if(!s || !s.date) return true; var d = rowDate(s, r); if(!d) return false;
+      if(from && d < parseDate(from)) return false; if(to && d > parseDate(to)) return false; return true; },
+    monthOf:function(k, r){ var s = dsOf(k), d = s ? rowDate(s, r) : null; return d ? mKey(d) : null; },
+    newestFirst:function(k, rows){ var s = dsOf(k); if(!s || !s.date) return rows; return rows.slice().sort(function(a,b){ return (rowDate(s,b)||0)-(rowDate(s,a)||0); }); },
+    personReport:function(name, from, to){
+      var P = personByName(name); if(!P) throw new Error('I could not find "'+name+'" in the records.'); if(P.ambiguous) throw new Error('Several people match: '+P.ambiguous.join(', '));
+      var R = from ? {from:parseDate(from), to:to ? parseDate(to) : today()} : null; if(R) R.label = fmtD(R.from)+' to '+fmtD(R.to);
+      return personReport(P, R);
+    },
+    ask:function(text){ var r = answer(text); return r && r.card ? r.card : r; }};
+})();
+
 (function(){
   var $ = function(id){ return document.getElementById(id); };
   var MONTHS = ['january','february','march','april','may','june','july','august','september','october','november','december'];
@@ -17752,6 +18537,27 @@ body.mba-open .mba-panel{display:flex;}
   function scroll(){ var l = $('mbaLog'); l.scrollTop = l.scrollHeight; }
   function say(text, who, err){ var d = document.createElement('div'); d.className = 'mba-m '+(who||'a')+(err?' err':''); d.innerHTML = who==='u' ? esc(text) : fmt(text); $('mbaLog').appendChild(d); scroll(); return d; }
   function act(icon, text, bad){ var d = document.createElement('div'); d.className = 'mba-act'+(bad?' bad':''); d.innerHTML = '<i class="fas '+icon+'" aria-hidden="true"></i><span>'+esc(text)+'</span>'; $('mbaLog').appendChild(d); scroll(); return d; }
+  function showCard(c){
+    var d = document.createElement('div'); d.className = 'mba-card';
+    var h = '<h4>'+esc(c.title)+'</h4>'+(c.report && c.report.subtitle ? '<div class="sub">'+esc(c.report.subtitle)+'</div>' : '');
+    if(c.lines.length) h += '<ul>'+c.lines.map(function(l){ return '<li>'+esc(l)+'</li>'; }).join('')+'</ul>';
+    var shown = 0;
+    c.sections.forEach(function(sec){
+      if(shown >= 3 || !sec.rows.length) return; shown++;
+      var lim = /records\)?$/i.test(sec.heading) ? 5 : 8;
+      h += '<div class="sh">'+esc(sec.heading)+'</div><div class="mba-tw"><table class="mba-tbl"><thead><tr>'+sec.columns.map(function(x){ return '<th>'+esc(x)+'</th>'; }).join('')+'</tr></thead><tbody>'+
+        sec.rows.slice(0, lim).map(function(r){ return '<tr>'+r.map(function(v){ return '<td'+(typeof v==='number'?' class="n"':'')+'>'+esc(typeof v==='number' ? v.toLocaleString('en-US') : v)+'</td>'; }).join('')+'</tr>'; }).join('')+'</tbody></table></div>'+
+        (sec.rows.length > lim ? '<div class="mba-more">'+(sec.rows.length-lim)+' more '+(sec.rows.length-lim===1?'row':'rows')+' in the download</div>' : '');
+    });
+    if(c.sections.length > shown) h += '<div class="mba-more">'+(c.sections.length-shown)+' more '+(c.sections.length-shown===1?'table':'tables')+' in the download</div>';
+    if(c.report && c.sections.length) h += '<div class="mba-dl"><span>Download</span>'+[['pdf','fa-file-pdf','PDF'],['xlsx','fa-file-excel','Excel'],['docx','fa-file-word','Word'],['pptx','fa-file-powerpoint','PowerPoint']].map(function(f){ return '<button type="button" data-f="'+f[0]+'" aria-label="Download as '+f[2]+'"><i class="fas '+f[1]+'" aria-hidden="true"></i>'+f[2]+'</button>'; }).join('')+'</div>';
+    d.innerHTML = h; $('mbaLog').appendChild(d);
+    Array.prototype.forEach.call(d.querySelectorAll('.mba-dl button'), function(b){ b.addEventListener('click', function(){ exportCard(c, b.getAttribute('data-f')); }); });
+    scroll(); return d;
+  }
+  function exportCard(c, f){
+    return runTool('export_report', {title:c.report.title, subtitle:c.report.subtitle, summary:c.report.summary, sections:c.report.sections, file:c.report.file, format:f||'pdf'});
+  }
   function typing(on){
     var t = $('mbaTyping');
     if(on && !t){ t = document.createElement('div'); t.className = 'mba-typing'; t.id = 'mbaTyping'; t.setAttribute('aria-label','Working'); t.innerHTML = '<span></span><span></span><span></span>'; $('mbaLog').appendChild(t); scroll(); }
@@ -17760,13 +18566,13 @@ body.mba-open .mba-panel{display:flex;}
   }
   function chips(){
     var c = $('mbaChips'), now = new Date(), next = new Date(now.getFullYear(), now.getMonth()+1, 1);
-    var list = ['Overtime form for '+mLabel(mk(next)).split(' ')[0], "This week's overtime roster", 'PTW calendar this month', 'Org chart PDF', 'What can you do?'];
+    var list = ['Overtime form for '+mLabel(mk(next)).split(' ')[0], 'Violations this month', 'Who issued the most violations in the last 3 months?', 'Equipment expiring in 30 days', 'What can you do?'];
     c.innerHTML = history.length || $('mbaLog').children.length > 1 ? '' : list.map(function(t){ return '<button type="button" class="mba-chip">'+esc(t)+'</button>'; }).join('');
     Array.prototype.forEach.call(c.querySelectorAll('.mba-chip'), function(b){ b.addEventListener('click', function(){ send(b.textContent); }); });
   }
   function hello(){
     $('mbaLog').innerHTML = '';
-    say('Hi, I am your HSE Assistant. Tell me what you need, for example "Give me the overtime file for February" or "Roster for next week in Excel", and I will prepare it and download it for you.');
+    say('Hi, I am your HSE Assistant. Ask me for a file, for example "Overtime file for February", or ask about your records, for example "Usama Amin report for the last two months" or "Violations by company in November". I can download any answer as PDF, Excel, Word or PowerPoint.');
     chips();
   }
 
@@ -17791,15 +18597,18 @@ body.mba-open .mba-panel{display:flex;}
       return {pages:pages(), datasets:Object.keys(d).filter(function(k){ return d[k] && Array.isArray(d[k].rows); }).map(function(k){ return {key:k, label:d[k].label||k, rows:d[k].rows.length, columns:d[k].headers || Object.keys(d[k].rows[0]||{})}; })};
     },
     query_dataset: function(i){
-      var d = dataset(i.dataset), rows = d.rows.filter(function(r){ return matches(r, i.filters); });
+      var d = dataset(i.dataset), rows = d.rows.filter(function(r){ return matches(r, i.filters) && MBLBrain.inDates(i.dataset, r, i.from, i.to); });
+      rows = MBLBrain.newestFirst(i.dataset, rows);
       var off = Math.max(0, i.offset|0), lim = Math.min(100, Math.max(1, i.limit|0 || 25));
       return {dataset:i.dataset, total:rows.length, offset:off, rows:rows.slice(off, off+lim).map(function(r){
         var o = {}; (i.columns && i.columns.length ? i.columns : Object.keys(r)).forEach(function(c){ o[c] = clip(r[c]); }); return o; })};
     },
     count_by: function(i){
       var d = dataset(i.dataset), counts = {}, n = 0;
-      d.rows.forEach(function(r){ if(!matches(r, i.filters)) return; var v = r[i.column]; v = v==null || v==='' ? '(blank)' : String(v); counts[v] = (counts[v]||0)+1; n++; });
-      var out = Object.keys(counts).map(function(k){ return {value:k, count:counts[k]}; }).sort(function(a,b){ return b.count-a.count; });
+      var byMonth = /^month$/i.test(i.column) && !(d.rows[0] && i.column in d.rows[0]);
+      d.rows.forEach(function(r){ if(!matches(r, i.filters) || !MBLBrain.inDates(i.dataset, r, i.from, i.to)) return;
+        var v = byMonth ? MBLBrain.monthOf(i.dataset, r) : r[i.column]; v = v==null || v==='' ? '(blank)' : String(v); counts[v] = (counts[v]||0)+1; n++; });
+      var out = Object.keys(counts).map(function(k){ return {value:k, count:counts[k]}; }).sort(function(a,b){ return byMonth ? (a.value < b.value ? -1 : 1) : b.count-a.count; });
       return {dataset:i.dataset, column:i.column, total:n, groups:out.slice(0,60), more_groups:Math.max(0, out.length-60)};
     },
     hse_records_summary: function(){ return recApi().summary(); },
@@ -17818,6 +18627,22 @@ body.mba-open .mba-panel{display:flex;}
       var o = window.mblOrgPayload();
       return JSON.parse(JSON.stringify(o, function(k, v){ return typeof v==='string' && /^data:/.test(v) ? undefined : v; }));
     },
+    analyze: function(i){
+      var r = MBLBrain.answer(String(i.question||''));
+      if(!r) return {answer:null, note:'The built-in analyst did not understand this question; use query_dataset or count_by instead.'};
+      if(r.text) return {answer:r.text};
+      var c = r.card || r.export; if(!c) return {answer:null};
+      if(r.card){ showCard(c); }
+      return {title:c.title, subtitle:c.report && c.report.subtitle, lines:c.lines, sections:c.sections.map(function(x){ return {heading:x.heading, columns:x.columns, rows:x.rows.slice(0, 25), total_rows:x.rows.length}; }), shown_to_user:true};
+    },
+    person_report: function(i){
+      var c = MBLBrain.personReport(i.name, i.from, i.to); showCard(c);
+      return {title:c.title, subtitle:c.report.subtitle, lines:c.lines, sections:c.sections.map(function(x){ return {heading:x.heading, columns:x.columns, rows:x.rows.slice(0, 25), total_rows:x.rows.length}; }), shown_to_user:true};
+    },
+    export_report: function(i){
+      return recApi().exportReport({title:i.title, subtitle:i.subtitle||'', summary:i.summary||[], file:i.file||i.title,
+        sections:(i.sections||[]).map(function(x){ return {heading:x.heading||'', columns:x.columns||[], rows:x.rows||[]}; })}, i.format||'pdf');
+    },
     set_theme: function(i){
       var b = document.querySelector('.theme-swatch[data-theme-key="'+String(i.theme).replace(/"/g,'')+'"]');
       if(!b) throw new Error('No theme called "'+i.theme+'".'); b.click(); return {theme:i.theme};
@@ -17833,6 +18658,9 @@ body.mba-open .mba-panel{display:flex;}
     if(name==='navigate') return 'Opening '+i.page;
     if(name==='open_hse_record') return 'Opening '+(REC_NAME[i.record]||i.record);
     if(name==='set_theme') return 'Changing the theme';
+    if(name==='export_report') return 'Preparing '+(i.title||'the report')+' as '+(FMT_NAME[i.format]||'PDF');
+    if(name==='person_report') return 'Building the report for '+(i.name||'the person');
+    if(name==='analyze') return 'Analysing the records';
     return {list_datasets:'Looking at the dashboard data', query_dataset:'Reading '+(i.dataset||'records'), count_by:'Counting '+(i.dataset||'records'),
       hse_records_summary:'Checking HSE Team Records', get_org_chart:'Reading the organization chart'}[name] || 'Working';
   }
@@ -17922,9 +18750,8 @@ body.mba-open .mba-panel{display:flex;}
   }
   function wantsView(t){ return /\b(show|open|view|go to|take me|display)\b/.test(t) && !/\b(export|download|file|pdf|word|excel|ppt|powerpoint|give|send|print)\b/.test(t); }
   function help(){
-    var h = 'I can do these for you:\n- Overtime approval form for any month, e.g. "Overtime file for February" (PDF, Word, Excel or PowerPoint)\n- Overtime roster for a week, e.g. "Roster for next week in Excel"\n- PTW coverage calendar for a week or a month\n- Team details, rental overtime details and technical data files\n- Organization chart as PDF or PowerPoint\n- Open any page, e.g. "Open violations", or change the theme';
-    if(aiReady()) h += '\n- Answer questions about the dashboard data and change the overtime form for you';
-    else if(admin()) h += '\nTo let me answer any question about the data, add ANTHROPIC_API_KEY in the Vercel settings and redeploy.';
+    var h = 'Ask me in your own words. For example:\n- "Usama Amin report for the last two months"\n- "How many violations in November?" or "Violations by company this month"\n- "Who issued the most violations in the last 3 months?" or "Top 5 areas for observations"\n- "Compare October and November violations" or "Monthly trend of permits"\n- "Show the latest incidents", "Observations about scaffold", "Equipment expiring in 30 days", "Manhours in November"\n- "Who is the HSE manager?" or "Email of Mansour Mufti"\n- Files: "Overtime file for February", "Roster for next week in Excel", "PTW calendar this month", "Team details", "Org chart PDF"\n- Pages and themes: "Open violations", "Change theme to green"\nAfter any answer you can say "in Excel" or "and for October?".';
+    if(aiReady()) h += '\nI can also change the overtime form for you.';
     return h;
   }
   function otmFlow(month, fmt, view){
@@ -17948,7 +18775,7 @@ body.mba-open .mba-panel{display:flex;}
       var th = [['corporate',/corporate|blue/],['command',/command|dark/],['greyorange',/grey|gray|orange/],['lavender',/lavender|purple/],['dashgreen',/green/]].filter(function(x){ return x[1].test(t); })[0];
       if(th) return runTool('set_theme', {theme:th[0]}).then(function(){ return 'Theme changed.'; });
     }
-    if(/\b(org|organi[sz]ation)\b.*\bchart\b|\borg ?chart\b/.test(t)){
+    if((/\b(org|organi[sz]ation)\b.*\bchart\b|\borg ?chart\b/.test(t)) && !/\b(who|how many|email|phone|contact)\b/.test(t)){
       if(view) return runTool('navigate', {page:'org_chart'}).then(function(){ return 'Here is the organization chart.'; });
       var of = fmt==='pptx' ? 'pptx' : 'pdf';
       return runTool('export_org_chart', {format:of}).then(function(){ return 'The organization chart '+FMT_NAME[of]+' is on its way to your downloads.'; });
@@ -17958,7 +18785,7 @@ body.mba-open .mba-panel{display:flex;}
       if(view) return runTool('open_hse_record', {record:'roster', period:wk}).then(function(){ return 'Here is the overtime roster.'; });
       return runTool('export_hse_record', {record:'roster', format:fmt, period:wk, scope:sc}).then(function(r){ return 'Done. '+r.downloaded+' has downloaded.'; });
     }
-    if(/\b(ptw|permit|coverage calendar)\b/.test(t)){
+    if(/\b(calendar|coverage)\b/.test(t) && /\b(ptw|permit|coverage)\b/.test(t)){
       var mo = findMonth(t), wk2 = findWeek(t), month = mo || (/\bmonth\b/.test(t) ? mk(new Date()) : null);
       if(view) return runTool('open_hse_record', {record:'ptw', period:month || wk2}).then(function(){ return 'Here is the PTW coverage calendar.'; });
       return runTool('export_hse_record', month ? {record:'ptw', format:fmt, period:month, scope:'month'} : {record:'ptw', format:fmt, period:wk2, scope:'week'}).then(function(r){ return 'Done. '+r.downloaded+' has downloaded.'; });
@@ -17966,15 +18793,28 @@ body.mba-open .mba-panel{display:flex;}
     if(/\btechnical data\b|\btech data\b/.test(t)) return runTool('export_hse_record', {record:'tech', format:fmt}).then(function(r){ return 'Done. '+r.downloaded+' has downloaded.'; });
     if(/\brental\b.*\bover ?time\b.*\bdetails?\b/.test(t)) return runTool('export_hse_record', {record:'ot', format:fmt}).then(function(r){ return 'Done. '+r.downloaded+' has downloaded.'; });
     if(/\bteam details\b|\bpersonnel\b|\bhse team list\b/.test(t)) return runTool('export_hse_record', {record:'details', format:fmt}).then(function(r){ return 'Done. '+r.downloaded+' has downloaded.'; });
-    if(/\bover ?time\b|\bovertime\b|\bot (form|file|approval)\b|\bapproval form\b/.test(t)){
+    var bp = MBLBrain.parse(text);
+    if((/\bover ?time\b|\bovertime\b|\bot (form|file|approval)\b|\bapproval form\b/.test(t)) && !(bp.person && !bp.person.ambiguous) && !bp.ds.length){
       var om = findMonth(t);
       if(!om){ pending = {kind:'otm', fmt:fmt, view:view}; return Promise.resolve('Which month do you need? For example "February" or "March 2027".'); }
       return otmFlow(om, fmt, view);
     }
-    if((m = t.match(/\b(?:open|go to|show|take me to|view)\s+(?:the\s+)?(.+?)\s*(?:page)?\s*$/))){
+    if((m = t.match(/^\s*(?:please\s+)?(?:open|go to|take me to|navigate to)\s+(?:the\s+)?(.+?)\s*(?:page|tab)?\s*$/))){
       var pg = findPage(m[1]); if(pg) return runTool('navigate', {page:pg.key}).then(function(){ return 'Opened '+pg.label+'.'; });
     }
-    var direct = findPage(t.trim()); if(direct) return runTool('navigate', {page:direct.key}).then(function(){ return 'Opened '+direct.label+'.'; });
+    var direct = pages().filter(function(p){ return p.label.toLowerCase()===t.trim().replace(/\s+page$/,'') || p.key===t.trim(); })[0];
+    if(direct) return runTool('navigate', {page:direct.key}).then(function(){ return 'Opened '+direct.label+'.'; });
+    // everything else: the built-in analyst
+    var r = null; try{ r = MBLBrain.answer(text); }catch(e){ console.error(e); r = null; }
+    if(r){
+      if(r.text) return Promise.resolve(r.text);
+      if(r.card) showCard(r.card);
+      if(r.export) return exportCard(r.export, r.fmt).then(function(x){ return r.card ? '' : 'Done. '+x.downloaded+' has downloaded.'; });
+      return Promise.resolve('');
+    }
+    if((m = t.match(/\b(?:show|view|display)\s+(?:me\s+)?(?:the\s+)?(.+?)\s*(?:page|tab)?\s*$/))){
+      var pg2 = findPage(m[1]); if(pg2) return runTool('navigate', {page:pg2.key}).then(function(){ return 'Opened '+pg2.label+'.'; });
+    }
     return null;
   }
 
@@ -17992,7 +18832,7 @@ body.mba-open .mba-panel{display:flex;}
       });
       var q = quick(text);
       if(q) return q.then(function(r){ if(r) say(r); });
-      say('I didn’t catch that one. '+help());
+      say('I could not find an answer to that in the dashboard records. '+help());
     }).catch(function(e){ say(String(e && e.message || 'Something went wrong.'), 'a', true); })
       .then(function(){ busy = false; $('mbaSend').disabled = false; typing(false); $('mbaIn').focus(); });
   }
@@ -18002,7 +18842,7 @@ body.mba-open .mba-panel{display:flex;}
 
   $('mbaLaunch').addEventListener('click', open);
   $('mbaClose').addEventListener('click', close);
-  $('mbaNew').addEventListener('click', function(){ history = []; pending = null; hello(); $('mbaIn').focus(); });
+  $('mbaNew').addEventListener('click', function(){ history = []; pending = null; MBLBrain.reset(); hello(); $('mbaIn').focus(); });
   $('mbaForm').addEventListener('submit', function(e){ e.preventDefault(); send($('mbaIn').value); });
   $('mbaIn').addEventListener('input', grow);
   $('mbaIn').addEventListener('keydown', function(e){ if(e.key==='Enter' && !e.shiftKey){ e.preventDefault(); send($('mbaIn').value); } });

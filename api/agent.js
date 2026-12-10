@@ -32,13 +32,50 @@ How to work:
 - If an overtime month doesn't exist yet, prepare it by copying the latest earlier month (prepare_overtime_form), export it, then tell the user plainly that it was copied from that month and that the hours and people should be checked.
 - Changing data (prepare_overtime_form, update_overtime_form) needs an admin. If a tool says the user is not an admin, tell them an admin has to sign in.
 - Before you change data the user didn't clearly ask to change, ask first.
-- For questions about the dashboard data, use list_datasets, then count_by or query_dataset, and answer with the numbers you found.
+- For questions about the records (violations, observations, permits, incidents, training, inductions, equipment, drills, clinic, HIRA, manpower), first try analyze with the user's question in plain words: it understands people, periods, companies, areas, categories, top lists, trends and comparisons, and shows its answer card to the user. If it returns nothing useful, use list_datasets, then count_by or query_dataset (both take from/to dates) and work it out yourself.
+- For a report about one person ("Usama Amin report for the last two months"), use person_report with the period as from/to dates (YYYY-MM-DD). "The last two months" means from the same day two months ago to today.
+- When the user wants an answer as a file, call export_report with a clear title, a one-line subtitle (the period), a few summary lines and the tables; the format is pdf unless they name Excel, Word or PowerPoint. analyze and person_report cards also have download buttons, so you can just tell the user to use them or export it yourself.
+- When analyze or person_report already showed a card, don't repeat its numbers at length: give the two or three most useful points.
+- Answer what is asked even if it needs several tools: look things up, compare, rank, total, then give the conclusion. Never say you can't do something before trying the tools.
 - Keep replies short and plain: one to four sentences, or a short list when listing records. No markdown headings, no tables wider than four columns. Name files exactly as the tool reports them.`;
 
 const RECORDS = ['otm', 'roster', 'ptw', 'details', 'ot', 'tech'];
 const FORMATS = ['pdf', 'docx', 'xlsx', 'pptx'];
 
+const DATE_PROPS = {
+  from: { type: 'string', description: 'Optional first day, YYYY-MM-DD. Only rows dated on or after it (by the data set\'s date column).' },
+  to: { type: 'string', description: 'Optional last day, YYYY-MM-DD.' },
+};
+
 const TOOLS = [
+  {
+    name: 'analyze',
+    description: 'Ask the dashboard\'s built-in analyst a question about the records, in plain English, exactly as a person would: "how many violations in November", "violations by company last month", "who issued the most violations in the last 3 months", "compare October and November observations", "equipment expiring in 30 days", "manhours in July", "observations about scaffold", "who is the HSE manager". Returns the answer (summary lines and tables) and shows it to the user as a card with download buttons. Returns answer:null when it does not understand.',
+    input_schema: { type: 'object', properties: { question: { type: 'string' } }, required: ['question'] },
+  },
+  {
+    name: 'person_report',
+    description: 'Everything one person did in a period: violations issued and received, safety observations, incidents reported, trainings, inductions, drills, overtime approvals, with their rank among colleagues, month-by-month counts and the records. Accepts a full or first name and understands spelling variants. Shows the report to the user as a card with download buttons.',
+    input_schema: { type: 'object', properties: { name: { type: 'string' }, from: { type: 'string', description: 'YYYY-MM-DD; leave out for all records.' }, to: { type: 'string', description: 'YYYY-MM-DD; defaults to today.' } }, required: ['name'] },
+  },
+  {
+    name: 'export_report',
+    description: 'Download any answer as a professional document (MBL logo, title, summary, tables) in PDF, Word, Excel or PowerPoint.',
+    input_schema: {
+      type: 'object',
+      properties: {
+        title: { type: 'string' },
+        subtitle: { type: 'string', description: 'One line, usually the period and filters.' },
+        summary: { type: 'array', items: { type: 'string' }, description: 'Short summary lines shown above the tables.' },
+        sections: {
+          type: 'array',
+          items: { type: 'object', properties: { heading: { type: 'string' }, columns: { type: 'array', items: { type: 'string' } }, rows: { type: 'array', items: { type: 'array', items: {} }, description: 'Each row is a list of cell values (text or numbers).' } }, required: ['heading', 'columns', 'rows'] },
+        },
+        format: { type: 'string', enum: ['pdf', 'docx', 'xlsx', 'pptx'] },
+      },
+      required: ['title', 'sections'],
+    },
+  },
   {
     name: 'navigate',
     description: 'Open a page of the dashboard. Page keys come from list_datasets (pages[].key); also "org_chart" (Organization Chart) and "hse_records" (HSE Team Records).',
@@ -51,7 +88,7 @@ const TOOLS = [
   },
   {
     name: 'query_dataset',
-    description: 'Read rows of a data set. Filters match when the column value contains the given text (case-insensitive). Returns at most 100 rows plus the total count.',
+    description: 'Read rows of a data set, newest first when it has dates. Filters match when the column value contains the given text (case-insensitive). Returns at most 100 rows plus the total count.',
     input_schema: {
       type: 'object',
       properties: {
@@ -60,19 +97,21 @@ const TOOLS = [
         columns: { type: 'array', items: { type: 'string' }, description: 'Only return these columns. Omit for all.' },
         limit: { type: 'integer', minimum: 1, maximum: 100 },
         offset: { type: 'integer', minimum: 0 },
+        ...DATE_PROPS,
       },
       required: ['dataset'],
     },
   },
   {
     name: 'count_by',
-    description: 'Count the rows of a data set grouped by one column, optionally after filters. Use it for totals, breakdowns and "how many" questions.',
+    description: 'Count the rows of a data set grouped by one column, optionally after filters and a date range. Use the column "month" to count per month. Use it for totals, breakdowns and "how many" questions.',
     input_schema: {
       type: 'object',
       properties: {
         dataset: { type: 'string' },
-        column: { type: 'string' },
+        column: { type: 'string', description: 'A column name from list_datasets, or "month".' },
         filters: { type: 'object', additionalProperties: { type: 'string' } },
+        ...DATE_PROPS,
       },
       required: ['dataset', 'column'],
     },
