@@ -10554,11 +10554,21 @@ function hseResetOriginal(){
       const mergedOptions = options || {};
       mergedOptions.onHover = hoverOpts.onHover;
       // Add animation options for entrance
-      mergedOptions.animation = Object.assign({
-        duration:1800,
-        easing:'easeOutQuart'
-      }, mergedOptions.animation || {});
-      return origMakeChart(id, type, data, mergedOptions);
+      // Entrance: bars / points / slices arrive one after another (motion v2)
+      if(mergedOptions.animation !== false){
+        mergedOptions.animation = Object.assign({
+          duration:1100,
+          easing:'easeOutQuart',
+          onComplete:function(a){ if(a && a.chart) a.chart.$mblDelayed = true; },
+          delay:function(ctx){
+            if(ctx.type !== 'data' || ctx.mode !== 'default' || (ctx.chart && ctx.chart.$mblDelayed)) return 0;
+            return Math.min(220 + ctx.dataIndex * 55 + ctx.datasetIndex * 110, 1200);
+          }
+        }, mergedOptions.animation || {});
+      }
+      var ch = origMakeChart(id, type, data, mergedOptions);
+      try{ var cv = document.getElementById(id); if(cv) cv.dataset.mblBorn = String(Date.now()); }catch(e){}
+      return ch;
     };
   }
 })();
@@ -14872,6 +14882,216 @@ window.__mblInited = false;
       }
     });
   }, {passive:true});
+})();
+</script>
+
+<!-- ===== MOTION v2: blur reveal, staggered cards, rolling numbers, iris intro ===== -->
+<style id="mbl-motion-v2">
+@keyframes mblBlurIn{
+  0%{opacity:0;filter:blur(var(--mbl-blur,14px));transform:translateY(10px) scale(.965);}
+  60%{opacity:1;}
+  100%{opacity:1;filter:blur(0);transform:none;}
+}
+@keyframes mblRiseIn{from{opacity:0;transform:translateY(8px);}to{opacity:1;transform:none;}}
+@keyframes mblPageBlurOut{from{opacity:1;filter:blur(0);transform:none;}to{opacity:0;filter:blur(16px);transform:scale(.985);}}
+@keyframes mblPageFadeIn{from{opacity:0;}to{opacity:1;}}
+@keyframes mblTitleIn{from{opacity:0;filter:blur(8px);transform:translateX(-6px);}to{opacity:1;filter:blur(0);transform:none;}}
+@keyframes mblIris{
+  0%{clip-path:circle(7% at 50% 50%);filter:blur(24px);transform:scale(1.05);}
+  45%{clip-path:circle(38% at 50% 50%);filter:blur(10px);}
+  100%{clip-path:circle(150% at 50% 50%);filter:blur(0);transform:none;}
+}
+@keyframes mblNavPop{0%{transform:scale(.94);}60%{transform:scale(1.02);}100%{transform:none;}}
+@keyframes mblOdoBlur{0%{filter:blur(1.6px);}75%{filter:blur(.4px);}100%{filter:blur(0);}}
+
+/* cards: blur → sharp, one after another (uses the existing scroll reveal) */
+body .content-area .reveal-enter{
+  animation:mblBlurIn .75s cubic-bezier(.16,1,.3,1) both !important;
+  animation-delay:var(--mbl-d,0ms) !important;
+}
+body .content-area .reveal-enter .reveal-enter{
+  animation:mblRiseIn .5s cubic-bezier(.16,1,.3,1) both !important;
+  animation-delay:var(--mbl-d,0ms) !important;
+}
+body .content-area .kpi-safe-flip.mbl-bi,
+body .content-area .mbl-bi{
+  animation:mblBlurIn .75s cubic-bezier(.16,1,.3,1) both !important;
+  animation-delay:var(--mbl-d,0ms) !important;
+}
+/* page change: old page blurs away, new one fades in under the card cascade */
+body .content-area.page-exit{animation:mblPageBlurOut .26s cubic-bezier(.4,0,1,1) forwards !important;}
+body .content-area.page-enter{animation:mblPageFadeIn .2s ease-out both !important;}
+#headerTitle.mbl-title-in,#headerSubtitle.mbl-title-in{animation:mblTitleIn .6s cubic-bezier(.16,1,.3,1) both;}
+#headerSubtitle.mbl-title-in{animation-delay:.08s;}
+.nav-item.active.mbl-nav-pop{animation:mblNavPop .38s cubic-bezier(.16,1,.3,1);}
+
+/* opening: the dashboard opens out of a blurred circle */
+html.mbl-intro-wait body,html.mbl-intro body{background:#0c0e0f !important;}
+html.mbl-intro-wait .app-container{clip-path:circle(0% at 50% 50%);}
+html.mbl-intro .app-container{animation:mblIris 1.2s cubic-bezier(.33,.9,.4,1) both;}
+
+/* rolling digits */
+.kpi-value,.mbl-rt-val,.mbl-heat-hi,.t3-count,.vr-val{font-variant-numeric:tabular-nums;}
+.mbl-odo{display:inline-block;white-space:nowrap;}
+.mbl-odo-c{display:inline-block;overflow:hidden;vertical-align:top;position:relative;}
+.mbl-odo-s{display:block;will-change:transform;animation:mblOdoBlur var(--mbl-od,1s) ease-out both;}
+.mbl-odo-s>span,.mbl-odo-k{display:block;text-align:center;}
+.mbl-odo-k{display:inline-block;vertical-align:top;}
+
+@media (max-width:900px){ body .content-area{--mbl-blur:8px;} }
+@media (prefers-reduced-motion: reduce){
+  body .content-area .reveal-enter,body .content-area .reveal-enter .reveal-enter,body .content-area .mbl-bi,
+  body .content-area.page-exit,body .content-area.page-enter,#headerTitle.mbl-title-in,#headerSubtitle.mbl-title-in,
+  .nav-item.active.mbl-nav-pop,html.mbl-intro .app-container{animation:none !important;}
+  html.mbl-intro-wait .app-container{clip-path:none;}
+}
+</style>
+<script>
+(function(){
+  var RM = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  var area = document.getElementById('contentArea');
+  if(!area) return;
+  var NUM_SEL = '.kpi-value,.mbl-rt-val,.mbl-heat-hi,.t3-count,.vr-val';
+  var NUM_RE = /^[$#+\-−]?\s?\d[\d,.\s]*\s?[%a-zA-Z°]{0,4}$/;
+
+  /* ---- rolling numbers ---- */
+  function rollable(el){
+    if(!el || el.dataset.mblRolled === '1') return false;
+    if(el.closest('.mbl-odo')) return false;
+    for(var i = 0; i < el.childNodes.length; i++){ if(el.childNodes[i].nodeType !== 3) return false; }
+    var t = (el.textContent || '').trim();
+    return t.length > 0 && t.length <= 16 && NUM_RE.test(t);
+  }
+  function roll(el, delay){
+    if(RM || !rollable(el)) { if(el) el.dataset.mblRolled = '1'; return; }
+    el.dataset.mblRolled = '1'; el.dataset.counted = '1';
+    var text = el.textContent.trim();
+    var cs = getComputedStyle(el);
+    var lh = parseFloat(cs.lineHeight);
+    if(!lh || isNaN(lh)) lh = parseFloat(cs.fontSize) * 1.15;
+    lh = Math.max(Math.round(lh), Math.round(parseFloat(cs.fontSize) * 1.05));
+    var digits = 0; for(var k = 0; k < text.length; k++) if(/\d/.test(text[k])) digits++;
+    var html = '<span class="mbl-odo" aria-hidden="true">', col = 0, maxEnd = 0;
+    for(var i = 0; i < text.length; i++){
+      var c = text[i];
+      if(/\d/.test(c)){
+        var d = +c, idx = 20 + d;                      // two full turns, then the digit
+        var dur = 900 + col * 110, wait = (delay || 0) + 60;
+        maxEnd = Math.max(maxEnd, wait + dur);
+        var strip = '';
+        for(var n = 0; n < 30; n++) strip += '<span style="height:' + lh + 'px;line-height:' + lh + 'px">' + (n % 10) + '</span>';
+        html += '<span class="mbl-odo-c" style="height:' + lh + 'px"><span class="mbl-odo-s" data-y="' + (-idx * lh) + '" style="--mbl-od:' + dur + 'ms;animation-delay:' + wait + 'ms;transform:translateY(0);transition:transform ' + dur + 'ms cubic-bezier(.16,1,.3,1) ' + wait + 'ms">' + strip + '</span></span>';
+        col++;
+      } else {
+        html += '<span class="mbl-odo-k" style="height:' + lh + 'px;line-height:' + lh + 'px">' + (c === ' ' ? '&nbsp;' : c.replace(/&/g,'&amp;').replace(/</g,'&lt;')) + '</span>';
+      }
+    }
+    html += '</span>';
+    el.setAttribute('aria-label', text);
+    el.innerHTML = html;
+    var odo = el.firstChild;
+    // next frame: start the strips moving
+    requestAnimationFrame(function(){ requestAnimationFrame(function(){
+      if(el.firstChild !== odo) return;
+      odo.querySelectorAll('.mbl-odo-s').forEach(function(s){ s.style.transform = 'translateY(' + s.dataset.y + 'px)'; });
+    }); });
+    setTimeout(function(){
+      if(el.firstChild === odo){ el.textContent = text; }   // only if nobody changed it meanwhile
+      el.removeAttribute('aria-label');
+    }, maxEnd + 120);
+  }
+  window.mblRollNumber = roll;
+
+  /* ---- staggered card cascade (driven by the scroll reveal's class) ---- */
+  var burstStart = 0, burstN = 0;
+  function nextDelay(){
+    var now = Date.now();
+    if(now - burstStart > 260){ burstStart = now; burstN = 0; }
+    var d = Math.min(burstN * 55, 720); burstN++;
+    return d;
+  }
+  function onReveal(card){
+    var nested = card.parentElement && card.parentElement.closest('.reveal-enter');
+    var d = nested ? (parseInt(nested.style.getPropertyValue('--mbl-d')) || 0) + 120 + (burstN % 8) * 40 : nextDelay();
+    card.style.setProperty('--mbl-d', d + 'ms');
+    var nums = card.matches(NUM_SEL) ? [card] : card.querySelectorAll(NUM_SEL);
+    nums.forEach(function(n){ if(!n.closest('.reveal-enter') || n.closest('.reveal-enter') === card || nested) roll(n, d + 180); });
+    // charts drawn while off-screen replay their entrance when they come into view
+    card.querySelectorAll('canvas').forEach(function(cv){
+      var born = +(cv.dataset.mblBorn || 0);
+      if(!born || Date.now() - born < 700 || cv.dataset.mblReplayed) return;
+      var ch = window.Chart && Chart.getChart && Chart.getChart(cv);
+      if(!ch) return;
+      cv.dataset.mblReplayed = '1';
+      setTimeout(function(){ try{ ch.$mblDelayed = false; ch.reset(); ch.update(); }catch(e){} }, d + 120);
+    });
+  }
+  var mo = new MutationObserver(function(list){
+    list.forEach(function(m){
+      if(m.type === 'attributes'){
+        var el = m.target;
+        if(el.classList && el.classList.contains('reveal-enter') && !(m.oldValue || '').match(/\breveal-enter\b/)) onReveal(el);
+      } else {
+        m.addedNodes.forEach(function(n){
+          if(n.nodeType !== 1 || (n.closest && n.closest('.mbl-odo'))) return;
+          // stop the old count-up from fighting the roll
+          (n.matches(NUM_SEL) ? [n] : n.querySelectorAll(NUM_SEL)).forEach(function(v){ v.dataset.counted = '1'; });
+          // blocks the scroll reveal does not watch
+          var XSEL = '.kpi-safe-flip,.mbl-ti-head,.sub-tabs,.top3-card,.top3-title';
+          var extra = n.matches(XSEL) ? [n] : n.querySelectorAll(XSEL);
+          extra.forEach(function(b){
+            if(RM) return;
+            var d = nextDelay() + (b.matches('.kpi-safe-flip') ? 0 : 260);   // keep page order: KPI cards first
+            b.style.setProperty('--mbl-d', d + 'ms'); b.classList.add('mbl-bi');
+            b.querySelectorAll(NUM_SEL).forEach(function(v){ roll(v, d + 180); });
+            setTimeout(function(){ b.classList.remove('mbl-bi'); }, d + 900);
+          });
+        });
+      }
+    });
+  });
+  mo.observe(area, {subtree:true, childList:true, attributes:true, attributeFilter:['class'], attributeOldValue:true});
+
+  /* ---- page change: title blur-in, nav pop, cascade restarts ---- */
+  var amo = new MutationObserver(function(){
+    if(area.classList.contains('page-enter')){
+      burstStart = Date.now(); burstN = 0;
+      ['headerTitle','headerSubtitle'].forEach(function(id){
+        var h = document.getElementById(id); if(!h || RM) return;
+        h.classList.remove('mbl-title-in'); void h.offsetWidth; h.classList.add('mbl-title-in');
+      });
+      var act = document.querySelector('.nav-item.active');
+      if(act && !RM){ act.classList.remove('mbl-nav-pop'); void act.offsetWidth; act.classList.add('mbl-nav-pop'); }
+    }
+  });
+  amo.observe(area, {attributes:true, attributeFilter:['class']});
+
+  /* ---- opening: welcome fades to dark, dashboard opens out of a blurred circle ---- */
+  var wel = document.getElementById('welcomeOverlay');
+  if(wel && !RM){
+    var wmo = new MutationObserver(function(){
+      if(wel.classList.contains('fade-out')){ document.documentElement.classList.add('mbl-intro-wait'); wmo.disconnect(); }
+    });
+    wmo.observe(wel, {attributes:true, attributeFilter:['class']});
+  }
+  var origEnter = window.enterApp;
+  if(typeof origEnter === 'function'){
+    window.enterApp = function(){
+      var r = origEnter.apply(this, arguments);
+      var root = document.documentElement;
+      if(root.classList.contains('mbl-intro-wait')){
+        burstStart = Date.now() + 250; burstN = 0;
+        requestAnimationFrame(function(){
+          root.classList.remove('mbl-intro-wait');
+          root.classList.add('mbl-intro');
+          setTimeout(function(){ root.classList.remove('mbl-intro'); }, 1300);
+        });
+      }
+      return r;
+    };
+  }
+  // safety: never leave the app hidden
+  setTimeout(function(){ document.documentElement.classList.remove('mbl-intro-wait'); }, 12000);
 })();
 </script>
 </body>
