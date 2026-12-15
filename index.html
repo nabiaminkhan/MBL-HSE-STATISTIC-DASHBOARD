@@ -8102,6 +8102,8 @@ function incOpenDB(){
   });
 }
 function incPutFrame(key, data){
+  // Photos on this device changed: their remembered stamp no longer holds.
+  try{ mblIncLocalStamp = ''; if(typeof mblIncSaveStamps === 'function') mblIncSaveStamps(); }catch(e){}
   return incOpenDB().then(function(db){
     return new Promise(function(resolve, reject){
       var tx = db.transaction(INC_PHOTO_STORE, 'readwrite');
@@ -11027,7 +11029,19 @@ async function mblCollectMedPhotos(){
 // own file and bring the published ones into every other browser. `stamp`
 // identifies a set of photos, so nothing is sent or downloaded twice.
 var mblIncLiveStamp = '';      // stamp of the photos currently published
-var mblIncAppliedStamp = '';   // published stamp already merged in this tab
+var mblIncAppliedStamp = '';   // published stamp already merged in this browser
+var mblIncLocalStamp = '';     // stamp of the photos stored in this browser
+// Both stamps are kept between visits, so opening the dashboard never has to
+// read every stored photo just to find out that nothing changed.
+(function(){
+  try{
+    var s = JSON.parse(localStorage.getItem('MBL_INC_PHOTO_STAMPS_V1') || '{}');
+    mblIncAppliedStamp = s.applied || ''; mblIncLocalStamp = s.local || '';
+  }catch(e){}
+})();
+function mblIncSaveStamps(){
+  try{ localStorage.setItem('MBL_INC_PHOTO_STAMPS_V1', JSON.stringify({ applied: mblIncAppliedStamp, local: mblIncLocalStamp })); }catch(e){}
+}
 
 function mblReadIncFrames(){
   return incOpenDB().then(function(db){
@@ -11092,20 +11106,28 @@ function mblShowIncFrames(frames){
 // Merge the published photos into this browser. The newer version of each
 // incident wins, so photos saved here but not yet published are never lost.
 async function mblSyncIncidentPhotos(force){
+  if(!force){
+    // Remembered stamps say whether anything changed, without opening any photo.
+    if(!mblIncLiveStamp || mblIncLiveStamp === mblIncAppliedStamp || mblIncLiveStamp === mblIncLocalStamp) return;
+  }
   var frames = await mblReadIncFrames();
-  mblShowIncFrames(frames);
+  if(force) mblShowIncFrames(frames);
   var have = await mblIncStamp(frames);
-  if(!force && (!mblIncLiveStamp || mblIncLiveStamp === have || mblIncLiveStamp === mblIncAppliedStamp)) return;
+  mblIncLocalStamp = have; mblIncSaveStamps();
+  if(!force && mblIncLiveStamp === have) return;
 
   var res = await fetch('/api/data?part=incidentPhotos&have=' + have + '&t=' + Date.now(), { cache: 'no-store' });
   var json = await res.json();
   if(json && json.mode === 'empty'){ mblIncLiveStamp = ''; return; }
   if(!res.ok || !json || !json.ok) throw new Error((json && json.error) || 'Could not read the published incident photos');
-  if(json.unchanged){ mblIncLiveStamp = json.stamp; return; }
+  if(json.unchanged){ mblIncLiveStamp = mblIncAppliedStamp = json.stamp; mblIncSaveStamps(); return; }
 
   await mblMergeIncFrames(json.data.photos || {});
-  mblShowIncFrames(await mblReadIncFrames());
+  var merged = await mblReadIncFrames();
+  mblShowIncFrames(merged);
+  mblIncLocalStamp = await mblIncStamp(merged);
   mblIncLiveStamp = mblIncAppliedStamp = json.data.stamp;
+  mblIncSaveStamps();
 }
 
 async function mblPublishIncidentPhotos(token){
@@ -11128,7 +11150,8 @@ async function mblPublishIncidentPhotos(token){
   }
   var encoded = await mblEncodePayload(JSON.stringify({ stamp: stamp, photos: photos }));
   await mblSendPublishChunks(encoded, token, 'incidentPhotos');
-  mblIncLiveStamp = mblIncAppliedStamp = stamp;
+  mblIncLiveStamp = mblIncAppliedStamp = mblIncLocalStamp = stamp;
+  mblIncSaveStamps();
 }
 
 
@@ -11881,8 +11904,12 @@ async function mblLoadLiveData(){
       }
     }
 
+    // Photos are written into this browser once per published version, not on every visit
+    var photosDone = false;
+    try{ photosDone = !!d.updatedAt && localStorage.getItem('MBL_LIVE_PHOTOS_APPLIED_V1') === d.updatedAt; }catch(e){}
+
     // Apply photos into IndexedDB
-    if(d.hsePhotos && typeof d.hsePhotos === 'object' && typeof hsePutPhoto === 'function'){
+    if(!photosDone && d.hsePhotos && typeof d.hsePhotos === 'object' && typeof hsePutPhoto === 'function'){
       var keys = Object.keys(d.hsePhotos);
       for(var i = 0; i < keys.length; i++){
         try{ await hsePutPhoto(keys[i], d.hsePhotos[keys[i]]); }catch(e){}
@@ -11896,7 +11923,7 @@ async function mblLoadLiveData(){
         if(typeof gpSaveLocal === 'function') gpSaveLocal();
       }catch(e){}
     }
-    if(d.goodPracticePhotos && typeof d.goodPracticePhotos === 'object' && typeof gpPutPhoto === 'function'){
+    if(!photosDone && d.goodPracticePhotos && typeof d.goodPracticePhotos === 'object' && typeof gpPutPhoto === 'function'){
       var gpkeys = Object.keys(d.goodPracticePhotos);
       for(var gi = 0; gi < gpkeys.length; gi++){
         try{ await gpPutPhoto(gpkeys[gi], d.goodPracticePhotos[gpkeys[gi]]); }catch(e){}
@@ -11907,16 +11934,19 @@ async function mblLoadLiveData(){
     if(Array.isArray(d.medicalTeam)){
       try{ mblLS.setItem('MBL_MEDICAL_TEAM_V1', JSON.stringify(d.medicalTeam)); medTeamData = d.medicalTeam; }catch(e){}
     }
-    if(d.medicalPhotos && typeof d.medicalPhotos === 'object' && typeof medPutPhoto === 'function'){
+    if(!photosDone && d.medicalPhotos && typeof d.medicalPhotos === 'object' && typeof medPutPhoto === 'function'){
       var medKeys = Object.keys(d.medicalPhotos);
       for(var mi = 0; mi < medKeys.length; mi++){
         try{ await medPutPhoto(medKeys[mi], d.medicalPhotos[medKeys[mi]]); }catch(e){}
       }
     }
+    try{ if(!photosDone && d.updatedAt) localStorage.setItem('MBL_LIVE_PHOTOS_APPLIED_V1', d.updatedAt); }catch(e){}
 
     // Apply incident photos in the background (only downloaded when they changed)
     mblIncLiveStamp = d.incidentPhotosStamp || '';
-    mblSyncIncidentPhotos(false).catch(function(e){ console.warn('Incident photos not loaded', e); });
+    setTimeout(function(){
+      mblSyncIncidentPhotos(false).catch(function(e){ console.warn('Incident photos not loaded', e); });
+    }, window.__mblLastLiveStamp ? 0 : 4000);
 
     // Apply HSE Team Records
     if(d.hseRecords){ try{ if(typeof window.mblRecordsApplyLive==='function') window.mblRecordsApplyLive(d.hseRecords); }catch(e){} }
