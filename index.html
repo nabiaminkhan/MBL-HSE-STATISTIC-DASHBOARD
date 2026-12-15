@@ -407,6 +407,37 @@ button, .header-btn, .nav-item, .hse-btn, .sub-tab, .kpi-card, .officer-card, .m
 .gp-detail-img img{width:100%;height:100%;object-fit:cover;display:block;}
 .gp-detail-actions{padding:8px 10px 12px;display:flex;gap:6px;}
 .gp-loading{font-size:11px;color:var(--text-muted);}
+
+/* ===== Incident report viewer ===== */
+.inc-view-btn{flex-shrink:0;width:36px;height:36px;display:inline-flex;align-items:center;justify-content:center;border-radius:8px;border:1px solid var(--glass-border-bright);background:var(--surface);color:var(--accent-cyan);font-size:15px;cursor:pointer;}
+.inc-view-btn:hover{border-color:var(--accent-cyan);background:rgba(var(--accent-rgb),0.10);}
+.inc-view-btn:focus-visible,.inc-rep button:focus-visible,.inc-zoom button:focus-visible{outline:3px solid var(--accent-cyan);outline-offset:2px;}
+.inc-rep.gp-modal{z-index:10000;}
+.inc-rep .gp-box{width:min(1280px,96vw);max-height:94vh;padding:0;display:flex;flex-direction:column;overflow:hidden;}
+.inc-rep-head{display:flex;align-items:flex-start;gap:16px;padding:18px 24px;border-bottom:1px solid var(--glass-border-bright);}
+.inc-rep-head h2{margin:0;font-size:20px;line-height:1.3;color:var(--text-primary);}
+.inc-rep-sub{margin-top:4px;font-size:14px;line-height:1.5;color:var(--text-secondary);}
+.inc-rep-close{margin-left:auto;flex-shrink:0;width:40px;height:40px;border-radius:8px;border:1px solid var(--glass-border-bright);background:transparent;color:var(--text-primary);font-size:17px;cursor:pointer;}
+.inc-rep-body{overflow:auto;padding:20px 24px 28px;}
+.inc-rep-pics{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(320px,100%),1fr));gap:14px;}
+.inc-rep-pic{padding:0;border:1px solid var(--glass-border-bright);border-radius:10px;overflow:hidden;background:var(--t-surface-3,rgba(0,0,0,0.25));cursor:zoom-in;height:min(52vh,500px);}
+.inc-rep-pic img{width:100%;height:100%;object-fit:contain;display:block;}
+.inc-rep-none{padding:22px;border:1px dashed var(--glass-border-bright);border-radius:10px;text-align:center;font-size:14px;color:var(--text-secondary);}
+.inc-rep h3{margin:26px 0 10px;font-size:15px;font-weight:700;color:var(--text-primary);}
+.inc-rep-text{margin:0;max-width:80ch;font-size:15px;line-height:1.65;color:var(--text-primary);white-space:pre-line;overflow-wrap:anywhere;}
+.inc-rep-facts{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(230px,100%),1fr));gap:14px 24px;margin:0;}
+.inc-rep-facts dt{font-size:12.5px;color:var(--text-secondary);}
+.inc-rep-facts dd{margin:2px 0 0;font-size:15px;line-height:1.45;font-weight:600;color:var(--text-primary);overflow-wrap:anywhere;}
+.inc-zoom{position:fixed;inset:0;z-index:10010;background:rgba(0,0,0,0.92);display:flex;align-items:center;justify-content:center;}
+.inc-zoom img{max-width:96vw;max-height:92vh;width:96vw;height:92vh;object-fit:contain;cursor:zoom-out;}
+.inc-zoom button{position:absolute;width:48px;height:48px;border-radius:50%;border:1px solid rgba(255,255,255,0.5);background:rgba(0,0,0,0.65);color:#fff;font-size:18px;cursor:pointer;}
+.inc-zoom .z-close{top:16px;right:16px;} .inc-zoom .z-prev{left:16px;top:calc(50% - 24px);} .inc-zoom .z-next{right:16px;top:calc(50% - 24px);}
+@media (max-width:640px){
+  .inc-rep.gp-modal{padding:0;}
+  .inc-rep .gp-box{width:100vw;max-height:100dvh;height:100dvh;border-radius:0 !important;}
+  .inc-rep-head{padding:14px 16px;} .inc-rep-body{padding:16px 16px 28px;}
+  .inc-rep-pic{height:auto;max-height:70vh;} .inc-rep-pic img{height:auto;max-height:70vh;}
+}
 body.viewer-mode #gpAddBtn,
 body.viewer-mode .gp-card-btns{display:none!important;}
 
@@ -1478,7 +1509,7 @@ body.viewer-mode .upload-section,
 body.viewer-mode .hse-actions .hse-edit-btn,
 body.viewer-mode .gp-card-btns,
 body.viewer-mode #gpAddBtn,
-body.viewer-mode .inc-frame-card button,
+body.viewer-mode .inc-frame-card button:not(.inc-view-btn),
 body.viewer-mode [onclick*="incOpenPhotoModal"],
 body.viewer-mode [onclick*="mblAuditLog=[]"],
 body.viewer-mode .clinic-admin-only,
@@ -8148,15 +8179,20 @@ function renderIncPhotoFrames(sk){
       html += '<div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px">';
       html += '<div style="font-size:12px;line-height:1.45;color:var(--text-secondary);min-width:0">';
       html += '<div><b style="color:var(--text-primary)">Date</b> '+(meta.date||'—')+' &nbsp; <b style="color:var(--text-primary)">Time</b> '+(meta.time||'—')+'</div>';
-      html += '<div style="margin-top:4px"><b style="color:var(--text-primary)">Reported by</b> '+(meta.reportedBy||'—')+'</div>';
-      html += '<div style="margin-top:4px;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden" title="'+(String(meta.description||'').replace(/"/g,'&quot;'))+'"><b style="color:var(--text-primary)">Description</b> '+(meta.description||'—')+'</div>';
       html += '</div>';
+      html += '<div style="display:flex;align-items:center;gap:6px;flex-shrink:0">';
       if(window.isAdmin){
         html += '<button type="button" class="header-btn admin-only'+(has?' btn-accent':'')+'" style="flex-shrink:0;padding:8px 10px;font-size:11px" onclick="incOpenPhotoModal('+idx+')" title="Add or edit up to 2 photos">';
         html += '<i class="fas fa-camera"></i> '+(has?('Edit ('+nPic+'/2)'):'Add Picture')+'</button>';
       } else if(has){
-        html += '<span style="font-size:11px;color:var(--text-muted)">'+nPic+'/2 photos</span>';
+        html += '<span style="font-size:11px;color:var(--text-muted);white-space:nowrap">'+nPic+'/2 photos</span>';
       }
+      html += '<button type="button" class="inc-view-btn" onclick="incOpenReport('+idx+')" title="View full report" aria-label="View full report, '+gpEsc(r['Record ID'] || meta.date)+'"><i class="fas fa-eye" aria-hidden="true"></i></button>';
+      html += '</div>';
+      html += '</div>';
+      html += '<div style="font-size:12px;line-height:1.45;color:var(--text-secondary)">';
+      html += '<div style="margin-top:4px"><b style="color:var(--text-primary)">Reported by</b> '+(meta.reportedBy||'—')+'</div>';
+      html += '<div style="margin-top:4px;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden" title="'+(String(meta.description||'').replace(/"/g,'&quot;'))+'"><b style="color:var(--text-primary)">Description</b> '+(meta.description||'—')+'</div>';
       html += '</div>';
       html += '<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">';
       if(thumb1) html += '<div style="height:72px;border-radius:8px;overflow:hidden;background:rgba(0,0,0,0.25)"><img src="'+thumb1+'" alt="Pic 1" style="width:100%;height:100%;object-fit:cover"></div>';
@@ -8278,7 +8314,7 @@ function incOpenPhotoModal(idx){
     var payload = { pic1: state.pic1, pic2: state.pic2, meta: meta, updatedAt: new Date().toISOString() };
     incPutFrame(key, payload).then(function(){
       incPhotoCache[key] = payload;
-      if(typeof showToast==='function') showToast('Incident photos saved','success');
+      if(typeof showToast==='function') showToast('Incident photos saved on this device. Click Save & Publish so everyone can see them.','success');
       modal.remove();
       try{
         if(typeof applyFiltersAndRender==='function' && APP_DATA.incidents){
@@ -8292,6 +8328,145 @@ function incOpenPhotoModal(idx){
     });
   };
 }
+// ===== INCIDENT REPORT VIEWER (eye button) =====
+var INC_REPORT_LONG = [
+  ['What happened', 'Description / What Happened'],
+  ['Immediate action taken', 'Immediate Action Taken'],
+  ['Immediate cause', 'Immediate Cause'],
+  ['Root cause', 'Root Cause'],
+  ['Corrective / preventive action', 'Corrective / Preventive Action'],
+  ['Remarks', 'Remarks']
+];
+var INC_REPORT_FACTS = [
+  ['Incident details', ['Event Type','Incident Category','Building / Area','Zone','Exact Location','Company','Work Activity','Shift','Reported By','Report Source']],
+  ['Injury and loss', ['Severity','Potential Severity','Loss Type','Injury Type','Body Part','No. Injured','Days Lost','Property Damage Cost','Medical Treatment Required','LTI?','High Potential?','Repeat / Recurring']],
+  ['Follow-up', ['Status','Action Owner','Target Date','Actual Close Date']]
+];
+// Already in the heading, or only a calendar breakdown of the event date
+var INC_REPORT_SKIP = ['Record ID','Event Date','Event Time','Year','Month','Week No.','Week Starting','Week Ending'];
+
+function incReportValue(v){
+  var t = String(v == null ? '' : v).trim();
+  if(/^#[A-Z\/0!?]+$/.test(t)) return '';                       // Excel error left by an in-cell picture
+  return t.replace(/^(\d{4}-\d{2}-\d{2})[ T]00:00:00.*$/, '$1')  // date without an empty time
+          .replace(/^(\d{1,2})::(\d{2})/, '$1:$2')                // "11::20 AM"
+          .replace(/^(\d{1,2}:\d{2}):00$/, '$1');
+}
+
+function incOpenReport(idx){
+  var rows = (APP_DATA.incidents && APP_DATA.incidents.rows) || [];
+  var r = rows[idx];
+  if(!r){ showToast('Incident record not found', 'error'); return; }
+  var opener = document.activeElement;
+  var val = function(k){ return incReportValue(r[k]); };
+
+  function facts(title, keys){
+    var items = keys.filter(function(k){ return val(k) !== ''; }).map(function(k){
+      return '<div><dt>' + gpEsc(k) + '</dt><dd>' + gpEsc(val(k)) + '</dd></div>';
+    }).join('');
+    return items ? '<h3>' + gpEsc(title) + '</h3><dl class="inc-rep-facts">' + items + '</dl>' : '';
+  }
+  function text(pair){
+    var t = val(pair[1]);
+    return t ? '<h3>' + gpEsc(pair[0]) + '</h3><p class="inc-rep-text">' + gpEsc(t) + '</p>' : '';
+  }
+  // Any column added to the tracker later still shows up in the report
+  var used = INC_REPORT_SKIP.slice();
+  INC_REPORT_LONG.forEach(function(p){ used.push(p[1]); });
+  INC_REPORT_FACTS.forEach(function(g){ used = used.concat(g[1]); });
+  var other = Object.keys(r).filter(function(k){ return used.indexOf(k) < 0 && k.charAt(0) !== '_' && !/^Attachments/i.test(k); });
+
+  var modal = document.createElement('div');
+  modal.className = 'gp-modal show inc-rep';
+  modal.innerHTML =
+    '<div class="gp-box" role="dialog" aria-modal="true" aria-labelledby="incRepTitle">' +
+      '<div class="inc-rep-head"><div>' +
+        '<h2 id="incRepTitle">' + gpEsc(val('Incident Category') || 'Incident report') + '</h2>' +
+        '<div class="inc-rep-sub">' + [val('Record ID'), [val('Event Date'), val('Event Time')].filter(Boolean).join(', '), val('Building / Area'), val('Company')].filter(Boolean).map(gpEsc).join(' &nbsp;·&nbsp; ') + '</div>' +
+      '</div><button type="button" class="inc-rep-close" aria-label="Close report" title="Close"><i class="fas fa-times" aria-hidden="true"></i></button></div>' +
+      '<div class="inc-rep-body" tabindex="-1">' +
+        '<div class="inc-rep-photos"></div>' +
+        INC_REPORT_LONG.slice(0, 2).map(text).join('') +
+        facts(INC_REPORT_FACTS[0][0], INC_REPORT_FACTS[0][1]) +
+        facts(INC_REPORT_FACTS[1][0], INC_REPORT_FACTS[1][1]) +
+        INC_REPORT_LONG.slice(2, 5).map(text).join('') +
+        facts(INC_REPORT_FACTS[2][0], INC_REPORT_FACTS[2][1]) +
+        text(INC_REPORT_LONG[5]) +
+        facts('Other details', other) +
+      '</div>' +
+    '</div>';
+  document.body.appendChild(modal);
+  var prevOverflow = document.body.style.overflow;
+  document.body.style.overflow = 'hidden';
+
+  var pics = [], zoom = null, zoomAt = 0, zoomFrom = null;
+
+  function showPics(frame){
+    pics = [frame && frame.pic1, frame && frame.pic2].filter(function(u){ return /^data:image\//.test(u || ''); });
+    var box = modal.querySelector('.inc-rep-photos');
+    if(!pics.length){ box.innerHTML = '<div class="inc-rep-none">No pictures have been added to this incident.</div>'; return; }
+    box.className = 'inc-rep-photos inc-rep-pics';
+    box.innerHTML = '';
+    pics.forEach(function(u, i){
+      var b = document.createElement('button');
+      b.type = 'button'; b.className = 'inc-rep-pic'; b.title = 'View full screen';
+      b.setAttribute('aria-label', 'View picture ' + (i + 1) + ' full screen');
+      var im = document.createElement('img');
+      im.src = u; im.alt = 'Incident picture ' + (i + 1);
+      b.appendChild(im);
+      b.onclick = function(){ openZoom(i, b); };
+      box.appendChild(b);
+    });
+  }
+  function openZoom(i, from){
+    zoomAt = i; zoomFrom = from;
+    zoom = document.createElement('div');
+    zoom.className = 'inc-zoom';
+    zoom.setAttribute('role', 'dialog'); zoom.setAttribute('aria-modal', 'true'); zoom.setAttribute('aria-label', 'Incident picture');
+    zoom.innerHTML = '<img alt="">' +
+      (pics.length > 1 ? '<button type="button" class="z-prev" aria-label="Previous picture"><i class="fas fa-chevron-left" aria-hidden="true"></i></button><button type="button" class="z-next" aria-label="Next picture"><i class="fas fa-chevron-right" aria-hidden="true"></i></button>' : '') +
+      '<button type="button" class="z-close" aria-label="Close picture"><i class="fas fa-times" aria-hidden="true"></i></button>';
+    zoom.onclick = function(e){
+      if(e.target.closest('.z-prev')) step(-1);
+      else if(e.target.closest('.z-next')) step(1);
+      else closeZoom();
+    };
+    document.body.appendChild(zoom);
+    step(0);
+    zoom.querySelector('.z-close').focus();
+  }
+  function step(d){
+    zoomAt = (zoomAt + d + pics.length) % pics.length;
+    var im = zoom.querySelector('img');
+    im.src = pics[zoomAt]; im.alt = 'Incident picture ' + (zoomAt + 1) + ' of ' + pics.length;
+  }
+  function closeZoom(){ zoom.remove(); zoom = null; if(zoomFrom) zoomFrom.focus(); }
+  function close(){
+    document.removeEventListener('keydown', onKey, true);
+    if(zoom) zoom.remove();
+    modal.remove();
+    document.body.style.overflow = prevOverflow;
+    if(opener && opener.isConnected) opener.focus();
+  }
+  function onKey(e){
+    if(e.key === 'Escape'){ e.preventDefault(); e.stopPropagation(); if(zoom) closeZoom(); else close(); return; }
+    if(zoom && pics.length > 1 && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')){ e.preventDefault(); step(e.key === 'ArrowLeft' ? -1 : 1); return; }
+    if(e.key !== 'Tab') return;
+    var f = (zoom || modal).querySelectorAll('button');
+    var first = f[0], last = f[f.length - 1], inside = (zoom || modal).contains(document.activeElement);
+    if(e.shiftKey && (document.activeElement === first || !inside)){ e.preventDefault(); last.focus(); }
+    else if(!e.shiftKey && (document.activeElement === last || !inside)){ e.preventDefault(); first.focus(); }
+  }
+  document.addEventListener('keydown', onKey, true);
+  modal.querySelector('.inc-rep-close').onclick = close;
+  modal.addEventListener('mousedown', function(e){ if(e.target === modal) close(); });
+  modal.querySelector('.inc-rep-close').focus();
+
+  var key = incKeyFromRow(r, idx);
+  if(incPhotoCache[key]) showPics(incPhotoCache[key]);
+  else incGetFrame(key).then(showPics);
+}
+
 function incHasPhotos(key){
   return !!(incPhotoCache[key] && (incPhotoCache[key].pic1 || incPhotoCache[key].pic2));
 }
@@ -10836,6 +11011,116 @@ async function mblCollectMedPhotos(){
 }
 
 
+// ===== INCIDENT PHOTOS: SHARE WITH VIEWERS =====
+// Photos live in this browser's IndexedDB. These helpers publish them as their
+// own file and bring the published ones into every other browser. `stamp`
+// identifies a set of photos, so nothing is sent or downloaded twice.
+var mblIncLiveStamp = '';      // stamp of the photos currently published
+var mblIncAppliedStamp = '';   // published stamp already merged in this tab
+
+function mblReadIncFrames(){
+  return incOpenDB().then(function(db){
+    return new Promise(function(resolve, reject){
+      var frames = {};
+      var req = db.transaction(INC_PHOTO_STORE, 'readonly').objectStore(INC_PHOTO_STORE).openCursor();
+      req.onsuccess = function(){
+        var cur = req.result;
+        if(!cur){ db.close(); resolve(frames); return; }
+        if(cur.value) frames[cur.key] = cur.value;
+        cur.continue();
+      };
+      req.onerror = function(){ reject(req.error); };
+    });
+  });
+}
+
+// Keep whichever version of each incident is newer. One transaction, so a photo
+// being saved at the same moment cannot be overwritten by an older one.
+function mblMergeIncFrames(remote){
+  return incOpenDB().then(function(db){
+    return new Promise(function(resolve, reject){
+      var tx = db.transaction(INC_PHOTO_STORE, 'readwrite');
+      var store = tx.objectStore(INC_PHOTO_STORE);
+      Object.keys(remote).forEach(function(k){
+        var req = store.get(k);
+        req.onsuccess = function(){
+          var mine = req.result;
+          if(!mine || (mine.updatedAt || '') < (remote[k].updatedAt || '')) store.put(remote[k], k);
+        };
+      });
+      tx.oncomplete = function(){ db.close(); resolve(); };
+      tx.onerror = tx.onabort = function(){ db.close(); reject(tx.error || new Error('This browser could not store the incident photos')); };
+    });
+  });
+}
+
+async function mblIncStamp(frames){
+  var keys = Object.keys(frames).sort();
+  if(!keys.length) return '';
+  var text = keys.map(function(k){
+    var f = frames[k];
+    return k + '|' + (f.updatedAt || '') + '|' + (f.pic1 ? 1 : 0) + (f.pic2 ? 1 : 0);
+  }).join('\n');
+  var hash = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text));
+  return Array.from(new Uint8Array(hash)).map(function(b){ return b.toString(16).padStart(2, '0'); }).join('');
+}
+
+// Put stored photos on screen when the Incident Tracker is open.
+function mblShowIncFrames(frames){
+  var changed = false;
+  Object.keys(frames).forEach(function(k){
+    var shown = incPhotoCache[k];
+    if(shown && (shown.updatedAt || '') === (frames[k].updatedAt || '')) return;
+    incPhotoCache[k] = frames[k];
+    changed = true;
+  });
+  var sec = document.getElementById('incPhotoFramesSection');
+  if(changed && sec && sec.innerHTML) renderIncPhotoFrames('incidents');
+}
+
+// Merge the published photos into this browser. The newer version of each
+// incident wins, so photos saved here but not yet published are never lost.
+async function mblSyncIncidentPhotos(force){
+  var frames = await mblReadIncFrames();
+  mblShowIncFrames(frames);
+  var have = await mblIncStamp(frames);
+  if(!force && (!mblIncLiveStamp || mblIncLiveStamp === have || mblIncLiveStamp === mblIncAppliedStamp)) return;
+
+  var res = await fetch('/api/data?part=incidentPhotos&have=' + have + '&t=' + Date.now(), { cache: 'no-store' });
+  var json = await res.json();
+  if(json && json.mode === 'empty'){ mblIncLiveStamp = ''; return; }
+  if(!res.ok || !json || !json.ok) throw new Error((json && json.error) || 'Could not read the published incident photos');
+  if(json.unchanged){ mblIncLiveStamp = json.stamp; return; }
+
+  await mblMergeIncFrames(json.data.photos || {});
+  mblShowIncFrames(await mblReadIncFrames());
+  mblIncLiveStamp = mblIncAppliedStamp = json.data.stamp;
+}
+
+async function mblPublishIncidentPhotos(token){
+  // First take in photos published from other devices, so this publish keeps them.
+  await mblSyncIncidentPhotos(true);
+  var frames = await mblReadIncFrames();
+  var stamp = await mblIncStamp(frames);
+  if(stamp === mblIncLiveStamp) return;
+
+  var photos = {};
+  var keys = Object.keys(frames);
+  for(var i = 0; i < keys.length; i++){
+    var f = frames[keys[i]];
+    photos[keys[i]] = {
+      pic1: f.pic1 ? await mblResizeDataUrl(f.pic1, 960, 0.72) : null,
+      pic2: f.pic2 ? await mblResizeDataUrl(f.pic2, 960, 0.72) : null,
+      meta: f.meta || null,
+      updatedAt: f.updatedAt || ''
+    };
+  }
+  var encoded = await mblEncodePayload(JSON.stringify({ stamp: stamp, photos: photos }));
+  await mblSendPublishChunks(encoded, token, 'incidentPhotos');
+  mblIncLiveStamp = mblIncAppliedStamp = stamp;
+}
+
+
 // ===== GOOD PRACTICE GALLERY =====
 const GP_GALLERY_KEY = 'MBL_GOOD_PRACTICE_GALLERY_V1';
 const GP_PHOTO_DB = 'MBL_GP_PHOTOS_V1';
@@ -11321,7 +11606,7 @@ async function mblEncodePayload(jsonText){
   return { encoding: 'raw', base64: mblB64FromBytes(bytes) };
 }
 
-async function mblSendPublishChunks(encoded, token){
+async function mblSendPublishChunks(encoded, token, kind){
   var base64 = encoded.base64;
   var total = Math.max(1, Math.ceil(base64.length / MBL_PUBLISH_CHUNK_CHARS));
   var uploadId = String(Date.now()) + '-' + Math.random().toString(36).slice(2, 10);
@@ -11337,6 +11622,7 @@ async function mblSendPublishChunks(encoded, token){
         index: i,
         total: total,
         encoding: encoded.encoding,
+        kind: kind,
         chunk: base64.slice(i * MBL_PUBLISH_CHUNK_CHARS, (i + 1) * MBL_PUBLISH_CHUNK_CHARS)
       })
     });
@@ -11402,8 +11688,18 @@ async function mblPublishLive(){
       }
     }catch(e){}
 
+    // A photo problem must not block the data, but it must not be hidden either.
+    var incPhotoError = null;
+    try{ await mblPublishIncidentPhotos(token); }
+    catch(e){
+      if(e && e.status === 401) throw e;
+      console.error('Incident photos not published', e);
+      incPhotoError = e;
+    }
+
     var payload = {
       appData: {},
+      incidentPhotosStamp: mblIncLiveStamp,
       hseTeam: hsePayload,
       hsePhotos: photos,
       goodPracticeGallery: gpPayload,
@@ -11430,7 +11726,8 @@ async function mblPublishLive(){
     var json = await mblSendPublishChunks(encoded, token);
     var fresh = document.getElementById('dataFreshness');
     if(fresh) fresh.textContent = 'Live · ' + new Date(json.updatedAt || Date.now()).toLocaleString();
-    showToast('Published live! All viewers will see this data (refresh or wait up to 3 minutes).', 'success');
+    if(incPhotoError) showToast('Data is live, but the incident photos were not published: ' + (incPhotoError.message || incPhotoError) + '. Click Save & Publish to try again.', 'error');
+    else showToast('Published live! All viewers will see this data (refresh or wait up to 3 minutes).', 'success');
     try{
       // Confirm the public /api/data endpoint can read what we just wrote
       setTimeout(function(){
@@ -11531,6 +11828,10 @@ async function mblLoadLiveData(){
         try{ await medPutPhoto(medKeys[mi], d.medicalPhotos[medKeys[mi]]); }catch(e){}
       }
     }
+
+    // Apply incident photos in the background (only downloaded when they changed)
+    mblIncLiveStamp = d.incidentPhotosStamp || '';
+    mblSyncIncidentPhotos(false).catch(function(e){ console.warn('Incident photos not loaded', e); });
 
     // Apply HSE Team Records
     if(d.hseRecords){ try{ if(typeof window.mblRecordsApplyLive==='function') window.mblRecordsApplyLive(d.hseRecords); }catch(e){} }

@@ -2,8 +2,13 @@ import { list } from '@vercel/blob';
 import { applyCors } from './_lib/security.js';
 
 const BLOB_NAME = 'mbl-hse-live-data.json';
+const INCIDENT_PHOTOS_BLOB = 'mbl-hse-incident-photos.json';
 
-/** GET /api/data -> the latest published dashboard snapshot (public, read-only). */
+/**
+ * GET /api/data -> the latest published dashboard snapshot (public, read-only).
+ * GET /api/data?part=incidentPhotos&have=<stamp> -> the published incident
+ * photos, or just { unchanged: true } when the caller already has that version.
+ */
 export default async function handler(req, res) {
   if (!applyCors(req, res, 'GET')) return;
 
@@ -22,8 +27,10 @@ export default async function handler(req, res) {
       });
     }
 
-    const { blobs } = await list({ prefix: BLOB_NAME, limit: 5 });
-    const match = (blobs || []).find((b) => b.pathname === BLOB_NAME) || (blobs || [])[0];
+    const photosOnly = !!req.query && req.query.part === 'incidentPhotos';
+    const blobName = photosOnly ? INCIDENT_PHOTOS_BLOB : BLOB_NAME;
+    const { blobs } = await list({ prefix: blobName, limit: 5 });
+    const match = (blobs || []).find((b) => b.pathname === blobName) || (blobs || [])[0];
 
     if (!match || !match.url) {
       return res.status(200).json({
@@ -40,6 +47,9 @@ export default async function handler(req, res) {
       return res.status(502).json({ ok: false, error: 'Failed to read published data' });
     }
     const data = await r.json();
+    if (photosOnly && data.stamp && data.stamp === req.query.have) {
+      return res.status(200).json({ ok: true, unchanged: true, stamp: data.stamp });
+    }
     return res.status(200).json({
       ok: true,
       mode: 'remote',
