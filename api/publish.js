@@ -3,6 +3,9 @@ import zlib from 'zlib';
 import { applyCors, verifyToken, readToken, getAdminPassword } from './_lib/security.js';
 
 const BLOB_NAME = 'mbl-hse-live-data.json';
+// Incident photos are kept in their own file so viewers only download them when
+// they change, instead of with every refresh of the main snapshot.
+const INCIDENT_PHOTOS_BLOB = 'mbl-hse-incident-photos.json';
 const PART_PREFIX = 'mbl-hse-upload/';
 
 /**
@@ -56,13 +59,13 @@ function decodePayload(base64, encoding) {
   return parsed;
 }
 
-async function writeLive(payloadObj) {
+async function writeLive(payloadObj, blobName = BLOB_NAME) {
   const payload = {
     ...payloadObj,
     updatedAt: new Date().toISOString(),
     publishedBy: 'admin',
   };
-  const blob = await put(BLOB_NAME, JSON.stringify(payload), {
+  const blob = await put(blobName, JSON.stringify(payload), {
     access: 'public',
     addRandomSuffix: false,
     contentType: 'application/json',
@@ -111,6 +114,7 @@ export default async function handler(req, res) {
       const index = Number(body.index);
       const uploadId = String(body.uploadId || '').replace(/[^a-zA-Z0-9_-]/g, '');
       const encoding = body.encoding === 'gzip' ? 'gzip' : 'raw';
+      const blobName = body.kind === 'incidentPhotos' ? INCIDENT_PHOTOS_BLOB : BLOB_NAME;
 
       if (!uploadId || !Number.isInteger(total) || total < 1 || total > 400) {
         return res.status(400).json({ ok: false, error: 'Bad upload descriptor' });
@@ -121,7 +125,7 @@ export default async function handler(req, res) {
 
       // Single chunk: no staging needed.
       if (total === 1) {
-        const result = await writeLive(decodePayload(body.chunk, encoding));
+        const result = await writeLive(decodePayload(body.chunk, encoding), blobName);
         return res.status(200).json({ ok: true, ...result });
       }
 
@@ -138,7 +142,7 @@ export default async function handler(req, res) {
 
       try {
         const base64 = await readAllParts(uploadId, total);
-        const result = await writeLive(decodePayload(base64, encoding));
+        const result = await writeLive(decodePayload(base64, encoding), blobName);
         return res.status(200).json({ ok: true, ...result });
       } finally {
         await cleanupParts(uploadId);

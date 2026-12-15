@@ -8278,7 +8278,7 @@ function incOpenPhotoModal(idx){
     var payload = { pic1: state.pic1, pic2: state.pic2, meta: meta, updatedAt: new Date().toISOString() };
     incPutFrame(key, payload).then(function(){
       incPhotoCache[key] = payload;
-      if(typeof showToast==='function') showToast('Incident photos saved','success');
+      if(typeof showToast==='function') showToast('Incident photos saved on this device. Click Save & Publish so everyone can see them.','success');
       modal.remove();
       try{
         if(typeof applyFiltersAndRender==='function' && APP_DATA.incidents){
@@ -10836,6 +10836,116 @@ async function mblCollectMedPhotos(){
 }
 
 
+// ===== INCIDENT PHOTOS: SHARE WITH VIEWERS =====
+// Photos live in this browser's IndexedDB. These helpers publish them as their
+// own file and bring the published ones into every other browser. `stamp`
+// identifies a set of photos, so nothing is sent or downloaded twice.
+var mblIncLiveStamp = '';      // stamp of the photos currently published
+var mblIncAppliedStamp = '';   // published stamp already merged in this tab
+
+function mblReadIncFrames(){
+  return incOpenDB().then(function(db){
+    return new Promise(function(resolve, reject){
+      var frames = {};
+      var req = db.transaction(INC_PHOTO_STORE, 'readonly').objectStore(INC_PHOTO_STORE).openCursor();
+      req.onsuccess = function(){
+        var cur = req.result;
+        if(!cur){ db.close(); resolve(frames); return; }
+        if(cur.value) frames[cur.key] = cur.value;
+        cur.continue();
+      };
+      req.onerror = function(){ reject(req.error); };
+    });
+  });
+}
+
+// Keep whichever version of each incident is newer. One transaction, so a photo
+// being saved at the same moment cannot be overwritten by an older one.
+function mblMergeIncFrames(remote){
+  return incOpenDB().then(function(db){
+    return new Promise(function(resolve, reject){
+      var tx = db.transaction(INC_PHOTO_STORE, 'readwrite');
+      var store = tx.objectStore(INC_PHOTO_STORE);
+      Object.keys(remote).forEach(function(k){
+        var req = store.get(k);
+        req.onsuccess = function(){
+          var mine = req.result;
+          if(!mine || (mine.updatedAt || '') < (remote[k].updatedAt || '')) store.put(remote[k], k);
+        };
+      });
+      tx.oncomplete = function(){ db.close(); resolve(); };
+      tx.onerror = tx.onabort = function(){ db.close(); reject(tx.error || new Error('This browser could not store the incident photos')); };
+    });
+  });
+}
+
+async function mblIncStamp(frames){
+  var keys = Object.keys(frames).sort();
+  if(!keys.length) return '';
+  var text = keys.map(function(k){
+    var f = frames[k];
+    return k + '|' + (f.updatedAt || '') + '|' + (f.pic1 ? 1 : 0) + (f.pic2 ? 1 : 0);
+  }).join('\n');
+  var hash = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text));
+  return Array.from(new Uint8Array(hash)).map(function(b){ return b.toString(16).padStart(2, '0'); }).join('');
+}
+
+// Put stored photos on screen when the Incident Tracker is open.
+function mblShowIncFrames(frames){
+  var changed = false;
+  Object.keys(frames).forEach(function(k){
+    var shown = incPhotoCache[k];
+    if(shown && (shown.updatedAt || '') === (frames[k].updatedAt || '')) return;
+    incPhotoCache[k] = frames[k];
+    changed = true;
+  });
+  var sec = document.getElementById('incPhotoFramesSection');
+  if(changed && sec && sec.innerHTML) renderIncPhotoFrames('incidents');
+}
+
+// Merge the published photos into this browser. The newer version of each
+// incident wins, so photos saved here but not yet published are never lost.
+async function mblSyncIncidentPhotos(force){
+  var frames = await mblReadIncFrames();
+  mblShowIncFrames(frames);
+  var have = await mblIncStamp(frames);
+  if(!force && (!mblIncLiveStamp || mblIncLiveStamp === have || mblIncLiveStamp === mblIncAppliedStamp)) return;
+
+  var res = await fetch('/api/data?part=incidentPhotos&have=' + have + '&t=' + Date.now(), { cache: 'no-store' });
+  var json = await res.json();
+  if(json && json.mode === 'empty'){ mblIncLiveStamp = ''; return; }
+  if(!res.ok || !json || !json.ok) throw new Error((json && json.error) || 'Could not read the published incident photos');
+  if(json.unchanged){ mblIncLiveStamp = json.stamp; return; }
+
+  await mblMergeIncFrames(json.data.photos || {});
+  mblShowIncFrames(await mblReadIncFrames());
+  mblIncLiveStamp = mblIncAppliedStamp = json.data.stamp;
+}
+
+async function mblPublishIncidentPhotos(token){
+  // First take in photos published from other devices, so this publish keeps them.
+  await mblSyncIncidentPhotos(true);
+  var frames = await mblReadIncFrames();
+  var stamp = await mblIncStamp(frames);
+  if(stamp === mblIncLiveStamp) return;
+
+  var photos = {};
+  var keys = Object.keys(frames);
+  for(var i = 0; i < keys.length; i++){
+    var f = frames[keys[i]];
+    photos[keys[i]] = {
+      pic1: f.pic1 ? await mblResizeDataUrl(f.pic1, 960, 0.72) : null,
+      pic2: f.pic2 ? await mblResizeDataUrl(f.pic2, 960, 0.72) : null,
+      meta: f.meta || null,
+      updatedAt: f.updatedAt || ''
+    };
+  }
+  var encoded = await mblEncodePayload(JSON.stringify({ stamp: stamp, photos: photos }));
+  await mblSendPublishChunks(encoded, token, 'incidentPhotos');
+  mblIncLiveStamp = mblIncAppliedStamp = stamp;
+}
+
+
 // ===== GOOD PRACTICE GALLERY =====
 const GP_GALLERY_KEY = 'MBL_GOOD_PRACTICE_GALLERY_V1';
 const GP_PHOTO_DB = 'MBL_GP_PHOTOS_V1';
@@ -11321,7 +11431,7 @@ async function mblEncodePayload(jsonText){
   return { encoding: 'raw', base64: mblB64FromBytes(bytes) };
 }
 
-async function mblSendPublishChunks(encoded, token){
+async function mblSendPublishChunks(encoded, token, kind){
   var base64 = encoded.base64;
   var total = Math.max(1, Math.ceil(base64.length / MBL_PUBLISH_CHUNK_CHARS));
   var uploadId = String(Date.now()) + '-' + Math.random().toString(36).slice(2, 10);
@@ -11337,6 +11447,7 @@ async function mblSendPublishChunks(encoded, token){
         index: i,
         total: total,
         encoding: encoded.encoding,
+        kind: kind,
         chunk: base64.slice(i * MBL_PUBLISH_CHUNK_CHARS, (i + 1) * MBL_PUBLISH_CHUNK_CHARS)
       })
     });
@@ -11402,8 +11513,18 @@ async function mblPublishLive(){
       }
     }catch(e){}
 
+    // A photo problem must not block the data, but it must not be hidden either.
+    var incPhotoError = null;
+    try{ await mblPublishIncidentPhotos(token); }
+    catch(e){
+      if(e && e.status === 401) throw e;
+      console.error('Incident photos not published', e);
+      incPhotoError = e;
+    }
+
     var payload = {
       appData: {},
+      incidentPhotosStamp: mblIncLiveStamp,
       hseTeam: hsePayload,
       hsePhotos: photos,
       goodPracticeGallery: gpPayload,
@@ -11430,7 +11551,8 @@ async function mblPublishLive(){
     var json = await mblSendPublishChunks(encoded, token);
     var fresh = document.getElementById('dataFreshness');
     if(fresh) fresh.textContent = 'Live · ' + new Date(json.updatedAt || Date.now()).toLocaleString();
-    showToast('Published live! All viewers will see this data (refresh or wait up to 3 minutes).', 'success');
+    if(incPhotoError) showToast('Data is live, but the incident photos were not published: ' + (incPhotoError.message || incPhotoError) + '. Click Save & Publish to try again.', 'error');
+    else showToast('Published live! All viewers will see this data (refresh or wait up to 3 minutes).', 'success');
     try{
       // Confirm the public /api/data endpoint can read what we just wrote
       setTimeout(function(){
@@ -11531,6 +11653,10 @@ async function mblLoadLiveData(){
         try{ await medPutPhoto(medKeys[mi], d.medicalPhotos[medKeys[mi]]); }catch(e){}
       }
     }
+
+    // Apply incident photos in the background (only downloaded when they changed)
+    mblIncLiveStamp = d.incidentPhotosStamp || '';
+    mblSyncIncidentPhotos(false).catch(function(e){ console.warn('Incident photos not loaded', e); });
 
     // Apply HSE Team Records
     if(d.hseRecords){ try{ if(typeof window.mblRecordsApplyLive==='function') window.mblRecordsApplyLive(d.hseRecords); }catch(e){} }
