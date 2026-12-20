@@ -8551,11 +8551,11 @@ function renderIncPhotoFrames(sk){
       }
       var meta = (typeof incAutoMeta==='function') ? incAutoMeta(r) : {};
       var key = (typeof incKeyFromRow==='function') ? incKeyFromRow(r, idx) : ('inc_'+idx);
-      var has = key && incPhotoCache[key] && (incPhotoCache[key].pic1 || incPhotoCache[key].pic2);
-      var nPic = 0;
-      if(has){ if(incPhotoCache[key].pic1) nPic++; if(incPhotoCache[key].pic2) nPic++; }
-      var thumb1 = has && incPhotoCache[key].pic1 ? incPhotoCache[key].pic1 : '';
-      var thumb2 = has && incPhotoCache[key].pic2 ? incPhotoCache[key].pic2 : '';
+      var full = key && incPhotoCache[key], small = key && incThumbCache[key];
+      var thumb1 = (full && full.pic1) || (!full && small && small.t1) || '';
+      var thumb2 = (full && full.pic2) || (!full && small && small.t2) || '';
+      var has = !!(thumb1 || thumb2);
+      var nPic = (thumb1 ? 1 : 0) + (thumb2 ? 1 : 0);
       html += '<div class="inc-frame-card" style="border:1px solid rgba(var(--accent-rgb),0.22);border-radius:14px;background:rgba(var(--surface-rgb),0.55);padding:12px;display:flex;flex-direction:column;gap:8px">';
       html += '<div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px">';
       html += '<div style="font-size:12px;line-height:1.45;color:var(--text-secondary);min-width:0">';
@@ -8849,13 +8849,42 @@ function incOpenReport(idx){
 }
 
 function incHasPhotos(key){
-  return !!(incPhotoCache[key] && (incPhotoCache[key].pic1 || incPhotoCache[key].pic2));
+  return !!(incPhotoCache[key] && (incPhotoCache[key].pic1 || incPhotoCache[key].pic2))
+    || !!(incThumbCache[key] && (incThumbCache[key].t1 || incThumbCache[key].t2));
 }
+/* Small thumbnails for the photo cards. The full photos are read from this
+   browser's storage once, shrunk, and let go, so the page stays light; the
+   cards are drawn again as soon as the thumbnails are ready. */
+var incThumbCache = {};   // key -> {t1, t2, updatedAt}
+var incThumbsLoading = null;
 function incPrefetchKeys(rows){
-  (rows||[]).slice(0,80).forEach(function(r,i){
-    var k = incKeyFromRow(r,i);
-    if(incPhotoCache[k]) return;
-    incGetFrame(k).then(function(d){ if(d) incPhotoCache[k]=d; });
+  if(incThumbsLoading || !rows || !rows.length) return;
+  var wanted = {};
+  rows.forEach(function(r, i){ wanted[incKeyFromRow(r, i)] = true; });
+  var missing = Object.keys(wanted).some(function(k){ return !incPhotoCache[k] && !incThumbCache[k]; });
+  if(!missing || incPrefetchKeys.done) return;
+  incThumbsLoading = mblReadIncFrames().then(async function(frames){
+    var added = 0;
+    var keys = Object.keys(frames);
+    for(var i = 0; i < keys.length; i++){
+      var k = keys[i], f = frames[k];
+      if(!f || !(f.pic1 || f.pic2)) continue;
+      if(incPhotoCache[k]) continue;
+      var have = incThumbCache[k];
+      if(have && have.updatedAt === (f.updatedAt || '')) continue;
+      incThumbCache[k] = {
+        t1: f.pic1 ? await mblResizeDataUrl(f.pic1, 320, 0.72) : '',
+        t2: f.pic2 ? await mblResizeDataUrl(f.pic2, 320, 0.72) : '',
+        updatedAt: f.updatedAt || ''
+      };
+      added++;
+    }
+    incPrefetchKeys.done = true;
+    return added;
+  }).catch(function(){ return 0; }).then(function(added){
+    incThumbsLoading = null;
+    var sec = document.getElementById('incPhotoFramesSection');
+    if(added && sec && sec.innerHTML) renderIncPhotoFrames('incidents');
   });
 }
 
@@ -11470,6 +11499,7 @@ function mblShowIncFrames(frames){
   var sec = document.getElementById('incPhotoFramesSection');
   if(changed && sec && sec.innerHTML) renderIncPhotoFrames('incidents');
 }
+function mblIncThumbsStale(){ incPrefetchKeys.done = false; }
 
 // Merge the published photos into this browser. The newer version of each
 // incident wins, so photos saved here but not yet published are never lost.
@@ -11491,6 +11521,7 @@ async function mblSyncIncidentPhotos(force){
   if(json.unchanged){ mblIncLiveStamp = mblIncAppliedStamp = json.stamp; mblIncSaveStamps(); return; }
 
   await mblMergeIncFrames(json.data.photos || {});
+  mblIncThumbsStale();
   var merged = await mblReadIncFrames();
   mblShowIncFrames(merged);
   mblIncLocalStamp = await mblIncStamp(merged);
