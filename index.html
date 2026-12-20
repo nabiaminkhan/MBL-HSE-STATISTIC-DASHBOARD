@@ -5074,7 +5074,7 @@ function buildViolRepeatSection(rows){
     });
     h += '</div>';
   }
-  if(window.isAdmin) h += '<button type="button" class="org-btn" onclick="mblViolAlertsOpen()" title="Email the managers when a worker reaches 3 violations"><i class="fas fa-envelope"></i> Email alerts</button>';
+  h += '<button type="button" class="org-btn admin-only"' + (window.isAdmin ? '' : ' style="display:none"') + ' onclick="mblViolAlertsOpen()" title="Email the managers when a worker reaches 3 violations"><i class="fas fa-envelope"></i> Email alerts</button>';
   h += '</div></div>';
   h += '<div class="viol-repeat-kpis">';
   [['Workers with 2 violations', two, 'l2'], ['Workers with 3 or more', three, 'l3'], ['Repeat records', records, ''], ['Highest repeat count', maxN, '']].forEach(function(k){
@@ -5164,6 +5164,7 @@ function mblViolAlertsClose(){
 }
 function mblVAKey(e){ if(e.key === 'Escape'){ e.preventDefault(); mblViolAlertsClose(); } }
 async function mblViolAlertsOpen(){
+  if(!window.isAdmin){ if(typeof showToast==='function') showToast('Log in as admin to manage email alerts','info'); return; }
   mblViolAlertsClose();
   var d = document.createElement('div');
   d.className = 'org-modal-back';
