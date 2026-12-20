@@ -9,6 +9,8 @@ import {
   publishedData,
   EMAIL_THEMES,
   emailConfigured,
+  mailProvider,
+  testEmail,
   validEmail,
   runAlerts,
   draftEml,
@@ -85,6 +87,7 @@ export default async function handler(req, res) {
         ok: true,
         threshold: THRESHOLD,
         emailConfigured: emailConfigured(),
+        provider: mailProvider(),
         sender: emailConfigured() ? (process.env.MAIL_FROM || process.env.SMTP_USER || '') : '',
         ...publicState(state),
         due: pendingPeople(groups, state).map((p) => ({ id: p.id, name: p.name, count: p.count })),
@@ -125,6 +128,13 @@ export default async function handler(req, res) {
     if (body.action === 'send') {
       const result = await runAlerts(rows, { trigger: 'manual', full: !!body.full, state, theme });
       return res.status(200).json({ ok: true, ...result, ...publicState(state) });
+    }
+
+    // Check the server's email setup; with send:true a test message goes to the first recipient.
+    if (body.action === 'test') {
+      const to = typeof body.to === 'string' && validEmail(body.to) ? body.to : undefined;
+      const result = await testEmail({ state, send: !!body.send, to });
+      return res.status(200).json({ ok: true, ...result });
     }
 
     if (body.action === 'draft') {
