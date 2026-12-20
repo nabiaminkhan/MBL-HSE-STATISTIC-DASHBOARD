@@ -201,11 +201,33 @@ export function violationRowsOf(payload) {
 
 /* ---------------- email ---------------- */
 
+const env = (name) => String(process.env[name] || '').trim();
+
+function smtpConfigured() { return !!(env('SMTP_HOST') && env('SMTP_USER') && env('SMTP_PASS')); }
+function graphConfigured() { return !!(env('MS_TENANT_ID') && env('MS_CLIENT_ID') && env('MS_CLIENT_SECRET') && fromAddress()); }
+function resendConfigured() { return !!env('RESEND_API_KEY') && !!fromAddress(); }
+
+/**
+ * How emails go out: 'graph' (Microsoft 365 OAuth2), 'resend' (HTTPS API) or
+ * 'smtp'. MAIL_PROVIDER can force one; otherwise Microsoft Graph wins when it
+ * is set, then Resend, then SMTP. Microsoft 365 no longer accepts plain SMTP
+ * passwords on many tenants (error 535 5.7.139), which is why Graph is
+ * preferred as soon as its three settings exist.
+ */
+export function mailProvider() {
+  const chosen = env('MAIL_PROVIDER').toLowerCase();
+  const ready = { graph: graphConfigured(), resend: resendConfigured(), smtp: smtpConfigured() };
+  if (chosen && ready[chosen]) return chosen;
+  if (ready.graph) return 'graph';
+  if (ready.resend) return 'resend';
+  if (ready.smtp) return 'smtp';
+  return '';
+}
 export function emailConfigured() {
-  return !!(process.env.SMTP_HOST && process.env.SMTP_USER && process.env.SMTP_PASS);
+  return !!mailProvider();
 }
 function fromAddress() {
-  return (process.env.MAIL_FROM || process.env.SMTP_USER || '').trim();
+  return (env('MAIL_FROM') || env('SMTP_USER')).trim();
 }
 export function validEmail(s) {
   return /^[^\s@<>(),;:"]+@[^\s@<>(),;:"]+\.[a-z]{2,}$/i.test(String(s || '').trim());
@@ -371,16 +393,148 @@ async function buildWorkbook(people, today, full, T) {
 
 async function transport() {
   const nodemailer = (await import('nodemailer')).default;
-  const port = Number(process.env.SMTP_PORT || 587);
+  const port = Number(env('SMTP_PORT') || 587);
   return nodemailer.createTransport({
-    host: process.env.SMTP_HOST,
+    host: env('SMTP_HOST'),
     port,
-    secure: String(process.env.SMTP_SECURE || '').toLowerCase() === 'true' || port === 465,
-    auth: { user: process.env.SMTP_USER, pass: process.env.SMTP_PASS },
+    secure: env('SMTP_SECURE').toLowerCase() === 'true' || port === 465,
+    auth: { user: env('SMTP_USER'), pass: process.env.SMTP_PASS },
     connectionTimeout: 15000,
     greetingTimeout: 15000,
     socketTimeout: 30000,
   });
+}
+
+/* ----- Microsoft 365 through Microsoft Graph (OAuth2 client credentials) ----- */
+let graphTokenCache = null;
+async function graphToken() {
+  if (graphTokenCache && graphTokenCache.exp > Date.now() + 60000) return graphTokenCache.token;
+  const res = await fetch(`https://login.microsoftonline.com/${encodeURIComponent(env('MS_TENANT_ID'))}/oauth2/v2.0/token`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+    body: new URLSearchParams({
+      client_id: env('MS_CLIENT_ID'),
+      client_secret: env('MS_CLIENT_SECRET'),
+      scope: 'https://graph.microsoft.com/.default',
+      grant_type: 'client_credentials',
+    }),
+  });
+  const json = await res.json().catch(() => ({}));
+  if (!res.ok || !json.access_token) {
+    throw new Error(`Microsoft sign-in failed: ${json.error_description || json.error || `HTTP ${res.status}`}`);
+  }
+  graphTokenCache = { token: json.access_token, exp: Date.now() + (Number(json.expires_in) || 3600) * 1000 };
+  return graphTokenCache.token;
+}
+
+async function sendViaGraph(msg, to) {
+  const sender = fromAddress();
+  const attachments = (msg.attachments || []).map((a) => ({
+    '@odata.type': '#microsoft.graph.fileAttachment',
+    name: a.filename,
+    contentType: a.contentType || 'application/octet-stream',
+    contentBytes: Buffer.from(a.content).toString('base64'),
+    ...(a.cid ? { contentId: a.cid, isInline: true } : {}),
+  }));
+  const res = await fetch(`https://graph.microsoft.com/v1.0/users/${encodeURIComponent(sender)}/sendMail`, {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${await graphToken()}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      message: {
+        subject: msg.subject,
+        body: { contentType: 'HTML', content: msg.html },
+        toRecipients: to.map((address) => ({ emailAddress: { address } })),
+        attachments,
+      },
+      saveToSentItems: true,
+    }),
+  });
+  if (!res.ok) {
+    const json = await res.json().catch(() => ({}));
+    const detail = (json.error && (json.error.message || json.error.code)) || `HTTP ${res.status}`;
+    throw new Error(`Microsoft Graph refused the email: ${detail}`);
+  }
+}
+
+/* ----- Resend (HTTPS API, no mailbox password needed) ----- */
+async function sendViaResend(msg, to) {
+  const logo = (msg.attachments || []).find((a) => a.cid === 'mbl-logo');
+  let html = msg.html;
+  // Resend does not show cid: images, so the logo is embedded in the HTML.
+  if (logo) html = html.split('cid:mbl-logo').join(`data:${logo.contentType};base64,${Buffer.from(logo.content).toString('base64')}`);
+  const attachments = (msg.attachments || [])
+    .filter((a) => a.cid !== 'mbl-logo')
+    .map((a) => ({ filename: a.filename, content: Buffer.from(a.content).toString('base64') }));
+  const res = await fetch('https://api.resend.com/emails', {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${env('RESEND_API_KEY')}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ from: fromAddress(), to, subject: msg.subject, html, text: msg.text, attachments }),
+  });
+  if (!res.ok) {
+    const json = await res.json().catch(() => ({}));
+    throw new Error(`Resend refused the email: ${(json && json.message) || `HTTP ${res.status}`}`);
+  }
+}
+
+async function deliver(msg, to) {
+  const provider = mailProvider();
+  if (provider === 'graph') return sendViaGraph(msg, to);
+  if (provider === 'resend') return sendViaResend(msg, to);
+  return (await transport()).sendMail({ from: fromAddress(), to: to.join(', '), ...msg });
+}
+
+/** A plain-language next step for the errors these mail services really return. */
+export function emailErrorHint(err) {
+  const text = String((err && (err.response || err.message)) || err || '');
+  if (/5\.7\.139|Authentication unsuccessful|BasicAuth|SmtpClientAuthentication/i.test(text)) {
+    return 'Microsoft 365 rejected the mailbox sign-in. In the Microsoft 365 admin center go to Users → Active users → the sending mailbox → Mail → Manage email apps and tick Authenticated SMTP; also make sure the organisation-wide SMTP AUTH switch is off and that Security Defaults or MFA is not blocking it. Or skip SMTP entirely by setting MS_TENANT_ID, MS_CLIENT_ID and MS_CLIENT_SECRET (Microsoft Graph).';
+  }
+  if (/5\.7\.3|AADSTS50126|invalid_grant|wrong password/i.test(text)) {
+    return 'The username or password was refused. Check SMTP_USER and SMTP_PASS (use an app password when the account has MFA), save them in Vercel and redeploy.';
+  }
+  if (/AADSTS7000215|invalid_client|grant_type/i.test(text)) {
+    return 'The Microsoft app secret was refused. Create a new client secret for the app registration and update MS_CLIENT_SECRET, then redeploy.';
+  }
+  if (/AADSTS65001|AADSTS700016|AADSTS90002|AADSTS70011|insufficient|Mail\.Send/i.test(text)) {
+    return 'Microsoft sign-in or permission failed. Check MS_TENANT_ID, MS_CLIENT_ID and MS_CLIENT_SECRET, and confirm the app registration has the Mail.Send application permission with admin consent granted.';
+  }
+  if (/ENOTFOUND|EAI_AGAIN/i.test(text)) {
+    return 'The mail server name could not be found. Check SMTP_HOST (for Microsoft 365 it is smtp.office365.com).';
+  }
+  if (/ETIMEDOUT|ECONNECTION|ESOCKET|ETIMEOUT|Greeting never received/i.test(text)) {
+    return 'The mail server did not answer. Try SMTP_PORT 587 with SMTP_SECURE false, or 465 with SMTP_SECURE true.';
+  }
+  return '';
+}
+
+/** Check the email setup from the admin window, optionally sending a test message. */
+export async function testEmail({ state, send = false, to } = {}) {
+  const provider = mailProvider();
+  if (!provider) {
+    return {
+      passed: false,
+      configured: false,
+      error: 'No email sender is configured on the server.',
+      hint: 'Add SMTP_HOST, SMTP_USER and SMTP_PASS (or MS_TENANT_ID, MS_CLIENT_ID and MS_CLIENT_SECRET for Microsoft Graph) in Vercel, then redeploy.',
+    };
+  }
+  const sender = fromAddress();
+  const target = to || (state && state.recipients && state.recipients[0]) || '';
+  try {
+    if (provider === 'graph') await graphToken();
+    if (provider === 'smtp') await (await transport()).verify();
+    if (send && target) {
+      await deliver({
+        subject: 'MBL HSE Dashboard — test email',
+        html: '<p>This is a test message from the MBL HSE Statistics Dashboard. Email alerts are working.</p>',
+        text: 'This is a test message from the MBL HSE Statistics Dashboard. Email alerts are working.',
+        attachments: [],
+      }, [target]);
+    }
+    return { passed: true, configured: true, provider, sender, sentTo: send && target ? target : null };
+  } catch (err) {
+    return { passed: false, configured: true, provider, sender, error: String((err && err.message) || err), hint: emailErrorHint(err) };
+  }
 }
 
 /**
@@ -403,11 +557,14 @@ export async function runAlerts(rows, { trigger, full = false, state: given, the
   const msg = await composeMessage(people, { full, again, theme });
   const at = new Date().toISOString();
   try {
-    await (await transport()).sendMail({ from: fromAddress(), to: state.recipients.join(', '), ...msg });
+    await deliver(msg, state.recipients);
   } catch (err) {
-    state.history.unshift({ at, trigger, full, ok: false, error: String((err && err.message) || err).slice(0, 300), people: summaryOf(people) });
+    const message = String((err && err.message) || err);
+    const hint = emailErrorHint(err);
+    const shown = hint ? `${message} — ${hint}` : message;
+    state.history.unshift({ at, trigger, full, ok: false, error: shown.slice(0, 600), hint, people: summaryOf(people) });
     await writeState(state).catch(() => null);
-    return { sent: false, reason: 'send-failed', error: String((err && err.message) || err), people: summaryOf(people) };
+    return { sent: false, reason: 'send-failed', error: shown.slice(0, 600), hint, people: summaryOf(people) };
   }
   people.forEach((p) => { state.notified[p.id] = { name: p.name, count: p.count, at }; });
   state.history.unshift({ at, trigger, full, ok: true, to: state.recipients.slice(), people: summaryOf(people) });
