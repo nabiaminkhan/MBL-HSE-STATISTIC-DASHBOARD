@@ -1,6 +1,7 @@
 import { put, del, list } from '@vercel/blob';
 import zlib from 'zlib';
 import { applyCors, verifyToken, readToken, getAdminPassword } from './_lib/security.js';
+import { readState, runAlerts, violationRowsOf } from './_lib/violation-alerts.js';
 
 const BLOB_NAME = 'mbl-hse-live-data.json';
 // Incident photos are kept in their own file so viewers only download them when
@@ -57,6 +58,23 @@ function decodePayload(base64, encoding) {
     throw new Error('Payload is not a data object');
   }
   return parsed;
+}
+
+/**
+ * With alerts set to "immediately", publishing new data emails any worker who
+ * has just reached the repeat-violation threshold. A problem here never stops
+ * the publish; it is reported back to the admin instead.
+ */
+async function alertsAfterPublish(payloadObj, blobName) {
+  if (blobName !== BLOB_NAME) return null;
+  try {
+    const state = await readState();
+    if (state.mode !== 'immediate') return { skipped: state.mode };
+    return await runAlerts(violationRowsOf(payloadObj), { trigger: 'publish', state });
+  } catch (err) {
+    console.error('violation alerts after publish', err);
+    return { sent: false, reason: 'error', error: String((err && err.message) || err) };
+  }
 }
 
 async function writeLive(payloadObj, blobName = BLOB_NAME) {
@@ -125,8 +143,10 @@ export default async function handler(req, res) {
 
       // Single chunk: no staging needed.
       if (total === 1) {
-        const result = await writeLive(decodePayload(body.chunk, encoding), blobName);
-        return res.status(200).json({ ok: true, ...result });
+        const obj = decodePayload(body.chunk, encoding);
+        const result = await writeLive(obj, blobName);
+        const alerts = await alertsAfterPublish(obj, blobName);
+        return res.status(200).json({ ok: true, ...result, alerts });
       }
 
       await put(partName(uploadId, index), body.chunk, {
@@ -142,8 +162,10 @@ export default async function handler(req, res) {
 
       try {
         const base64 = await readAllParts(uploadId, total);
-        const result = await writeLive(decodePayload(base64, encoding), blobName);
-        return res.status(200).json({ ok: true, ...result });
+        const obj = decodePayload(base64, encoding);
+        const result = await writeLive(obj, blobName);
+        const alerts = await alertsAfterPublish(obj, blobName);
+        return res.status(200).json({ ok: true, ...result, alerts });
       } finally {
         await cleanupParts(uploadId);
       }

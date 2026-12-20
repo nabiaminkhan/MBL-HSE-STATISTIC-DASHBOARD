@@ -2503,6 +2503,56 @@ body[data-density="compact"] .card-title{font-size:13px;}
 .viol-repeat-table .vr-occ{font-variant-numeric:tabular-nums;color:var(--text-secondary);white-space:nowrap;}
 .viol-repeat-table .vr-occ.vr-last{color:#ef5350;font-weight:600;}
 .viol-repeat-empty{font-size:13px;color:var(--text-secondary);margin:0;}
+.viol-repeat .vr-head{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;}
+.vr-tools{display:flex;align-items:center;gap:10px;flex-wrap:wrap;}
+.vr-seg{height:34px;}
+.vr-seg button{padding:0 12px;white-space:nowrap;}
+.vr-n{display:inline-block;min-width:18px;padding:0 6px;margin-left:4px;border-radius:9px;background:rgba(127,127,127,.14);font-size:11px;line-height:18px;text-align:center;font-variant-numeric:tabular-nums;}
+.vr-badge{display:inline-block;padding:2px 8px;border-radius:6px;font-size:11.5px;font-weight:600;white-space:nowrap;line-height:1.5;}
+.vr-badge.l3{background:rgba(220,38,38,.12);color:#c62828;}
+.vr-badge.l2{background:rgba(217,119,6,.14);color:#a15c00;}
+.viol-repeat-kpi.vr-k-l3 .vr-val{color:#c62828;}
+.viol-repeat-kpi.vr-k-l2 .vr-val{color:#b26a00;}
+.viol-repeat.vr-show-2 tr.vr-g-l3,.viol-repeat.vr-show-3 tr.vr-g-l2{display:none;}
+body[data-theme] .vr-badge.l3{background:color-mix(in srgb,var(--t-neg) 14%,transparent) !important;color:var(--t-neg) !important;}
+body[data-theme] .vr-badge.l2{background:color-mix(in srgb,var(--t-warn) 18%,transparent) !important;color:color-mix(in srgb,var(--t-warn) 70%,var(--t-text)) !important;}
+body[data-theme] .viol-repeat-kpi.vr-k-l3 .vr-val{color:var(--t-neg) !important;}
+body[data-theme] .viol-repeat-kpi.vr-k-l2 .vr-val{color:color-mix(in srgb,var(--t-warn) 70%,var(--t-text)) !important;}
+.va-modal{width:min(640px,100%);}
+.va-modal .org-modal-b{display:block;}
+.va-modal .org-modal-b > *{margin-bottom:16px;}
+.va-modal .org-modal-h i{margin-right:6px;color:var(--t-accent,var(--accent-cyan));}
+.va-muted{color:var(--text-secondary);font-size:12.5px;}
+.va-err{color:#e05252;font-size:12.5px;}
+.va-note{display:flex;align-items:flex-start;gap:9px;padding:10px 12px;border-radius:9px;border:1px solid var(--glass-border);font-size:13px;line-height:1.5;}
+.va-note > i{margin-top:3px;flex:0 0 auto;}
+.va-note > span{flex:1;min-width:0;}
+.va-note .org-btn{flex:0 0 auto;}
+.va-note.ok i{color:#2e9d5b;}
+.va-note.warn{border-color:rgba(217,119,6,.45);background:rgba(217,119,6,.08);}
+.va-note.warn i{color:#d97706;}
+.va-chips{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px;}
+.va-chip{display:inline-flex;align-items:center;gap:2px;padding:2px 2px 2px 10px;border-radius:8px;border:1px solid var(--glass-border);font-size:13px;}
+.va-add{display:flex;gap:8px;}
+.va-add input{flex:1;}
+.va-radios{display:grid;gap:6px;}
+.va-modal .org-f label.va-radio{display:flex;align-items:flex-start;gap:10px;padding:9px 11px;margin:0;border:1px solid var(--glass-border);border-radius:9px;cursor:pointer;font-size:13px;font-weight:400;color:var(--text-primary);}
+.va-radio b{font-weight:600;}
+.va-radio:has(input:checked){border-color:rgba(var(--accent-rgb),.55);background:rgba(var(--accent-rgb),.07);}
+.va-modal .va-radio input[type=radio]{width:16px !important;height:16px !important;min-width:16px;flex:0 0 16px;margin:2px 0 0 !important;padding:0 !important;accent-color:var(--t-accent,var(--accent-cyan));}
+.va-radio > span{flex:1;min-width:0;}
+.va-radio small{display:block;color:var(--text-secondary);font-size:12px;margin-top:1px;}
+.va-check{display:flex !important;align-items:center;gap:8px;margin-top:10px;font-weight:500 !important;font-size:13px !important;color:var(--text-primary) !important;cursor:pointer;}
+.va-modal .va-check input{width:16px !important;height:16px !important;flex:0 0 16px;margin:0 !important;accent-color:var(--t-accent,var(--accent-cyan));}
+.va-sub{font-size:12px;font-weight:600;color:var(--text-secondary);margin-bottom:6px;}
+.va-list{list-style:none;margin:0;padding:0;border:1px solid var(--glass-border);border-radius:9px;max-height:200px;overflow:auto;}
+.va-list li{padding:8px 11px;font-size:13px;border-top:1px solid var(--glass-border);display:flex;flex-wrap:wrap;align-items:center;gap:6px;}
+.va-list li:first-child{border-top:0;}
+.va-hist li{display:block;line-height:1.5;}
+.va-link{margin-left:auto;border:0;background:none;color:var(--t-accent,var(--accent-cyan));font-size:12px;cursor:pointer;font-family:inherit;padding:2px 0;}
+.va-link:hover{text-decoration:underline;}
+.va-modal .org-modal-f{flex-wrap:wrap;border-top:1px solid var(--glass-border);}
+@media (max-width:640px){ .vr-seg{width:100%;} .vr-seg button{flex:1;padding:0 6px;font-size:12px;} .va-modal .org-modal-f .grow{display:none;} }
 @media (max-width:640px){ .viol-repeat-kpis{grid-template-columns:repeat(2,minmax(0,1fr));} }
 /* =====================================================================
    LAYOUT LAYER
@@ -5007,14 +5057,28 @@ function buildViolRepeatSection(rows){
   var old = document.getElementById('violRepeatSection');
   if(old) old.remove();
   var groups = violRepeatGroups(rows);
-  var records = 0, three = 0, maxN = 0;
-  groups.forEach(function(g){ records += g.rows.length; if(g.rows.length >= 3) three++; if(g.rows.length > maxN) maxN = g.rows.length; });
+  window.__violRepeatGroups = groups;
+  var records = 0, two = 0, three = 0, maxN = 0;
+  groups.forEach(function(g){ records += g.rows.length; if(g.rows.length >= 3) three++; else two++; if(g.rows.length > maxN) maxN = g.rows.length; });
+  var filter = window.__violRepeatFilter || 'all';
+  if(filter === '3' && !three) filter = 'all';
+  if(filter === '2' && !two) filter = 'all';
 
-  var h = '<div class="glass-card animate-in viol-repeat" id="violRepeatSection">';
-  h += '<div class="card-header"><div class="card-title"><i class="fas fa-user-clock"></i> Repeat Offenders · grouped by Receiver ID</div></div>';
+  var h = '<div class="glass-card animate-in viol-repeat vr-show-' + filter + '" id="violRepeatSection">';
+  h += '<div class="card-header vr-head"><div class="card-title"><i class="fas fa-user-clock"></i> Repeat Offenders · grouped by Receiver ID</div>';
+  h += '<div class="vr-tools">';
+  if(groups.length){
+    h += '<div class="org-seg vr-seg" role="group" aria-label="Show workers with">';
+    [['all', 'All repeats', groups.length], ['2', '2 violations', two], ['3', '3 or more', three]].forEach(function(o){
+      h += '<button type="button" class="' + (filter === o[0] ? 'on' : '') + '" aria-pressed="' + (filter === o[0]) + '" onclick="violRepeatFilter(\'' + o[0] + '\')">' + o[1] + ' <span class="vr-n">' + o[2] + '</span></button>';
+    });
+    h += '</div>';
+  }
+  if(window.isAdmin) h += '<button type="button" class="org-btn" onclick="mblViolAlertsOpen()" title="Email the managers when a worker reaches 3 violations"><i class="fas fa-envelope"></i> Email alerts</button>';
+  h += '</div></div>';
   h += '<div class="viol-repeat-kpis">';
-  [['People with repeats', groups.length], ['Repeat records', records], ['People with 3+ violations', three], ['Highest repeat count', maxN]].forEach(function(k){
-    h += '<div class="viol-repeat-kpi"><div class="vr-val">' + k[1] + '</div><div class="vr-lbl">' + k[0] + '</div></div>';
+  [['Workers with 2 violations', two, 'l2'], ['Workers with 3 or more', three, 'l3'], ['Repeat records', records, ''], ['Highest repeat count', maxN, '']].forEach(function(k){
+    h += '<div class="viol-repeat-kpi' + (k[2] ? ' vr-k-' + k[2] : '') + '"><div class="vr-val">' + k[1] + '</div><div class="vr-lbl">' + k[0] + '</div></div>';
   });
   h += '</div>';
   if(!groups.length){
@@ -5023,15 +5087,18 @@ function buildViolRepeatSection(rows){
     return;
   }
   h += '<div class="table-container" style="max-height:460px"><table class="data-table viol-repeat-table"><thead><tr>';
-  ['Receiver', 'Receiver ID', 'Occurrence', 'Location / Zone', 'Category', 'Description', 'Action Taken', 'Issuing Date', 'Company'].forEach(function(c){ h += '<th>' + c + '</th>'; });
+  ['Receiver', 'Receiver ID', 'Repeat level', 'Occurrence', 'Location / Zone', 'Category', 'Description', 'Action Taken', 'Issuing Date', 'Company'].forEach(function(c){ h += '<th>' + c + '</th>'; });
   h += '</tr></thead><tbody>';
   groups.forEach(function(g){
-    var n = g.rows.length;
+    var n = g.rows.length, lvl = n >= 3 ? 'l3' : 'l2';
     g.rows.forEach(function(r, k){
       var date = (typeof mblParseDateKey === 'function' && mblParseDateKey(r['ISSUING DATE'])) || r['ISSUING DATE'] || '';
-      h += '<tr class="' + (k === 0 ? 'vr-first' : 'vr-next') + '">';
+      h += '<tr class="' + (k === 0 ? 'vr-first' : 'vr-next') + ' vr-g-' + lvl + '">';
       h += '<td>' + (k === 0 ? escHtml(r['RECIEVER']) : '<span class="vr-dim">' + escHtml(r['RECIEVER']) + '</span>') + '</td>';
       h += '<td>' + escHtml(g.id) + '</td>';
+      h += '<td>' + (k === 0 ? (n >= 3
+        ? '<span class="vr-badge l3">Repeated violator · ' + n + '</span>'
+        : '<span class="vr-badge l2" title="One more violation makes this worker a repeated violator">2 violations · watch</span>') : '') + '</td>';
       h += '<td><span class="vr-occ' + (k === n - 1 ? ' vr-last' : '') + '">' + violOrdinal(k + 1) + ' of ' + n + '</span></td>';
       h += '<td>' + escHtml(r['LOCATION / ZONE']) + '</td>';
       h += '<td>' + escHtml(r['VIOLATION CATEGORY']) + '</td>';
@@ -5043,6 +5110,256 @@ function buildViolRepeatSection(rows){
   });
   h += '</tbody></table></div></div>';
   host.insertAdjacentHTML('beforeend', h);
+}
+function violRepeatFilter(f){
+  window.__violRepeatFilter = f;
+  var sec = document.getElementById('violRepeatSection');
+  if(!sec) return;
+  sec.classList.remove('vr-show-all', 'vr-show-2', 'vr-show-3');
+  sec.classList.add('vr-show-' + f);
+  sec.querySelectorAll('.vr-seg button').forEach(function(b){
+    var on = b.getAttribute('onclick').indexOf("'" + f + "'") > -1;
+    b.classList.toggle('on', on); b.setAttribute('aria-pressed', on);
+  });
+}
+
+/* ===== REPEATED-VIOLATION EMAIL ALERTS (admin) =====
+   Settings, the list of workers already emailed and the sending itself live
+   on the server (/api/alerts). A worker is emailed once on reaching 3
+   violations; this window shows who is due and lets the admin send now. */
+var mblVA = { st: null, busy: false, draftIds: null };
+function mblVAEsc(v){ return escHtml(v); }
+function mblVADate(iso){
+  if(!iso) return '';
+  var d = new Date(iso);
+  return isNaN(d) ? '' : d.toLocaleDateString('en-GB', { day:'numeric', month:'short', year:'numeric' }) + ', ' + d.toLocaleTimeString('en-GB', { hour:'2-digit', minute:'2-digit' });
+}
+function mblVARows(){ return (APP_DATA.violations && APP_DATA.violations.rows) || []; }
+function mblVADue(st){
+  var notified = {};
+  (st.notified || []).forEach(function(n){ notified[n.id] = n; });
+  return violRepeatGroups(mblVARows()).filter(function(g){
+    var n = g.rows.length;
+    if(n < 3) return false;
+    var done = notified[g.id];
+    return !done || (st.notifyAgain && n > (done.count || 0));
+  }).map(function(g){ return { id:g.id, name:String(g.rows[g.rows.length-1]['RECIEVER'] || g.id).trim(), count:g.rows.length }; });
+}
+async function mblVAApi(method, body){
+  var token = (typeof mblGetAdminToken === 'function') ? mblGetAdminToken() : '';
+  var res = await fetch('/api/alerts', {
+    method: method,
+    headers: { 'Content-Type': 'application/json', 'X-Admin-Token': token },
+    body: body ? JSON.stringify(body) : undefined,
+    cache: 'no-store'
+  });
+  var json = await res.json().catch(function(){ return {}; });
+  if(!res.ok || !json.ok) throw new Error(json.error || ('The server answered ' + res.status));
+  return json;
+}
+function mblViolAlertsClose(){
+  var m = document.getElementById('mblVAModal');
+  if(m) m.remove();
+  document.removeEventListener('keydown', mblVAKey, true);
+}
+function mblVAKey(e){ if(e.key === 'Escape'){ e.preventDefault(); mblViolAlertsClose(); } }
+async function mblViolAlertsOpen(){
+  mblViolAlertsClose();
+  var d = document.createElement('div');
+  d.className = 'org-modal-back';
+  d.id = 'mblVAModal';
+  d.innerHTML = '<div class="org-modal va-modal" role="dialog" aria-modal="true" aria-labelledby="vaTitle"><div class="org-modal-h"><span id="vaTitle"><i class="fas fa-envelope"></i> Repeated violation email alerts</span><button class="org-ib" title="Close" aria-label="Close" onclick="mblViolAlertsClose()"><i class="fas fa-times"></i></button></div><div class="org-modal-b"><p class="va-muted">Loading the alert settings…</p></div></div>';
+  d.addEventListener('mousedown', function(e){ if(e.target === d) mblViolAlertsClose(); });
+  document.body.appendChild(d);
+  document.addEventListener('keydown', mblVAKey, true);
+  try{
+    mblVA.st = await mblVAApi('GET');
+    mblVA.draftIds = null;
+    mblVARender();
+  }catch(e){
+    d.querySelector('.org-modal-b').innerHTML = '<p class="va-err">' + mblVAEsc(e.message || e) + '</p>';
+  }
+}
+function mblVARender(){
+  var m = document.getElementById('mblVAModal');
+  if(!m || !mblVA.st) return;
+  var st = mblVA.st, due = mblVADue(st);
+  var h = '';
+  if(st.emailConfigured){
+    h += '<div class="va-note ok"><i class="fas fa-check-circle"></i><span>Emails are sent from <b>' + mblVAEsc(st.sender) + '</b>.</span></div>';
+  } else {
+    h += '<div class="va-note warn"><i class="fas fa-exclamation-triangle"></i><span>Sending email is not set up on the server yet, so nothing is sent automatically. Until it is, use <b>Download email</b> to open the message in Outlook and send it yourself.</span></div>';
+  }
+  h += '<div class="org-f full"><label for="vaAdd">Send to</label><div class="va-chips">';
+  if(!st.recipients.length) h += '<span class="va-muted">No one yet. Add at least one email address.</span>';
+  st.recipients.forEach(function(r, i){
+    h += '<span class="va-chip">' + mblVAEsc(r) + '<button type="button" class="org-ib del" title="Remove ' + mblVAEsc(r) + '" aria-label="Remove ' + mblVAEsc(r) + '" onclick="mblVARemove(' + i + ')"><i class="fas fa-times"></i></button></span>';
+  });
+  h += '</div><div class="va-add"><input id="vaAdd" type="email" placeholder="name@mbl.com.sa" autocomplete="off" onkeydown="if(event.key===\'Enter\'){event.preventDefault();mblVAAdd();}"><button type="button" class="org-btn" onclick="mblVAAdd()"><i class="fas fa-plus"></i> Add</button></div><div class="err" id="vaAddErr">Enter a valid email address.</div></div>';
+  h += '<div class="org-f full"><label>When to send</label><div class="va-radios">';
+  [['immediate', 'As soon as new data is published', 'Each Save &amp; Publish checks the violations and emails any worker who has just reached 3.'],
+   ['weekly', 'Once a week', 'Every Sunday morning, one email with the workers who reached 3 that week.'],
+   ['manual', 'Only when I press Send', 'Nothing is sent on its own.']].forEach(function(o){
+    h += '<label class="va-radio"><input type="radio" name="vaMode" value="' + o[0] + '"' + (st.mode === o[0] ? ' checked' : '') + ' onchange="mblVASave()"><span><b>' + o[1] + '</b><small>' + o[2] + '</small></span></label>';
+  });
+  h += '</div><label class="va-check"><input type="checkbox" id="vaAgain"' + (st.notifyAgain ? ' checked' : '') + ' onchange="mblVASave()"> Email again when a worker already reported gets another violation</label></div>';
+
+  h += '<div class="full va-block"><div class="va-sub">Due an email now <span class="vr-n">' + due.length + '</span></div>';
+  if(due.length){
+    h += '<ul class="va-list">';
+    due.forEach(function(p){ h += '<li><b>' + mblVAEsc(p.name) + '</b> <span class="va-muted">ID ' + mblVAEsc(p.id) + '</span> <span class="vr-badge l3">' + p.count + ' violations</span></li>'; });
+    h += '</ul>';
+  } else {
+    h += '<p class="va-muted">Every worker with 3 or more violations has already been emailed.</p>';
+  }
+  h += '</div>';
+
+  if(mblVA.draftIds && mblVA.draftIds.length){
+    h += '<div class="full va-note"><i class="fas fa-info-circle"></i><span>After you send the downloaded email, record it here so these workers are not emailed again.</span><button type="button" class="org-btn" onclick="mblVAMark()"><i class="fas fa-check"></i> I have sent it</button></div>';
+  }
+
+  h += '<div class="full va-block"><div class="va-sub">Already emailed <span class="vr-n">' + st.notified.length + '</span></div>';
+  if(st.notified.length){
+    h += '<ul class="va-list">';
+    st.notified.forEach(function(n){
+      h += '<li><b>' + mblVAEsc(n.name) + '</b> <span class="va-muted">ID ' + mblVAEsc(n.id) + ' · ' + n.count + ' violations · ' + mblVAEsc(mblVADate(n.at)) + '</span> <button type="button" class="va-link" data-id="' + mblVAEsc(n.id) + '" onclick="mblVAForget(this.dataset.id)" title="Email this worker again on the next check">Allow resend</button></li>';
+    });
+    h += '</ul>';
+  } else {
+    h += '<p class="va-muted">No one yet.</p>';
+  }
+  h += '</div>';
+
+  if(st.history && st.history.length){
+    h += '<div class="full va-block"><div class="va-sub">Recent activity</div><ul class="va-list va-hist">';
+    var how = { publish:'After publishing', weekly:'Weekly check', manual:'Sent by admin' };
+    st.history.slice(0, 6).forEach(function(x){
+      var names = (x.people || []).map(function(p){ return p.name; }).join(', ');
+      h += '<li><span class="va-muted">' + mblVAEsc(mblVADate(x.at)) + '</span> · ' + (x.manualDraft ? 'Sent from Outlook' : (how[x.trigger] || x.trigger)) + (x.full ? ' (full report)' : '') + ': ' + mblVAEsc(names) + (x.ok ? '' : ' <span class="va-err">Not sent: ' + mblVAEsc(x.error || 'error') + '</span>') + '</li>';
+    });
+    h += '</ul></div>';
+  }
+  m.querySelector('.org-modal-b').innerHTML = h;
+
+  var canSend = st.emailConfigured && st.recipients.length;
+  var f = m.querySelector('.org-modal-f');
+  if(!f){ f = document.createElement('div'); f.className = 'org-modal-f'; m.querySelector('.org-modal').appendChild(f); }
+  f.innerHTML = '<button type="button" class="org-btn" onclick="mblVADraft()" title="Download the email with its Excel sheet, to open and send from Outlook"><i class="fas fa-download"></i> Download email</button>'
+    + '<span class="grow"></span>'
+    + '<button type="button" class="org-btn" onclick="mblVASend(true)"' + (canSend ? '' : ' disabled') + ' title="Email everyone with 3 or more violations, including those emailed before"><i class="fas fa-file-alt"></i> Send full report</button>'
+    + '<button type="button" class="org-btn primary" onclick="mblVASend(false)"' + (canSend && due.length ? '' : ' disabled') + '><i class="fas fa-paper-plane"></i> Send now</button>';
+}
+function mblVABusy(on){
+  mblVA.busy = on;
+  var m = document.getElementById('mblVAModal');
+  if(m) m.querySelectorAll('button, input').forEach(function(b){ if(on){ b.dataset.was = b.disabled ? '1' : ''; b.disabled = true; } else { b.disabled = b.dataset.was === '1'; } });
+}
+async function mblVASave(recipients){
+  var st = mblVA.st; if(!st) return;
+  var modeEl = document.querySelector('#mblVAModal input[name="vaMode"]:checked');
+  var again = document.getElementById('vaAgain');
+  mblVABusy(true);
+  try{
+    var r = await mblVAApi('POST', { action:'save', recipients: recipients || st.recipients, mode: modeEl ? modeEl.value : st.mode, notifyAgain: again ? again.checked : st.notifyAgain });
+    Object.assign(st, r);
+    mblVABusy(false);
+    mblVARender();
+    return true;
+  }catch(e){
+    mblVABusy(false);
+    showToast('Settings not saved: ' + (e.message || e), 'error');
+    mblVARender();
+    return false;
+  }
+}
+async function mblVAAdd(){
+  var inp = document.getElementById('vaAdd');
+  var v = (inp && inp.value || '').trim().toLowerCase();
+  var ok = /^[^\s@<>(),;:"]+@[^\s@<>(),;:"]+\.[a-z]{2,}$/i.test(v);
+  var box = inp && inp.closest('.org-f');
+  if(box) box.classList.toggle('bad', !ok);
+  if(!ok){ if(inp) inp.focus(); return; }
+  var list = mblVA.st.recipients.slice();
+  if(list.indexOf(v) < 0) list.push(v);
+  if(await mblVASave(list)){ var i2 = document.getElementById('vaAdd'); if(i2) i2.focus(); }
+}
+function mblVARemove(i){
+  var list = mblVA.st.recipients.slice();
+  list.splice(i, 1);
+  mblVASave(list);
+}
+async function mblVASend(full){
+  if(mblVA.busy) return;
+  mblVABusy(true);
+  try{
+    var r = await mblVAApi('POST', { action:'send', full: !!full, rows: mblVARows() });
+    Object.assign(mblVA.st, r);
+    mblVABusy(false);
+    if(r.sent) showToast('Email sent to ' + r.to.length + ' recipient' + (r.to.length === 1 ? '' : 's') + ' about ' + r.people.length + ' worker' + (r.people.length === 1 ? '' : 's') + '.', 'success');
+    else if(r.reason === 'nothing-new') showToast('No worker is due an email.', 'info');
+    else if(r.reason === 'send-failed') showToast('The email could not be sent: ' + (r.error || 'unknown error'), 'error');
+    else if(r.reason === 'no-recipients') showToast('Add at least one email address first.', 'error');
+    else if(r.reason === 'not-configured') showToast('Sending email is not set up on the server yet.', 'error');
+    mblVARender();
+  }catch(e){
+    mblVABusy(false);
+    showToast('The email could not be sent: ' + (e.message || e), 'error');
+  }
+}
+async function mblVADraft(){
+  if(mblVA.busy) return;
+  var full = !mblVADue(mblVA.st).length;
+  mblVABusy(true);
+  try{
+    var r = await mblVAApi('POST', { action:'draft', full: full, rows: mblVARows() });
+    mblVABusy(false);
+    if(r.empty){ showToast('No worker has 3 or more violations.', 'info'); return; }
+    var bin = atob(r.eml), bytes = new Uint8Array(bin.length);
+    for(var i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+    var url = URL.createObjectURL(new Blob([bytes], { type:'message/rfc822' }));
+    var a = document.createElement('a');
+    a.href = url;
+    a.download = (full ? 'Repeated Violations Report ' : 'Repeated Violations Alert ') + new Date().toLocaleDateString('en-GB', { day:'numeric', month:'short', year:'numeric' }) + '.eml';
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(function(){ URL.revokeObjectURL(url); }, 4000);
+    mblVA.draftIds = r.people.map(function(p){ return p.id; });
+    showToast('Email downloaded. Open it to send it from Outlook.', 'success');
+    mblVARender();
+  }catch(e){
+    mblVABusy(false);
+    showToast('The email could not be prepared: ' + (e.message || e), 'error');
+  }
+}
+async function mblVAMark(){
+  mblVABusy(true);
+  try{
+    var r = await mblVAApi('POST', { action:'mark', ids: mblVA.draftIds || [], rows: mblVARows() });
+    Object.assign(mblVA.st, r);
+    mblVA.draftIds = null;
+    mblVABusy(false);
+    showToast(r.marked + ' worker' + (r.marked === 1 ? '' : 's') + ' recorded as emailed.', 'success');
+    mblVARender();
+  }catch(e){ mblVABusy(false); showToast('Not recorded: ' + (e.message || e), 'error'); }
+}
+async function mblVAForget(id){
+  mblVABusy(true);
+  try{
+    var r = await mblVAApi('POST', { action:'forget', id: id });
+    Object.assign(mblVA.st, r);
+    mblVABusy(false);
+    mblVARender();
+  }catch(e){ mblVABusy(false); showToast('Not changed: ' + (e.message || e), 'error'); }
+}
+/* Tell the admin what the publish did about alerts. */
+function mblVAAfterPublish(a){
+  if(!a || a.skipped || a.reason === 'nothing-new') return;
+  var n = (a.people || []).length, who = n + ' worker' + (n === 1 ? '' : 's');
+  var msg, type = 'info';
+  if(a.sent){ msg = 'Repeated violation email sent about ' + who + '.'; type = 'success'; }
+  else if(a.reason === 'not-configured') msg = who + ' reached 3 violations, but sending email is not set up yet. Open Violations, then Email alerts.';
+  else if(a.reason === 'no-recipients') msg = who + ' reached 3 violations, but no email address is set. Open Violations, then Email alerts.';
+  else { msg = 'The repeated violation email was not sent: ' + (a.error || a.reason); type = 'error'; }
+  setTimeout(function(){ showToast(msg, type); }, 4500);
 }
 
 /* Default avatar for the #1 observer, drawn in the active theme's colours */
@@ -11832,6 +12149,7 @@ async function mblPublishLive(){
 
     var encoded = await mblEncodePayload(JSON.stringify(payload));
     var json = await mblSendPublishChunks(encoded, token);
+    try{ mblVAAfterPublish(json.alerts); }catch(e){}
     var fresh = document.getElementById('dataFreshness');
     if(fresh) fresh.textContent = 'Live · ' + new Date(json.updatedAt || Date.now()).toLocaleString();
     if(incPhotoError) showToast('Data is live, but the incident photos were not published: ' + (incPhotoError.message || incPhotoError) + '. Click Save & Publish to try again.', 'error');
