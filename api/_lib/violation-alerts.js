@@ -202,10 +202,31 @@ export function violationRowsOf(payload) {
 /* ---------------- email ---------------- */
 
 export function emailConfigured() {
+  return graphConfigured() || smtpConfigured();
+}
+function smtpConfigured() {
   return !!(process.env.SMTP_HOST && process.env.SMTP_USER && process.env.SMTP_PASS);
 }
+/*
+ * Microsoft 365 without a password: an app registration in Microsoft Entra ID
+ * with the Mail.Send application permission. IT gives the tenant ID, client ID
+ * and a client secret; the mail goes out from MAIL_SENDER (a mailbox address).
+ */
+function graphConfigured() {
+  return !!(process.env.MS_TENANT_ID && process.env.MS_CLIENT_ID && process.env.MS_CLIENT_SECRET && graphSender());
+}
+function graphSender() {
+  const raw = (process.env.MAIL_SENDER || process.env.SMTP_USER || process.env.MAIL_FROM || '').trim();
+  const m = raw.match(/<([^>]+)>/);
+  return (m ? m[1] : raw).trim();
+}
 function fromAddress() {
-  return (process.env.MAIL_FROM || process.env.SMTP_USER || '').trim();
+  return (process.env.MAIL_FROM || process.env.SMTP_USER || process.env.MAIL_SENDER || '').trim();
+}
+/** The address shown in the dashboard as the sender. */
+export function senderLabel() {
+  if (!emailConfigured()) return '';
+  return graphConfigured() ? graphSender() : fromAddress();
 }
 export function validEmail(s) {
   return /^[^\s@<>(),;:"]+@[^\s@<>(),;:"]+\.[a-z]{2,}$/i.test(String(s || '').trim());
@@ -369,6 +390,66 @@ async function buildWorkbook(people, today, full, T) {
 
 /* ---------------- sending ---------------- */
 
+/** Turn a mail server refusal into something an admin can act on. */
+function friendlyError(err) {
+  const msg = String((err && err.message) || err);
+  if (/5\.7\.139|5\.7\.3\b|5\.7\.30|basic auth|Authentication unsuccessful/i.test(msg)) {
+    return `${msg} — Microsoft 365 refused the mailbox password sign-in (SMTP AUTH is off for this mailbox or the organisation). Ask IT to set up sending with an app registration (Mail.Send), then add MS_TENANT_ID, MS_CLIENT_ID, MS_CLIENT_SECRET and MAIL_SENDER in Vercel.`;
+  }
+  return msg;
+}
+
+async function graphToken() {
+  const body = new URLSearchParams({
+    client_id: process.env.MS_CLIENT_ID,
+    client_secret: process.env.MS_CLIENT_SECRET,
+    scope: 'https://graph.microsoft.com/.default',
+    grant_type: 'client_credentials',
+  });
+  const r = await fetch(`https://login.microsoftonline.com/${encodeURIComponent(process.env.MS_TENANT_ID)}/oauth2/v2.0/token`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+    body,
+  });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok || !j.access_token) {
+    throw new Error(`Microsoft sign-in failed: ${j.error_description || j.error || `HTTP ${r.status}`}`.split('\r\n')[0]);
+  }
+  return j.access_token;
+}
+
+/** Send through Microsoft Graph (no mailbox password needed). */
+async function sendViaGraph({ to, subject, html, attachments }) {
+  const token = await graphToken();
+  const message = {
+    subject,
+    body: { contentType: 'HTML', content: html },
+    toRecipients: to.map((address) => ({ emailAddress: { address } })),
+    attachments: attachments.map((a) => ({
+      '@odata.type': '#microsoft.graph.fileAttachment',
+      name: a.filename,
+      contentType: a.contentType,
+      contentBytes: Buffer.from(a.content).toString('base64'),
+      ...(a.cid ? { isInline: true, contentId: a.cid } : {}),
+    })),
+  };
+  const r = await fetch(`https://graph.microsoft.com/v1.0/users/${encodeURIComponent(graphSender())}/sendMail`, {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ message, saveToSentItems: true }),
+  });
+  if (r.status !== 202 && !r.ok) {
+    const j = await r.json().catch(() => ({}));
+    const e = (j && j.error) || {};
+    throw new Error(`Microsoft could not send the email: ${e.message || e.code || `HTTP ${r.status}`}`);
+  }
+}
+
+async function deliver(msg, to) {
+  if (graphConfigured()) return sendViaGraph({ to, ...msg });
+  return (await transport()).sendMail({ from: fromAddress(), to: to.join(', '), ...msg });
+}
+
 async function transport() {
   const nodemailer = (await import('nodemailer')).default;
   const port = Number(process.env.SMTP_PORT || 587);
@@ -403,11 +484,12 @@ export async function runAlerts(rows, { trigger, full = false, state: given, the
   const msg = await composeMessage(people, { full, again, theme });
   const at = new Date().toISOString();
   try {
-    await (await transport()).sendMail({ from: fromAddress(), to: state.recipients.join(', '), ...msg });
+    await deliver(msg, state.recipients.slice());
   } catch (err) {
-    state.history.unshift({ at, trigger, full, ok: false, error: String((err && err.message) || err).slice(0, 300), people: summaryOf(people) });
+    const error = friendlyError(err);
+    state.history.unshift({ at, trigger, full, ok: false, error: error.slice(0, 600), people: summaryOf(people) });
     await writeState(state).catch(() => null);
-    return { sent: false, reason: 'send-failed', error: String((err && err.message) || err), people: summaryOf(people) };
+    return { sent: false, reason: 'send-failed', error, people: summaryOf(people) };
   }
   people.forEach((p) => { state.notified[p.id] = { name: p.name, count: p.count, at }; });
   state.history.unshift({ at, trigger, full, ok: true, to: state.recipients.slice(), people: summaryOf(people) });
@@ -429,7 +511,7 @@ export async function draftEml(rows, { full = false, state: given, theme } = {})
   const msg = await composeMessage(people, { full, again, theme });
   const MailComposer = (await import('nodemailer/lib/mail-composer/index.js')).default;
   const mail = new MailComposer({
-    from: fromAddress() || undefined,
+    from: (graphConfigured() ? graphSender() : fromAddress()) || undefined,
     to: state.recipients.join(', ') || undefined,
     headers: { 'X-Unsent': '1' },
     ...msg,

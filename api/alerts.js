@@ -9,6 +9,7 @@ import {
   publishedData,
   EMAIL_THEMES,
   emailConfigured,
+  senderLabel,
   validEmail,
   runAlerts,
   draftEml,
@@ -85,7 +86,7 @@ export default async function handler(req, res) {
         ok: true,
         threshold: THRESHOLD,
         emailConfigured: emailConfigured(),
-        sender: emailConfigured() ? (process.env.MAIL_FROM || process.env.SMTP_USER || '') : '',
+        sender: senderLabel(),
         ...publicState(state),
         due: pendingPeople(groups, state).map((p) => ({ id: p.id, name: p.name, count: p.count })),
       });
