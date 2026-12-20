@@ -288,3 +288,60 @@ offline tool — the data simply stays on the device where you entered it.
 ## 13. Login still failing?
 
 Almost always environment variables or cache — follow section 7 in order (self-check → ADMIN_PASSWORD → redeploy → hard refresh). The password is never inside `index.html`.
+
+## 14. Repeated-violation email alerts
+
+Admin → **Violations → Email alerts** sends one email (with the Excel sheet and
+logo) to the chosen recipients when a worker reaches 3 violations. Settings and
+the list of workers already emailed are kept in Vercel Blob storage, so the
+shared Blob store (section 10) must be connected.
+
+The server picks the sending method in this order; set only one of them:
+
+| Method | Settings in Vercel | Notes |
+|---|---|---|
+| Microsoft Graph (OAuth2) | `MS_TENANT_ID`, `MS_CLIENT_ID`, `MS_CLIENT_SECRET`, `MAIL_FROM` | Works even when Microsoft 365 blocks SMTP passwords. The app registration needs the **Mail.Send** application permission with admin consent. |
+| Resend (HTTPS API) | `RESEND_API_KEY`, `MAIL_FROM` | The `MAIL_FROM` domain must be verified in Resend. |
+| SMTP | `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `MAIL_FROM` | Microsoft 365: host `smtp.office365.com`, port `587`, `SMTP_SECURE` empty or false. |
+
+`MAIL_PROVIDER` (`graph`, `resend` or `smtp`) can force one method.
+After changing any of these, **redeploy** — Vercel only passes settings to a new
+deployment.
+
+### "Invalid login: 535 5.7.139 Authentication unsuccessful …"
+
+Microsoft 365 refused the mailbox password. This is a Microsoft setting, not a
+fault in the dashboard. Fix it in one of these ways:
+
+**Option A — switch on SMTP sign-in for the mailbox (quickest)**
+1. Microsoft 365 admin center → **Users → Active users** → open the sending
+   mailbox → **Mail** tab → **Manage email apps** → tick **Authenticated SMTP**
+   → Save.
+2. Organisation-wide: Exchange admin center → **Mail flow → Settings** → make
+   sure *"Turn off SMTP AUTH protocol for your organization"* is **not** ticked.
+   PowerShell: `Set-TransportConfig -SmtpClientAuthenticationDisabled $false`,
+   and per mailbox `Set-CASMailbox -Identity user@domain -SmtpClientAuthenticationDisabled $false`.
+3. If **Security Defaults** or a Conditional Access policy that blocks legacy
+   authentication is on, it also blocks SMTP sign-in. Either exclude this
+   mailbox or use Option B.
+4. If the account has MFA, create an **app password** (only available when the
+   organisation allows it) and use it as `SMTP_PASS`.
+5. Redeploy, then press **Send now** (or **Send full report**) again.
+
+**Option B — use Microsoft Graph instead of SMTP (recommended, no SMTP password)**
+1. Entra admin center → **App registrations → New registration** → any name →
+   Register. Copy the **Application (client) ID** and **Directory (tenant) ID**.
+2. **API permissions → Add a permission → Microsoft Graph → Application
+   permissions → Mail.Send** → Add → **Grant admin consent**.
+3. **Certificates and secrets → New client secret** → copy the secret **Value**.
+4. Vercel → Settings → Environment Variables (Production, Preview, Development):
+   `MS_TENANT_ID`, `MS_CLIENT_ID`, `MS_CLIENT_SECRET`, `MAIL_FROM` = the sending
+   mailbox. Redeploy.
+
+**Option C — use Resend**
+Create an API key at resend.com, verify the sender domain there, then set
+`RESEND_API_KEY` and `MAIL_FROM` in Vercel and redeploy.
+
+The error shown in the Email alerts history now includes the matching fix hint.
+`POST /api/alerts` with `{"action":"test","send":true}` (admin token) checks
+the sending setup and sends a short test message to the first recipient.
