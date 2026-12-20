@@ -5181,9 +5181,58 @@ async function mblViolAlertsOpen(){
     d.querySelector('.org-modal-b').innerHTML = '<p class="va-err">' + mblVAEsc(e.message || e) + '</p>';
   }
 }
+/* The bell reminder: who was already emailed, kept on this device so the
+   reminder shows without opening the window. Refreshed from the server. */
+var MBL_VA_CACHE_KEY = 'MBL_VA_EMAILED_V1';
+function mblVARemember(st){
+  if(!st) return;
+  try{
+    mblLS.setItem(MBL_VA_CACHE_KEY, JSON.stringify({
+      notifyAgain: !!st.notifyAgain,
+      notified: (st.notified || []).map(function(n){ return { id:n.id, count:n.count }; })
+    }));
+  }catch(e){}
+  try{ if(typeof mblRenderNotificationBell === 'function') mblRenderNotificationBell(); }catch(e){}
+}
+function mblVARemembered(){
+  if(mblVA.st) return mblVA.st;
+  try{ var raw = mblLS.getItem(MBL_VA_CACHE_KEY); return raw ? JSON.parse(raw) : null; }catch(e){ return null; }
+}
+/** Workers who reached 3 and still need the email, for the bell. */
+function mblVADueForBell(){
+  if(!window.isAdmin) return [];
+  var st = mblVARemembered();
+  return st ? mblVADue(st) : [];
+}
+var mblVARefreshing = null;
+function mblVARefreshQuiet(){
+  if(!window.isAdmin || mblVARefreshing) return mblVARefreshing;
+  mblVARefreshing = mblVAApi('GET').then(function(st){
+    mblVA.st = st;
+    mblVARemember(st);
+    var due = mblVADue(st);
+    // Say it once per sign-in when someone new is waiting
+    var key = due.map(function(p){ return p.id + ':' + p.count; }).join(',');
+    if(due.length && mblSS.getItem('MBL_VA_TOLD') !== key){
+      try{ mblSS.setItem('MBL_VA_TOLD', key); }catch(e){}
+      showToast(due.length + ' worker' + (due.length === 1 ? ' has' : 's have') + ' reached 3 violations. The violation email needs to be sent: see the bell.', 'info');
+    }
+  }).catch(function(){}).then(function(){ mblVARefreshing = null; });
+  return mblVARefreshing;
+}
+function mblVAOpenFromBell(){
+  if(typeof navigateTo === 'function') navigateTo('violations');
+  setTimeout(function(){
+    var sec = document.getElementById('violRepeatSection');
+    if(sec) sec.scrollIntoView({ behavior:'smooth', block:'start' });
+    mblViolAlertsOpen();
+  }, 350);
+}
+
 function mblVARender(){
   var m = document.getElementById('mblVAModal');
   if(!m || !mblVA.st) return;
+  mblVARemember(mblVA.st);
   var st = mblVA.st, due = mblVADue(st);
   var h = '';
   if(st.emailConfigured){
@@ -5353,6 +5402,7 @@ async function mblVAForget(id){
 }
 /* Tell the admin what the publish did about alerts. */
 function mblVAAfterPublish(a){
+  setTimeout(function(){ mblVA.st = null; mblVARefreshQuiet(); }, 1500);
   if(!a || a.skipped || a.reason === 'nothing-new') return;
   var n = (a.people || []).length, who = n + ' worker' + (n === 1 ? '' : 's');
   var msg, type = 'info';
@@ -12900,6 +12950,14 @@ function mblCountUnreadNotifications(notes){
 function mblCollectNotifications(){
   var notes = [];
   var today = new Date();
+  // Repeated violations waiting for the email (admin)
+  try{
+    var vaDue = mblVADueForBell();
+    if(vaDue.length){
+      var names = vaDue.slice(0, 4).map(function(p){ return escHtml(p.name) + ' (' + p.count + ')'; }).join(', ') + (vaDue.length > 4 ? ' and ' + (vaDue.length - 4) + ' more' : '');
+      notes.push({ type:'danger', title:'Violation email to be sent', msg: vaDue.length + ' worker' + (vaDue.length === 1 ? ' has' : 's have') + ' reached 3 violations and not been emailed yet: ' + names + '. Download the email, send it from Outlook, then press "I have sent it".', action:'mblVAOpenFromBell()' });
+    }
+  }catch(e){}
   // Saturday weekly report
   if(today.getDay() === 6){
     notes.push({ type:'info', title:'Weekly Report', msg:'Saturday — Weekly Report is ready to export.', action:'generateWeeklyReport()' });
@@ -15504,6 +15562,7 @@ function enterApp(admin){
 
   if(typeof mblApplyLang==='function') mblApplyLang();
   if(typeof mblSaturdayWeeklyReminder==='function') mblSaturdayWeeklyReminder();
+  if(isAdmin && typeof mblVARefreshQuiet==='function') setTimeout(mblVARefreshQuiet, 3500);
   if(typeof init === 'function' && !window.__mblInited){
     window.__mblInited = true;
     init();
