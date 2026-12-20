@@ -6,7 +6,8 @@ import {
   writeState,
   repeatGroups,
   pendingPeople,
-  publishedViolationRows,
+  publishedData,
+  EMAIL_THEMES,
   emailConfigured,
   validEmail,
   runAlerts,
@@ -59,7 +60,8 @@ export default async function handler(req, res) {
     try {
       const state = await readState();
       if (state.mode === 'manual') return res.status(200).json({ ok: true, skipped: 'manual-mode' });
-      const result = await runAlerts(await publishedViolationRows(), { trigger: 'weekly', state });
+      const pub = await publishedData();
+      const result = await runAlerts(pub.rows, { trigger: 'weekly', state, theme: pub.theme });
       return res.status(200).json({ ok: true, ...result });
     } catch (err) {
       console.error('alerts cron error', err);
@@ -78,7 +80,7 @@ export default async function handler(req, res) {
   try {
     if (req.method === 'GET') {
       const state = await readState();
-      const groups = repeatGroups(await publishedViolationRows());
+      const groups = repeatGroups((await publishedData()).rows);
       return res.status(200).json({
         ok: true,
         threshold: THRESHOLD,
@@ -111,15 +113,22 @@ export default async function handler(req, res) {
       return res.status(200).json({ ok: true, ...publicState(state) });
     }
 
-    const rows = rowsFrom(body) || (await publishedViolationRows());
+    // The rows and theme the admin is looking at; otherwise the published ones.
+    let rows = rowsFrom(body);
+    let theme = EMAIL_THEMES[body.theme] ? body.theme : null;
+    if (!rows || !theme) {
+      const pub = await publishedData();
+      rows = rows || pub.rows;
+      theme = theme || pub.theme;
+    }
 
     if (body.action === 'send') {
-      const result = await runAlerts(rows, { trigger: 'manual', full: !!body.full, state });
+      const result = await runAlerts(rows, { trigger: 'manual', full: !!body.full, state, theme });
       return res.status(200).json({ ok: true, ...result, ...publicState(state) });
     }
 
     if (body.action === 'draft') {
-      const d = await draftEml(rows, { full: !!body.full, state });
+      const d = await draftEml(rows, { full: !!body.full, state, theme });
       if (!d) return res.status(200).json({ ok: true, empty: true });
       return res.status(200).json({ ok: true, subject: d.subject, people: d.people, eml: d.raw.toString('base64') });
     }

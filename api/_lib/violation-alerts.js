@@ -1,7 +1,7 @@
 import { put, list, del } from '@vercel/blob';
 // nodemailer and exceljs are loaded only when an email is built, so a publish
 // with nobody due an email does not pay for them.
-import { MBL_LOGO_PNG_BASE64 } from './mbl-logo.js';
+import { MBL_LOGO_PNG_BASE64, MBL_LOGO_SIZE } from './mbl-logo.js';
 
 /**
  * Repeated-violation email alerts.
@@ -24,7 +24,31 @@ const STATE_PREFIX = 'mbl-hse-violation-alerts/settings-';
 const LIVE_BLOB = 'mbl-hse-live-data.json';
 const ID_KEY = "RECIEVER's ID";
 const TZ = 'Asia/Riyadh';
-const BLUE = '0E3E94';
+/*
+ * The dashboard themes, as the email and the Excel sheet use them. The admin
+ * picks the theme in the dashboard; it is published with the data, so every
+ * email follows it. Keys match the dashboard's theme keys.
+ *   band: top banner behind the white logo   rule: thin line under it
+ *   th/thText: table headers   title: worker name headings
+ *   canvas/card: page around the email and the email body   neg: violation count
+ */
+export const EMAIL_THEMES = {
+  corporate:  { band: '0e3e94', rule: '2453b8', sub: 'c9d6f2', th: '0e3e94', thText: 'ffffff', title: '0e3e94', canvas: 'ececec', card: 'ffffff', neg: 'd93f3f' },
+  lavender:   { band: '5054c8', rule: 'f2894e', sub: 'dcdcf7', th: '5b5fd6', thText: 'ffffff', title: '5054c8', canvas: 'eceefb', card: 'ffffff', neg: 'e5534b' },
+  command:    { band: '161616', rule: '4a86e8', sub: 'b5b5b5', th: '2c2c2c', thText: 'ffffff', title: '2f62b8', canvas: '1e1e1e', card: 'ffffff', neg: 'e05a5a' },
+  greyorange: { band: '3b3b3b', rule: 'f39c1f', sub: 'f7c27a', th: '3b3b3b', thText: 'ffffff', title: 'c9761a', canvas: 'ececec', card: 'ffffff', neg: 'd9534f' },
+  dashgreen:  { band: '0c3123', rule: '8fdc6e', sub: 'c5ec9f', th: '1f5a42', thText: 'ffffff', title: '1f5a42', canvas: '123f30', card: 'f4f3e4', neg: 'c9403b' },
+};
+export const DEFAULT_THEME = 'corporate';
+export function emailTheme(key) {
+  return EMAIL_THEMES[key] || EMAIL_THEMES[DEFAULT_THEME];
+}
+/** A light tint of a colour, for the count badge. */
+function tint(hex, amount = 0.86) {
+  const n = parseInt(hex, 16);
+  const mix = (v) => Math.round(v + (255 - v) * amount).toString(16).padStart(2, '0');
+  return mix((n >> 16) & 255) + mix((n >> 8) & 255) + mix(n & 255);
+}
 
 /* ---------------- dates ---------------- */
 
@@ -154,15 +178,20 @@ export async function writeState(state) {
   } catch (_e) { /* an old copy left behind is harmless: the newest one is read */ }
 }
 
-/** Violation rows from the last published dashboard data. */
-export async function publishedViolationRows() {
+/** Violation rows and the theme from the last published dashboard data. */
+export async function publishedData() {
   const { blobs } = await list({ prefix: LIVE_BLOB, limit: 5 });
   const match = (blobs || []).find((b) => b.pathname === LIVE_BLOB);
-  if (!match) return [];
+  if (!match) return { rows: [], theme: DEFAULT_THEME };
   const r = await fetch(`${match.url}${match.url.includes('?') ? '&' : '?'}t=${Date.now()}`, { cache: 'no-store' });
   if (!r.ok) throw new Error('Could not read the published dashboard data');
   const data = await r.json();
-  return violationRowsOf(data);
+  return { rows: violationRowsOf(data), theme: themeOf(data) };
+}
+
+export function themeOf(payload) {
+  const t = payload && payload.theme;
+  return EMAIL_THEMES[t] ? t : DEFAULT_THEME;
 }
 
 export function violationRowsOf(payload) {
@@ -188,8 +217,9 @@ const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&':
  * The message itself. `again` holds the IDs of workers emailed before who have
  * had another violation since.
  */
-export async function composeMessage(people, { full = false, again = new Set(), now = new Date() } = {}) {
+export async function composeMessage(people, { full = false, again = new Set(), now = new Date(), theme } = {}) {
   const today = todayKey(now);
+  const T = emailTheme(theme);
   const n = people.length;
   const workers = `${n} worker${n === 1 ? '' : 's'}`;
   const subject = full
@@ -201,18 +231,18 @@ export async function composeMessage(people, { full = false, again = new Set(), 
     : `This is to inform you that the following ${n === 1 ? 'worker has' : `${n} workers have`} now reached ${THRESHOLD} or more violations in the Violation Tracker, as recorded up to ${niceDate(today)}.`;
 
   const cell = 'padding:8px 10px;border-bottom:1px solid #e3e7ee;font-size:13px;color:#1f2a37;vertical-align:top;';
-  const head = 'padding:8px 10px;background:#0e3e94;color:#ffffff;font-size:12px;font-weight:bold;text-align:left;';
+  const head = `padding:8px 10px;background:#${T.th};color:#${T.thText};font-size:12px;font-weight:bold;text-align:left;`;
 
   let summary = `<table role="presentation" cellpadding="0" cellspacing="0" width="100%" style="border-collapse:collapse;border:1px solid #e3e7ee;">
 <tr><th style="${head}">#</th><th style="${head}">Name</th><th style="${head}">ID</th><th style="${head}">Company</th><th style="${head}text-align:center;">Violations</th><th style="${head}">Latest</th><th style="${head}">Latest action</th></tr>`;
   people.forEach((p, i) => {
-    summary += `<tr><td style="${cell}">${i + 1}</td><td style="${cell}"><b>${esc(p.name)}</b>${p.position ? `<br><span style="color:#5b6575;font-size:12px;">${esc(p.position)}</span>` : ''}${again.has(p.id) ? '<br><span style="color:#b42318;font-size:12px;">Another violation since the last email</span>' : ''}</td><td style="${cell}">${esc(p.id)}</td><td style="${cell}">${esc(p.company)}</td><td style="${cell}text-align:center;"><span style="display:inline-block;min-width:22px;padding:2px 8px;border-radius:10px;background:#fde8e8;color:#b42318;font-weight:bold;">${p.count}</span></td><td style="${cell}white-space:nowrap;">${esc(niceDate(p.latest))}</td><td style="${cell}">${esc(p.latestAction)}</td></tr>`;
+    summary += `<tr><td style="${cell}">${i + 1}</td><td style="${cell}"><b>${esc(p.name)}</b>${p.position ? `<br><span style="color:#5b6575;font-size:12px;">${esc(p.position)}</span>` : ''}${again.has(p.id) ? `<br><span style="color:#${T.neg};font-size:12px;">Another violation since the last email</span>` : ''}</td><td style="${cell}">${esc(p.id)}</td><td style="${cell}">${esc(p.company)}</td><td style="${cell}text-align:center;"><span style="display:inline-block;min-width:22px;padding:2px 8px;border-radius:10px;background:#${tint(T.neg)};color:#${T.neg};font-weight:bold;">${p.count}</span></td><td style="${cell}white-space:nowrap;">${esc(niceDate(p.latest))}</td><td style="${cell}">${esc(p.latestAction)}</td></tr>`;
   });
   summary += '</table>';
 
   let details = '';
   people.forEach((p) => {
-    details += `<p style="margin:26px 0 8px;font-size:15px;color:#0e3e94;font-weight:bold;">${esc(p.name)} <span style="color:#5b6575;font-weight:normal;font-size:13px;">· ID ${esc(p.id)}${p.position ? ` · ${esc(p.position)}` : ''}${p.company ? ` · ${esc(p.company)}` : ''}</span></p>
+    details += `<p style="margin:26px 0 8px;font-size:15px;color:#${T.title};font-weight:bold;">${esc(p.name)} <span style="color:#5b6575;font-weight:normal;font-size:13px;">· ID ${esc(p.id)}${p.position ? ` · ${esc(p.position)}` : ''}${p.company ? ` · ${esc(p.company)}` : ''}</span></p>
 <table role="presentation" cellpadding="0" cellspacing="0" width="100%" style="border-collapse:collapse;border:1px solid #e3e7ee;">
 <tr><th style="${head}">Occurrence</th><th style="${head}">Date</th><th style="${head}">Location / Zone</th><th style="${head}">Category</th><th style="${head}">Description</th><th style="${head}">Action taken</th><th style="${head}">Issued by</th></tr>`;
     p.rows.forEach((r, k) => {
@@ -222,13 +252,13 @@ export async function composeMessage(people, { full = false, again = new Set(), 
   });
 
   const html = `<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"></head>
-<body style="margin:0;padding:0;background:#f3f5f9;">
-<table role="presentation" cellpadding="0" cellspacing="0" width="100%" style="background:#f3f5f9;"><tr><td align="center" style="padding:24px 12px;">
-<table role="presentation" cellpadding="0" cellspacing="0" width="760" style="max-width:760px;width:100%;background:#ffffff;border:1px solid #e3e7ee;border-collapse:collapse;font-family:Segoe UI,Arial,Helvetica,sans-serif;">
-<tr><td bgcolor="#0e3e94" style="background:#0e3e94;padding:18px 28px;">
+<body style="margin:0;padding:0;background:#${T.canvas};">
+<table role="presentation" cellpadding="0" cellspacing="0" width="100%" bgcolor="#${T.canvas}" style="background:#${T.canvas};"><tr><td align="center" style="padding:24px 12px;">
+<table role="presentation" cellpadding="0" cellspacing="0" width="760" style="max-width:760px;width:100%;background:#${T.card};border:1px solid #e3e7ee;border-collapse:collapse;font-family:Segoe UI,Arial,Helvetica,sans-serif;">
+<tr><td bgcolor="#${T.band}" style="background:#${T.band};padding:18px 28px;border-bottom:4px solid #${T.rule};">
 <table role="presentation" cellpadding="0" cellspacing="0" width="100%"><tr>
-<td width="150" style="vertical-align:middle;"><img src="cid:mbl-logo" width="130" alt="MBL" style="display:block;border:0;width:130px;height:auto;"></td>
-<td style="vertical-align:middle;text-align:right;color:#ffffff;font-size:18px;font-weight:bold;">${full ? 'Repeated Violations Report' : 'Repeated Violations Alert'}<br><span style="font-size:12px;font-weight:normal;color:#c9d6f2;">HSE Department · ${esc(niceDate(today))}</span></td>
+<td width="150" style="vertical-align:middle;"><img src="cid:mbl-logo" width="130" height="${Math.round(130 * MBL_LOGO_SIZE.height / MBL_LOGO_SIZE.width)}" alt="MBL" style="display:block;border:0;width:130px;height:auto;"></td>
+<td style="vertical-align:middle;text-align:right;color:#ffffff;font-size:18px;font-weight:bold;">${full ? 'Repeated Violations Report' : 'Repeated Violations Alert'}<br><span style="font-size:12px;font-weight:normal;color:#${T.sub};">HSE Department · ${esc(niceDate(today))}</span></td>
 </tr></table></td></tr>
 <tr><td style="padding:26px 28px 8px;font-size:14px;line-height:1.6;color:#1f2a37;">
 <p style="margin:0 0 14px;">Dear Sir,</p>
@@ -251,7 +281,7 @@ ${details}
   });
   text += '\nThe details are attached as an Excel sheet.\n\nBest regards,\nHSE Department\nModern Building Leaders (MBL)\n';
 
-  const xlsx = await buildWorkbook(people, today, full);
+  const xlsx = await buildWorkbook(people, today, full, T);
   return {
     subject,
     html,
@@ -265,7 +295,8 @@ ${details}
 
 /* ---------------- Excel ---------------- */
 
-async function buildWorkbook(people, today, full) {
+async function buildWorkbook(people, today, full, T) {
+  const argb = (hex) => `FF${hex.toUpperCase()}`;
   const ExcelJS = (await import('exceljs')).default;
   const wb = new ExcelJS.Workbook();
   wb.creator = 'MBL HSE Dashboard';
@@ -279,9 +310,10 @@ async function buildWorkbook(people, today, full) {
     ws.mergeCells(1, 1, 4, cols);
     for (let r = 1; r <= 4; r++) {
       ws.getRow(r).height = 22;
-      for (let c = 1; c <= cols; c++) ws.getCell(r, c).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: `FF${BLUE}` } };
+      for (let c = 1; c <= cols; c++) ws.getCell(r, c).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: argb(T.band) } };
     }
-    ws.addImage(logo, { tl: { col: 0.15, row: 0.2 }, ext: { width: 160, height: 75 } });
+    for (let c = 1; c <= cols; c++) ws.getCell(4, c).border = { bottom: { style: 'thick', color: { argb: argb(T.rule) } } };
+    ws.addImage(logo, { tl: { col: 0.15, row: 0.35 }, ext: { width: 160, height: Math.round(160 * MBL_LOGO_SIZE.height / MBL_LOGO_SIZE.width) } });
     const t = ws.getCell(1, 1);
     t.value = `${title}\nGenerated ${niceDate(today)}`;
     t.alignment = { horizontal: 'right', vertical: 'middle', wrapText: true };
@@ -292,8 +324,8 @@ async function buildWorkbook(people, today, full) {
     names.forEach((n, i) => {
       const c = row.getCell(i + 1);
       c.value = n;
-      c.font = { bold: true, color: { argb: 'FFFFFFFF' } };
-      c.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: `FF${BLUE}` } };
+      c.font = { bold: true, color: { argb: argb(T.thText) } };
+      c.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: argb(T.th) } };
       c.alignment = { vertical: 'middle', wrapText: true };
       c.border = border;
     });
@@ -312,8 +344,8 @@ async function buildWorkbook(people, today, full) {
     const cnt = row.getCell(6);
     cnt.alignment = { horizontal: 'center', vertical: 'top' };
     row.getCell(1).alignment = { horizontal: 'center', vertical: 'top' };
-    cnt.font = { bold: true, color: { argb: 'FFB42318' } };
-    cnt.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFFDE8E8' } };
+    cnt.font = { bold: true, color: { argb: argb(T.neg) } };
+    cnt.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: argb(tint(T.neg)) } };
   });
   s.autoFilter = { from: { row: 6, column: 1 }, to: { row: 6, column: sCols.length } };
 
@@ -327,7 +359,7 @@ async function buildWorkbook(people, today, full) {
     p.rows.forEach((r, k) => {
       const row = d.addRow([p.name, p.id, `${ordinal(k + 1)} of ${p.count}`, niceDate(r._date) || clean(r['ISSUING DATE']), clean(r['LOCATION / ZONE']), clean(r['VIOLATION CATEGORY']), clean(r.DESCRIPTION), clean(r['ACTION TAKEN']), clean(r.ISSUER), clean(r['ISSUER POSITION']), clean(r.COMPANY), clean(r.PROJECT)]);
       row.eachCell({ includeEmpty: true }, (c) => { c.border = border; c.alignment = { vertical: 'top', wrapText: true }; });
-      if (k === p.count - 1) row.getCell(3).font = { bold: true, color: { argb: 'FFB42318' } };
+      if (k === p.count - 1) row.getCell(3).font = { bold: true, color: { argb: argb(T.neg) } };
     });
   });
   d.autoFilter = { from: { row: 6, column: 1 }, to: { row: 6, column: dCols.length } };
@@ -357,7 +389,7 @@ async function transport() {
  *   full:    true = everyone at the threshold, even if emailed before
  * Returns what happened; never throws for "nothing to send".
  */
-export async function runAlerts(rows, { trigger, full = false, state: given } = {}) {
+export async function runAlerts(rows, { trigger, full = false, state: given, theme } = {}) {
   const state = given || (await readState());
   const groups = repeatGroups(rows);
   const atThreshold = groups.filter((g) => g.count >= THRESHOLD);
@@ -368,7 +400,7 @@ export async function runAlerts(rows, { trigger, full = false, state: given } = 
   if (!emailConfigured()) return { sent: false, reason: 'not-configured', people: summaryOf(people) };
 
   const again = new Set(people.filter((p) => state.notified[p.id]).map((p) => p.id));
-  const msg = await composeMessage(people, { full, again });
+  const msg = await composeMessage(people, { full, again, theme });
   const at = new Date().toISOString();
   try {
     await (await transport()).sendMail({ from: fromAddress(), to: state.recipients.join(', '), ...msg });
@@ -388,13 +420,13 @@ function summaryOf(people) {
 }
 
 /** The same message as a draft (.eml) that opens in Outlook, ready to send. */
-export async function draftEml(rows, { full = false, state: given } = {}) {
+export async function draftEml(rows, { full = false, state: given, theme } = {}) {
   const state = given || (await readState());
   const groups = repeatGroups(rows);
   const people = full ? groups.filter((g) => g.count >= THRESHOLD) : pendingPeople(groups, state);
   if (!people.length) return null;
   const again = new Set(people.filter((p) => state.notified[p.id]).map((p) => p.id));
-  const msg = await composeMessage(people, { full, again });
+  const msg = await composeMessage(people, { full, again, theme });
   const MailComposer = (await import('nodemailer/lib/mail-composer/index.js')).default;
   const mail = new MailComposer({
     from: fromAddress() || undefined,

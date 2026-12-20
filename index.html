@@ -5293,7 +5293,7 @@ async function mblVASend(full){
   if(mblVA.busy) return;
   mblVABusy(true);
   try{
-    var r = await mblVAApi('POST', { action:'send', full: !!full, rows: mblVARows() });
+    var r = await mblVAApi('POST', { action:'send', full: !!full, rows: mblVARows(), theme: document.body.getAttribute('data-theme') || '' });
     Object.assign(mblVA.st, r);
     mblVABusy(false);
     if(r.sent) showToast('Email sent to ' + r.to.length + ' recipient' + (r.to.length === 1 ? '' : 's') + ' about ' + r.people.length + ' worker' + (r.people.length === 1 ? '' : 's') + '.', 'success');
@@ -5312,7 +5312,7 @@ async function mblVADraft(){
   var full = !mblVADue(mblVA.st).length;
   mblVABusy(true);
   try{
-    var r = await mblVAApi('POST', { action:'draft', full: full, rows: mblVARows() });
+    var r = await mblVAApi('POST', { action:'draft', full: full, rows: mblVARows(), theme: document.body.getAttribute('data-theme') || '' });
     mblVABusy(false);
     if(r.empty){ showToast('No worker has 3 or more violations.', 'info'); return; }
     var bin = atob(r.eml), bytes = new Uint8Array(bin.length);

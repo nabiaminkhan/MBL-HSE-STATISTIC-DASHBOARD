@@ -1,7 +1,7 @@
 import { put, del, list } from '@vercel/blob';
 import zlib from 'zlib';
 import { applyCors, verifyToken, readToken, getAdminPassword } from './_lib/security.js';
-import { readState, runAlerts, violationRowsOf } from './_lib/violation-alerts.js';
+import { readState, runAlerts, violationRowsOf, themeOf } from './_lib/violation-alerts.js';
 
 const BLOB_NAME = 'mbl-hse-live-data.json';
 // Incident photos are kept in their own file so viewers only download them when
@@ -70,7 +70,7 @@ async function alertsAfterPublish(payloadObj, blobName) {
   try {
     const state = await readState();
     if (state.mode !== 'immediate') return { skipped: state.mode };
-    return await runAlerts(violationRowsOf(payloadObj), { trigger: 'publish', state });
+    return await runAlerts(violationRowsOf(payloadObj), { trigger: 'publish', state, theme: themeOf(payloadObj) });
   } catch (err) {
     console.error('violation alerts after publish', err);
     return { sent: false, reason: 'error', error: String((err && err.message) || err) };
