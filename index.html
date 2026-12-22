@@ -2631,9 +2631,10 @@ body .glass-card,body .kpi-card{transition:border-color .2s ease,background-colo
    Each theme is modelled on a reference dashboard:
      corporate  Corporate Blue   royal-blue header, navy KPI tiles, white cards, blue charts (default)
      lavender   Soft Indigo      indigo sidebar, lavender page, white rounded cards, indigo + orange
-     command    Command Center   charcoal page, dark grey cards, blue charts
+     command    Command Center   black page, charcoal cards, orange / red / amber charts
      greyorange Enterprise Grey Orange  dark grey sidebar, light grey page, white cards, orange
      dashgreen  Dash Green       deep-green frame, cream cards, fresh-green charts
+     olivedash  Olive Dash       olive-slate sidebar, pale mist page, white cards, gold accents
    Every colour in the dashboard comes from the tokens below.
    ===================================================================== */
 
@@ -2662,25 +2663,25 @@ body[data-theme="lavender"]{
   --t-overlay:rgba(43,45,66,0.40);
 }
 body[data-theme="command"]{
-  --t-canvas:#1e1e1e; --t-surface:#2c2c2c; --t-surface-2:#262626; --t-surface-3:#353535;
-  --t-border:#383838; --t-border-strong:#4a4a4a;
-  --t-text:#f2f2f2; --t-text-2:#a9a9a9; --t-text-3:#7a7a7a;
-  --t-accent:#4a86e8; --t-accent-rgb:74,134,232; --t-on-accent:#ffffff; --t-accent-soft:rgba(74,134,232,0.14);
-  --t-chart-1:#4a86e8; --t-chart-2:#8db8f5;
-  --t-side-bg:#161616; --t-side-border:#2a2a2a; --t-side-text:#f2f2f2; --t-side-text-2:#a9a9a9;
-  --t-side-hover:#232323; --t-side-active-bg:#2c2c2c; --t-side-active-text:#ffffff; --t-side-active-bar:#4a86e8;
-  --t-head-bg:#2c2c2c; --t-head-border:#3a3a3a; --t-head-text:#ffffff; --t-head-text-2:#b5b5b5;
-  --t-head-btn-bg:#383838; --t-head-btn-border:#4a4a4a; --t-head-btn-text:#ffffff;
-  --t-card-border:#333333; --t-card-shadow:none;
+  --t-canvas:#1b1d1f; --t-surface:#272b2f; --t-surface-2:#212427; --t-surface-3:#32373c;
+  --t-border:#34393e; --t-border-strong:#484e54;
+  --t-text:#f4f4f4; --t-text-2:#adb1b5; --t-text-3:#868b90;
+  --t-accent:#f47b25; --t-accent-rgb:244,123,37; --t-on-accent:#17181a; --t-accent-soft:rgba(244,123,37,0.14);
+  --t-chart-1:#f47b25; --t-chart-2:#f5b02e;
+  --t-side-bg:#131516; --t-side-border:#26292c; --t-side-text:#f4f4f4; --t-side-text-2:#adb1b5;
+  --t-side-hover:#1f2224; --t-side-active-bg:#272b2f; --t-side-active-text:#ffffff; --t-side-active-bar:#f47b25;
+  --t-head-bg:#272b2f; --t-head-border:#34393e; --t-head-text:#ffffff; --t-head-text-2:#b8bcc0;
+  --t-head-btn-bg:#32373c; --t-head-btn-border:#484e54; --t-head-btn-text:#ffffff;
+  --t-card-border:#30353a; --t-card-shadow:none;
   --t-radius:10px; --t-radius-sm:7px;
-  --t-title-font:'Inter','Segoe UI',system-ui,sans-serif; --t-title-weight:700; --t-title-size:14px; --t-title-color:#f2f2f2;
+  --t-title-font:'Inter','Segoe UI',system-ui,sans-serif; --t-title-weight:700; --t-title-size:14px; --t-title-color:#f4f4f4;
   --t-nav-font:'Inter','Segoe UI',system-ui,sans-serif;
-  --t-kpi-bg:#383838; --t-kpi-border:#444444; --t-kpi-label:#ffffff; --t-kpi-label-weight:600; --t-kpi-label-size:12.5px;
-  --t-kpi-value:#ffffff; --t-kpi-value-weight:700; --t-kpi-sub:#b5b5b5; --t-kpi-icon-bg:#f2f2f2; --t-kpi-icon-fg:#2c2c2c;
-  --t-kpi-rule:rgba(255,255,255,0.35);
-  --t-th-bg:#232323; --t-th-text:#d0d0d0; --t-row-alt:rgba(255,255,255,0.02); --t-row-hover:#333333;
-  --t-input-bg:#232323; --t-input-border:#3d3d3d;
-  --t-pos:#5cb85c; --t-neg:#e05a5a; --t-warn:#f0a33c; --t-info:#4a86e8;
+  --t-kpi-bg:#2d3236; --t-kpi-border:#3b4147; --t-kpi-label:#ffffff; --t-kpi-label-weight:600; --t-kpi-label-size:12.5px;
+  --t-kpi-value:#ffffff; --t-kpi-value-weight:700; --t-kpi-sub:#b8bcc0; --t-kpi-icon-bg:#f47b25; --t-kpi-icon-fg:#17181a;
+  --t-kpi-rule:#f47b25;
+  --t-th-bg:#1f2225; --t-th-text:#e2e4e6; --t-row-alt:rgba(255,255,255,0.02); --t-row-hover:#30353a;
+  --t-input-bg:#1f2225; --t-input-border:#41474d;
+  --t-pos:#5cb85c; --t-neg:#e5575a; --t-warn:#f5b02e; --t-info:#f47b25;
   --t-sb-thumb:rgba(255,255,255,0.28);
   --t-overlay:rgba(0,0,0,0.6);
 }
@@ -2756,6 +2757,39 @@ body[data-theme="dashgreen"]{
   --t-overlay:rgba(5,25,18,0.55);
 }
 
+body[data-theme="olivedash"]{
+  --t-canvas:#e2eded; --t-surface:#fdfcfa; --t-surface-2:#f1f6f5; --t-surface-3:#dde9e8;
+  --t-border:rgba(70,92,89,0.14); --t-border-strong:rgba(70,92,89,0.28);
+  --t-text:#24322f; --t-text-2:#556663; --t-text-3:#6f807d;
+  --t-accent:#465c59; --t-accent-rgb:70,92,89; --t-on-accent:#ffffff; --t-accent-soft:rgba(70,92,89,0.10);
+  --t-chart-1:#465c59; --t-chart-2:#cfa12c;
+  --t-side-bg:#465c59; --t-side-border:transparent; --t-side-text:#ffffff; --t-side-text-2:rgba(255,255,255,0.80);
+  --t-side-hover:rgba(255,255,255,0.08); --t-side-active-bg:#e2eded; --t-side-active-text:#24322f; --t-side-active-bar:#cfa12c;
+  --t-head-bg:#fdfcfa; --t-head-border:rgba(70,92,89,0.14); --t-head-text:#24322f; --t-head-text-2:#556663;
+  --t-head-btn-bg:#eef4f3; --t-head-btn-border:#bed0ce; --t-head-btn-text:#34474a;
+  --t-card-border:transparent; --t-card-shadow:0 2px 10px rgba(70,92,89,0.08);
+  --t-radius:18px; --t-radius-sm:11px;
+  --t-title-font:'Inter','Segoe UI',system-ui,sans-serif; --t-title-weight:700; --t-title-size:14px; --t-title-color:#24322f;
+  --t-nav-font:'Inter','Segoe UI',system-ui,sans-serif;
+  --t-kpi-bg:#465c59; --t-kpi-border:transparent; --t-kpi-label:#ffffff; --t-kpi-label-weight:600; --t-kpi-label-size:12.5px;
+  --t-kpi-value:#ffffff; --t-kpi-value-weight:700; --t-kpi-sub:rgba(255,255,255,0.80); --t-kpi-icon-bg:#cfa12c; --t-kpi-icon-fg:#24322f;
+  --t-kpi-rule:#cfa12c;
+  --t-th-bg:#465c59; --t-th-text:#ffffff; --t-row-alt:#f5f9f8; --t-row-hover:#e8f1f0;
+  --t-input-bg:#ffffff; --t-input-border:#bed0ce;
+  --t-pos:#2f8a5b; --t-neg:#c8443c; --t-warn:#a67c12; --t-info:#465c59;
+  --t-sb-thumb:rgba(70,92,89,0.45);
+  --t-overlay:rgba(36,50,47,0.45);
+}
+/* As in the reference, the first tile of a row is gold and the rest are olive-slate */
+body[data-theme="olivedash"] .kpi-grid > .kpi-card:first-child,
+body[data-theme="olivedash"] .kpi-grid:not(:has(> .kpi-card:first-child)) > :nth-child(1 of .kpi-card:not(.kpi-elongated)),
+body[data-theme="olivedash"] .hse-kpi:first-child{
+  --t-kpi-bg:#cfa12c; --t-kpi-label:#24322f; --t-kpi-value:#24322f; --t-kpi-sub:#33433f;
+  --t-kpi-icon-bg:#465c59; --t-kpi-icon-fg:#ffffff; --t-kpi-rule:#465c59;
+}
+body[data-theme="command"] .admin-badge{background:rgba(244,123,37,0.18) !important;color:#ff9a52 !important;}
+body[data-theme="olivedash"] .admin-badge{background:rgba(207,161,44,0.22) !important;color:#5f4808 !important;}
+
 /* Old variables now come from the theme tokens, so every older rule follows the theme */
 body[data-theme]{
   --bg-dark:var(--t-canvas); --bg-purple:var(--t-canvas); --bg-deep:var(--t-canvas);
@@ -2773,7 +2807,8 @@ body[data-theme]{
 }
 body[data-theme="lavender"]{--surface-rgb:255,255,255;}
 body[data-theme="dashgreen"]{--surface-rgb:244,243,228;}
-body[data-theme="command"]{--surface-rgb:44,44,44;}
+body[data-theme="command"]{--surface-rgb:39,43,47;}
+body[data-theme="olivedash"]{--surface-rgb:253,252,250;}
 body[data-theme="corporate"]{--surface-rgb:255,255,255;}
 body[data-theme="greyorange"]{--surface-rgb:255,255,255;}
 
@@ -2841,9 +2876,10 @@ body[data-theme] .sidebar-nav{scrollbar-gutter:auto;}
 body[data-theme]{--t-neon:var(--t-side-active-bar);}
 body[data-theme="corporate"]{--t-neon:#7cc0ff;}
 body[data-theme="lavender"]{--t-neon:#d6d0ff;}
-body[data-theme="command"]{--t-neon:#6ea4ff;}
+body[data-theme="command"]{--t-neon:#ff8a35;}
 body[data-theme="greyorange"]{--t-neon:#ffae3d;}
 body[data-theme="dashgreen"]{--t-neon:#8fdc6e;}
+body[data-theme="olivedash"]{--t-neon:#e9bd4a;}
 body[data-theme] .sidebar-nav{position:relative;}
 .mbl-lens{
   position:absolute;top:0;left:0;width:0;height:0;z-index:0;pointer-events:none;opacity:0;
@@ -3527,9 +3563,9 @@ window.MBL_THEMES = [
    palette:['#5b5fd6','#f2894e','#a5a8f0','#f8b48f','#3d40b0','#c9cbf7','#e4702f','#7c7fe3','#fbd3bb','#2f318c','#8f92ea','#f59e6c','#dcdcfa','#4e51c4','#ffc8a8'],
    pos:'#3aa76d', neg:'#e5534b', warn:'#f2894e', muted:'#a3a6bf', surface:'#ffffff', text:'#2b2d42', text2:'#7b7f98', grid:'rgba(43,45,66,0.08)'},
   {key:'command', name:'Command Center', light:false,
-   preview:{side:'#161616', canvas:'#1e1e1e', card:'#2c2c2c', a:'#4a86e8', b:'#8db8f5'},
-   palette:['#4a86e8','#8db8f5','#2f62b8','#5cb85c','#f0a33c','#e05a5a','#b9d3fa','#3a75d6','#6fa0ee','#9ccc65','#ffca6b','#1f4c94','#d6e5fc','#7cb342','#ff8a65'],
-   pos:'#5cb85c', neg:'#e05a5a', warn:'#f0a33c', muted:'#8c8c8c', surface:'#2c2c2c', text:'#f2f2f2', text2:'#a9a9a9', grid:'rgba(255,255,255,0.08)'},
+   preview:{side:'#131516', canvas:'#1b1d1f', card:'#272b2f', a:'#f47b25', b:'#f5b02e'},
+   palette:['#f47b25','#f5b02e','#d9484c','#a7adb3','#ffa765','#c95a10','#ffd27a','#f0797c','#767d84','#e08e1a','#a83236','#ffc49a','#d3d7db','#8f420e','#f9c65a'],
+   pos:'#5cb85c', neg:'#e5575a', warn:'#f5b02e', muted:'#8f959b', surface:'#272b2f', text:'#f4f4f4', text2:'#adb1b5', grid:'rgba(255,255,255,0.08)'},
   {key:'greyorange', name:'Enterprise Grey Orange', light:true,
    preview:{side:'#3b3b3b', canvas:'#ececec', card:'#ffffff', a:'#f39c1f', b:'#3b3b3b'},
    palette:['#f39c1f','#3b3b3b','#f7c27a','#8a8a8a','#d97f0a','#bdbdbd','#fbe0b8','#5a5a5a','#f5b04f','#1f1f1f','#e6a24a','#a6a6a6','#fdd8a0','#707070','#c9761a'],
@@ -3537,7 +3573,11 @@ window.MBL_THEMES = [
   {key:'dashgreen', name:'Dash Green', light:true,
    preview:{side:'#0c3123', canvas:'#123f30', card:'#f4f3e4', a:'#2f9e5a', b:'#8fdc6e'},
    palette:['#2f9e5a','#8fdc6e','#1f5c44','#c5ec9f','#5cc47a','#0f3b2c','#a8d8b4','#46b06a','#d9f3c2','#2a7a52','#74cf86','#164d38','#b6e48f','#3a8f66','#e6f7d6'],
-   pos:'#23804a', neg:'#c9403b', warn:'#c48a12', muted:'#687d70', surface:'#f4f3e4', text:'#17382b', text2:'#557063', grid:'rgba(23,56,43,0.10)'}
+   pos:'#23804a', neg:'#c9403b', warn:'#c48a12', muted:'#687d70', surface:'#f4f3e4', text:'#17382b', text2:'#557063', grid:'rgba(23,56,43,0.10)'},
+  {key:'olivedash', name:'Olive Dash', light:true,
+   preview:{side:'#465c59', canvas:'#e2eded', card:'#fdfcfa', a:'#cfa12c', b:'#465c59'},
+   palette:['#34504c','#c99a1f','#2f9c95','#8fb0ac','#e0bf66','#2b3b39','#6b8783','#a67c12','#bed0ce','#1f6f73','#ecd79c','#58756f','#7fc0ba','#836009','#a3bcb8'],
+   pos:'#2f8a5b', neg:'#c8443c', warn:'#cfa12c', muted:'#6f807d', surface:'#fdfcfa', text:'#24322f', text2:'#556663', grid:'rgba(70,92,89,0.12)'}
 ];
 window.MBL_DEFAULT_THEME = 'corporate';
 window.mblNormTheme = function(k){
