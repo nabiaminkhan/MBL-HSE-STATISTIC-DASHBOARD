@@ -2635,6 +2635,7 @@ body .glass-card,body .kpi-card{transition:border-color .2s ease,background-colo
      greyorange Enterprise Grey Orange  dark grey sidebar, light grey page, white cards, orange
      dashgreen  Dash Green       deep-green frame, cream cards, fresh-green charts
      olivedash  Olive Dash       olive-slate sidebar, pale mist page, white cards, gold accents
+     glassui    Glass UI         frosted glass panels over a warm room photo, navy text, blue accent
    Every colour in the dashboard comes from the tokens below.
    ===================================================================== */
 
@@ -2780,6 +2781,29 @@ body[data-theme="olivedash"]{
   --t-sb-thumb:rgba(70,92,89,0.45);
   --t-overlay:rgba(36,50,47,0.45);
 }
+body[data-theme="glassui"]{
+  --t-canvas:#cdb495; --t-surface:#f8f4ed; --t-surface-2:rgba(255,255,255,0.42); --t-surface-3:rgba(29,42,68,0.10);
+  --t-border:rgba(29,42,68,0.12); --t-border-strong:rgba(29,42,68,0.22);
+  --t-text:#14203a; --t-text-2:#36425a; --t-text-3:#3f4a60;
+  --t-accent:#2450c4; --t-accent-rgb:36,80,196; --t-on-accent:#ffffff; --t-accent-soft:rgba(36,80,196,0.12);
+  --t-chart-1:#2450c4; --t-chart-2:#7a8496;
+  --t-side-bg:#1f3a86; --t-side-border:rgba(255,255,255,0.55); --t-side-text:#14203a; --t-side-text-2:#222d46;
+  --t-side-hover:rgba(255,255,255,0.32); --t-side-active-bg:rgba(255,255,255,0.80); --t-side-active-text:#14203a; --t-side-active-bar:transparent;
+  --t-head-bg:rgba(255,248,238,0.50); --t-head-border:rgba(255,255,255,0.55); --t-head-text:#14203a; --t-head-text-2:#36425a;
+  --t-head-btn-bg:rgba(255,255,255,0.45); --t-head-btn-border:rgba(255,255,255,0.65); --t-head-btn-text:#14203a;
+  --t-card-border:rgba(255,255,255,0.55); --t-card-shadow:0 1px 2px rgba(60,40,20,0.05),inset 0 1px 0 rgba(255,255,255,0.55);
+  --t-radius:16px; --t-radius-sm:11px;
+  --t-title-font:'Inter','Segoe UI',system-ui,sans-serif; --t-title-weight:600; --t-title-size:14px; --t-title-color:#14203a;
+  --t-nav-font:'Inter','Segoe UI',system-ui,sans-serif;
+  --t-kpi-bg:linear-gradient(135deg,rgba(255,255,255,0.40),rgba(255,255,255,0.62)); --t-kpi-border:rgba(255,255,255,0.60); --t-kpi-label:#36425a; --t-kpi-label-weight:500; --t-kpi-label-size:12.5px;
+  --t-kpi-value:#14203a; --t-kpi-value-weight:600; --t-kpi-sub:#36425a; --t-kpi-icon-bg:rgba(255,255,255,0.70); --t-kpi-icon-fg:#2450c4;
+  --t-kpi-rule:rgba(29,42,68,0.14);
+  --t-th-bg:#ebe3d7; --t-th-text:#14203a; --t-row-alt:rgba(255,255,255,0.22); --t-row-hover:rgba(255,255,255,0.50);
+  --t-input-bg:rgba(255,255,255,0.62); --t-input-border:rgba(29,42,68,0.18);
+  --t-pos:#0f5a31; --t-neg:#a11d16; --t-warn:#734207; --t-info:#2450c4;
+  --t-sb-thumb:rgba(29,42,68,0.35);
+  --t-overlay:rgba(40,28,16,0.38);
+}
 /* As in the reference, the first tile of a row is gold and the rest are olive-slate */
 body[data-theme="olivedash"] .kpi-grid > .kpi-card:first-child,
 body[data-theme="olivedash"] .kpi-grid:not(:has(> .kpi-card:first-child)) > :nth-child(1 of .kpi-card:not(.kpi-elongated)),
@@ -2809,6 +2833,7 @@ body[data-theme="lavender"]{--surface-rgb:255,255,255;}
 body[data-theme="dashgreen"]{--surface-rgb:244,243,228;}
 body[data-theme="command"]{--surface-rgb:39,43,47;}
 body[data-theme="olivedash"]{--surface-rgb:253,252,250;}
+body[data-theme="glassui"]{--surface-rgb:248,244,237;}
 body[data-theme="corporate"]{--surface-rgb:255,255,255;}
 body[data-theme="greyorange"]{--surface-rgb:255,255,255;}
 
@@ -2868,76 +2893,6 @@ body[data-theme] .nav-item.active .nav-label,
 body[data-theme] .nav-item.active .nav-icon,
 body[data-theme] .nav-item.active .nav-count{color:var(--t-side-active-text) !important;font-weight:600 !important;}
 body[data-theme] .sidebar-nav{scrollbar-gutter:auto;}
-
-/* Bounce: the selected page's icon pops out of the menu into a round glowing
-   bubble, with a small dot beside the page. The bubble hops to whatever item
-   the mouse is over (stretching in flight, squashing as it lands), with a soft
-   glass glow under the pointer, and hops back when the mouse leaves. */
-body[data-theme]{--t-neon:var(--t-side-active-bar);}
-body[data-theme="corporate"]{--t-neon:#7cc0ff;}
-body[data-theme="lavender"]{--t-neon:#d6d0ff;}
-body[data-theme="command"]{--t-neon:#ff8a35;}
-body[data-theme="greyorange"]{--t-neon:#ffae3d;}
-body[data-theme="dashgreen"]{--t-neon:#8fdc6e;}
-body[data-theme="olivedash"]{--t-neon:#e9bd4a;}
-body[data-theme] .sidebar-nav{position:relative;}
-.mbl-lens{
-  position:absolute;top:0;left:0;width:0;height:0;z-index:0;pointer-events:none;opacity:0;
-  border-radius:var(--t-radius-sm);
-  background:linear-gradient(90deg,rgba(255,255,255,0.05),rgba(255,255,255,0.16) 30%,rgba(255,255,255,0.06));
-  transition:opacity .25s ease;
-}
-.mbl-lens.on.hovering,.mbl-lens.on.moving.hovering{opacity:1;}
-.mbl-bubble{
-  position:absolute;top:0;left:0;width:36px;height:36px;margin:-18px 0 0 -18px;z-index:2;pointer-events:none;
-  border-radius:50%;display:flex;align-items:center;justify-content:center;opacity:0;
-  background:radial-gradient(circle at 50% 35%,color-mix(in srgb,var(--t-neon) 38%,var(--t-side-bg)),color-mix(in srgb,var(--t-neon) 16%,var(--t-side-bg)));
-  border:1.5px solid var(--t-neon);
-  box-shadow:0 0 14px color-mix(in srgb,var(--t-neon) 50%,transparent),0 6px 14px rgba(0,0,0,0.25),inset 0 1px 0 rgba(255,255,255,0.25);
-  color:#ffffff;font-size:15px;will-change:transform;transition:opacity .2s ease;
-}
-.mbl-bubble.on{opacity:1;}
-.mbl-bubble i{color:#ffffff !important;filter:none !important;display:inline-block;}
-.mbl-bubble i.pop{animation:mblBubblePop .34s cubic-bezier(.34,1.7,.64,1);}
-@keyframes mblBubblePop{0%{transform:scale(.35) rotate(-18deg);opacity:.2}100%{transform:scale(1) rotate(0);opacity:1}}
-/* A neon ripple spreads from the bubble where it lands */
-.mbl-bubble-ripple{
-  position:absolute;top:0;left:0;width:36px;height:36px;margin:-18px 0 0 -18px;z-index:1;pointer-events:none;
-  border-radius:50%;border:2px solid var(--t-neon);opacity:0;
-}
-.mbl-bubble-ripple.go{animation:mblBubbleRipple .55s cubic-bezier(.2,.7,.3,1) forwards;}
-@keyframes mblBubbleRipple{0%{opacity:.75;transform:var(--rp) scale(.9)}100%{opacity:0;transform:var(--rp) scale(1.9)}}
-.mbl-bubble-dot{
-  position:absolute;top:0;left:0;width:5px;height:5px;margin:-2.5px 0 0 -2.5px;z-index:2;pointer-events:none;
-  border-radius:50%;background:var(--t-neon);box-shadow:0 0 6px var(--t-neon);opacity:0;transition:opacity .2s ease;
-}
-.mbl-bubble-dot.on{opacity:1;}
-body.mbl-lens-ready[data-theme] .sidebar-nav .nav-item{position:relative;z-index:1;}
-body.mbl-lens-ready[data-theme] .sidebar-nav .nav-item.active,
-body.mbl-lens-ready[data-theme] .sidebar-nav .nav-item.active:hover,
-body.mbl-lens-ready[data-theme] .sidebar-nav .nav-item:hover{background:transparent !important;box-shadow:none !important;}
-body.mbl-lens-ready[data-theme] .sidebar-nav .nav-item .nav-label,
-body.mbl-lens-ready[data-theme] .sidebar-nav .nav-item .nav-icon,
-body.mbl-lens-ready[data-theme] .sidebar-nav .nav-item .nav-count{transition:color .25s ease,opacity .2s ease;}
-/* The row the bubble sits on: its own icon is lifted out into the bubble */
-body.mbl-lens-ready[data-theme] .sidebar-nav .nav-item.bubble-here .nav-icon{opacity:0;}
-body.mbl-lens-ready[data-theme] .sidebar-nav .nav-item.active .nav-label,
-body.mbl-lens-ready[data-theme] .sidebar-nav .nav-item.active .nav-count,
-body.mbl-lens-ready[data-theme] .sidebar-nav .nav-item.lens-here .nav-label,
-body.mbl-lens-ready[data-theme] .sidebar-nav .nav-item.lens-here .nav-count{color:var(--t-side-text) !important;}
-/* When the bubble is elsewhere, the selected page looks like any other item */
-body.mbl-lens-ready[data-theme] .sidebar-nav.lens-away .nav-item.active .nav-label,
-body.mbl-lens-ready[data-theme] .sidebar-nav.lens-away .nav-item.active .nav-icon,
-body.mbl-lens-ready[data-theme] .sidebar-nav.lens-away .nav-item.active .nav-count{color:var(--t-side-text-2) !important;font-weight:500 !important;}
-body.mbl-lens-ready[data-theme] .sidebar-nav .nav-item.lens-here .nav-label{font-weight:600 !important;}
-/* The page name eases a touch to the right while the bubble sits beside it */
-body.mbl-lens-ready[data-theme] .sidebar-nav .nav-item .nav-label{transition:color .25s ease,transform .45s cubic-bezier(.34,1.56,.64,1);}
-body.mbl-lens-ready[data-theme] .sidebar-nav .nav-item.bubble-here .nav-label{transform:translateX(4px);}
-@media (prefers-reduced-motion: reduce){
-  .mbl-lens,.mbl-bubble,.mbl-bubble-dot{transition:none;}
-  .mbl-bubble i.pop,.mbl-bubble-ripple.go{animation:none;}
-  body.mbl-lens-ready[data-theme] .sidebar-nav .nav-item .nav-label{transition:color .25s ease;}
-}
 body[data-theme] .sidebar-footer{
   background:transparent !important;border-top:1px solid color-mix(in srgb,var(--t-side-text) 12%,transparent) !important;
 }
@@ -3501,6 +3456,153 @@ html body.mbl-sb-root-on{scrollbar-color:var(--t-sb-thumb,rgba(127,127,127,0.45)
   html body.mbl-sb-root-on::-webkit-scrollbar-thumb{background:var(--t-sb-thumb,rgba(127,127,127,0.45));}
 }
 
+
+/* ---------- Glass UI ----------
+   A warm room photo sits behind the dashboard. The sidebar, the header and the
+   main panel are the frosted glass; cards are clear white glass on top. Only
+   the still photo is ever behind those three, so they show a ready-blurred copy
+   of it, fixed to the screen so it lines up. That frosts evenly up to the edges
+   and costs far less than a live blur. The panel is a pseudo-element, so the
+   blurred photo is not repainted while a page scrolls. */
+html body[data-theme="glassui"]::before{
+  content:'' !important;display:block !important;position:fixed;inset:0;z-index:0;pointer-events:none;
+  background:#cdb495 url('bg-glass.jpg') center/cover no-repeat;
+  animation:none !important;opacity:1 !important;filter:none !important;transform:none !important;
+}
+body[data-theme="glassui"] .main-content{
+  display:grid !important;grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr);
+}
+body[data-theme="glassui"] .main-content::before{
+  content:'';grid-area:2/1;z-index:-1;pointer-events:none;position:relative;border-radius:22px;
+}
+body[data-theme="glassui"] .main-content > .header{grid-area:1/1;}
+body[data-theme="glassui"] .main-content > .content-area{grid-area:2/1;border-radius:22px;}
+body[data-theme="glassui"] .sidebar,
+body[data-theme="glassui"] .header,
+body[data-theme="glassui"] .main-content::before{
+  background:linear-gradient(150deg,rgba(255,250,242,0.60),rgba(255,247,236,0.50)),url('bg-glass-blur.jpg') center/cover no-repeat fixed #dcc8ab !important;
+  border:1px solid rgba(255,255,255,0.55) !important;
+  box-shadow:0 18px 50px rgba(50,30,12,0.22),inset 0 1px 0 rgba(255,255,255,0.65) !important;
+}
+@media (min-width:1025px){
+  body[data-theme="glassui"] .app-container{padding:22px 26px !important;gap:18px !important;}
+  body[data-theme="glassui"] .sidebar{margin-bottom:0 !important;border-radius:22px !important;}
+  body[data-theme="glassui"] .main-content{row-gap:14px;overflow:visible !important;}
+  body[data-theme="glassui"] .header{margin:0 !important;border-radius:18px !important;}
+  body[data-theme="glassui"] .content-area{padding:20px 20px 40px !important;}
+}
+@media (max-width:1024px){
+  body[data-theme="glassui"] .main-content::before,
+  body[data-theme="glassui"] .main-content > .content-area{border-radius:0;}
+}
+/* The white logo becomes navy on the light glass */
+body[data-theme="glassui"] .sidebar .logo-img{filter:brightness(0) invert(11%) sepia(28%) saturate(1900%) hue-rotate(188deg) !important;}
+body[data-theme="glassui"] .nav-item{padding:7px 12px !important;}
+/* Heat map: a softer red keeps the dark numbers readable */
+body[data-theme="glassui"] td.mbl-hs-cell,
+body[data-theme="olivedash"] td.mbl-hs-cell{--t-neg:#e4736a;}
+body[data-theme="glassui"] .nav-item.active{box-shadow:0 2px 8px rgba(50,30,12,0.10),inset 0 1px 0 #ffffff !important;}
+body[data-theme="glassui"] .header .header-btn.btn-accent,
+body[data-theme="glassui"] .header .header-btn.btn-save{background:var(--t-accent) !important;border-color:var(--t-accent) !important;color:#ffffff !important;}
+body[data-theme="glassui"] .admin-badge{background:rgba(36,80,196,0.14) !important;color:#1d43a8 !important;}
+/* Cards: clear glass, a little brighter towards the lower right */
+body[data-theme="glassui"] .glass-card,
+body[data-theme="glassui"] .gp-card,
+body[data-theme="glassui"] .hse-company,
+body[data-theme="glassui"] .hse-toolbar,
+body[data-theme="glassui"] .hse-chart-box,
+body[data-theme="glassui"] .ot-hero,
+body[data-theme="glassui"] .ot-week-card,
+body[data-theme="glassui"] .top3-card,
+body[data-theme="glassui"] .top3-card.rank-1,
+body[data-theme="glassui"] .upload-zone,
+body[data-theme="glassui"] .filters-bar{
+  background:linear-gradient(135deg,rgba(255,255,255,0.38),rgba(255,255,255,0.58)) !important;
+  border-color:rgba(255,255,255,0.60) !important;
+}
+body[data-theme="glassui"] .top3-card.rank-1{border-color:var(--t-accent) !important;}
+body[data-theme="glassui"] .table-container{background:rgba(255,255,255,0.40) !important;border-color:rgba(255,255,255,0.60) !important;}
+body[data-theme="glassui"] .bm-legend,
+body[data-theme="glassui"] .bm-item,
+body[data-theme="glassui"] .bm-detail{background:rgba(255,255,255,0.62) !important;}
+/* Pop-ups: frosted too, but dense enough to read over a busy page */
+body[data-theme="glassui"] .upload-modal-panel,
+body[data-theme="glassui"] .hse-box,
+body[data-theme="glassui"] .gp-box,
+body[data-theme="glassui"] .login-box,
+body[data-theme="glassui"] .org-modal,
+body[data-theme="glassui"] .toast{
+  background:rgba(250,246,240,0.90) !important;border-color:rgba(255,255,255,0.75) !important;
+  -webkit-backdrop-filter:blur(24px) saturate(130%) !important;backdrop-filter:blur(24px) saturate(130%) !important;
+}
+/* Older pop-ups that carry their own dark colours */
+body[data-theme="glassui"] #exportFormatModal,
+body[data-theme="glassui"] #incPhotoModal,
+body[data-theme="glassui"] #capaModal,
+body[data-theme="glassui"] #medTeamModal{background:var(--t-overlay) !important;}
+body[data-theme="glassui"] #exportFormatModal > div,
+body[data-theme="glassui"] #incPhotoModal > div,
+body[data-theme="glassui"] #capaModal > div,
+body[data-theme="glassui"] #medTeamModal > div,
+body[data-theme="glassui"] #mblNotifPanel{
+  background:rgba(250,246,240,0.90) !important;border:1px solid rgba(255,255,255,0.75) !important;color:var(--t-text) !important;
+  box-shadow:0 18px 50px rgba(50,30,12,0.28) !important;
+  -webkit-backdrop-filter:blur(24px) saturate(130%) !important;backdrop-filter:blur(24px) saturate(130%) !important;
+}
+body[data-theme="glassui"] #exportFormatModal > div :is(div,p,h3,label,span,b,small),
+body[data-theme="glassui"] #incPhotoModal > div :is(div,p,h3,label,span,b,small),
+body[data-theme="glassui"] #capaModal > div :is(div,p,h3,label,span,b,small),
+body[data-theme="glassui"] #medTeamModal > div :is(div,p,h3,label,span,b,small),
+body[data-theme="glassui"] #mblNotifPanel :is(div,p,h3,label,span,b,small){color:var(--t-text) !important;}
+body[data-theme="glassui"] #exportFormatModal > div :is(div,p,label,span)[style*="color:rgba(255,255,255,0.5"],
+body[data-theme="glassui"] #incPhotoModal > div :is(div,p,label,span)[style*="color:rgba(255,255,255,0.5"],
+body[data-theme="glassui"] #capaModal > div :is(div,p,label,span)[style*="color:rgba(255,255,255,0.5"],
+body[data-theme="glassui"] #medTeamModal > div :is(div,p,label,span)[style*="color:rgba(255,255,255,0.5"],
+body[data-theme="glassui"] #mblNotifPanel :is(div,p,label,span)[style*="color:rgba(255,255,255,0.5"],
+body[data-theme="glassui"] #exportFormatModal > div :is(div,p,label,span)[style*="color:rgba(255,255,255,0.4"],
+body[data-theme="glassui"] #incPhotoModal > div :is(div,p,label,span)[style*="color:rgba(255,255,255,0.4"],
+body[data-theme="glassui"] #capaModal > div :is(div,p,label,span)[style*="color:rgba(255,255,255,0.4"],
+body[data-theme="glassui"] #medTeamModal > div :is(div,p,label,span)[style*="color:rgba(255,255,255,0.4"],
+body[data-theme="glassui"] #mblNotifPanel :is(div,p,label,span)[style*="color:rgba(255,255,255,0.4"],
+body[data-theme="glassui"] #exportFormatModal > div :is(div,p,label,span)[style*="--text-muted"],
+body[data-theme="glassui"] #incPhotoModal > div :is(div,p,label,span)[style*="--text-muted"],
+body[data-theme="glassui"] #capaModal > div :is(div,p,label,span)[style*="--text-muted"],
+body[data-theme="glassui"] #medTeamModal > div :is(div,p,label,span)[style*="--text-muted"],
+body[data-theme="glassui"] #mblNotifPanel :is(div,p,label,span)[style*="--text-muted"],
+body[data-theme="glassui"] #exportFormatModal > div :is(div,label)[style*="color:#4dd0e1"],
+body[data-theme="glassui"] #incPhotoModal > div :is(div,label)[style*="color:#4dd0e1"],
+body[data-theme="glassui"] #capaModal > div :is(div,label)[style*="color:#4dd0e1"],
+body[data-theme="glassui"] #medTeamModal > div :is(div,label)[style*="color:#4dd0e1"],
+body[data-theme="glassui"] #mblNotifPanel :is(div,label)[style*="color:#4dd0e1"],
+body[data-theme="glassui"] #exportFormatModal > div label[style*="color:#90a4ae"],
+body[data-theme="glassui"] #incPhotoModal > div label[style*="color:#90a4ae"],
+body[data-theme="glassui"] #capaModal > div label[style*="color:#90a4ae"],
+body[data-theme="glassui"] #medTeamModal > div label[style*="color:#90a4ae"],
+body[data-theme="glassui"] #mblNotifPanel label[style*="color:#90a4ae"]{color:var(--t-text-2) !important;}
+body[data-theme="glassui"] #exportFormatModal > div :is(h3,div) > i,
+body[data-theme="glassui"] #incPhotoModal > div :is(h3,div) > i,
+body[data-theme="glassui"] #capaModal > div :is(h3,div) > i,
+body[data-theme="glassui"] #medTeamModal > div :is(h3,div) > i,
+body[data-theme="glassui"] #mblNotifPanel :is(h3,div) > i{color:var(--t-accent) !important;}
+body[data-theme="glassui"] #exportFormatModal > div :is(input,select,textarea),
+body[data-theme="glassui"] #incPhotoModal > div :is(input,select,textarea),
+body[data-theme="glassui"] #capaModal > div :is(input,select,textarea),
+body[data-theme="glassui"] #medTeamModal > div :is(input,select,textarea),
+body[data-theme="glassui"] #mblNotifPanel :is(input,select,textarea){background-color:#ffffff !important;border:1px solid var(--t-input-border) !important;color:var(--t-text) !important;}
+body[data-theme="glassui"] #exportFormatModal > div .header-btn,
+body[data-theme="glassui"] #incPhotoModal > div .header-btn,
+body[data-theme="glassui"] #capaModal > div .header-btn,
+body[data-theme="glassui"] #medTeamModal > div .header-btn,
+body[data-theme="glassui"] #mblNotifPanel .header-btn{background:#ffffff !important;border:1px solid var(--t-border-strong) !important;color:var(--t-text) !important;box-shadow:none !important;}
+body[data-theme="glassui"] #exportFormatModal > div .header-btn.btn-accent,
+body[data-theme="glassui"] #incPhotoModal > div .header-btn.btn-accent,
+body[data-theme="glassui"] #capaModal > div .header-btn.btn-accent,
+body[data-theme="glassui"] #medTeamModal > div .header-btn.btn-accent,
+body[data-theme="glassui"] #mblNotifPanel .header-btn.btn-accent{background:var(--t-accent) !important;border-color:var(--t-accent) !important;color:#ffffff !important;}
+@media print{
+  html body[data-theme="glassui"]::before,body[data-theme="glassui"] .main-content::before{display:none !important;}
+  body[data-theme="glassui"] .main-content{display:block !important;}
+}
 </style>
 </head>
 
@@ -3577,7 +3679,11 @@ window.MBL_THEMES = [
   {key:'olivedash', name:'Olive Dash', light:true,
    preview:{side:'#465c59', canvas:'#e2eded', card:'#fdfcfa', a:'#cfa12c', b:'#465c59'},
    palette:['#34504c','#c99a1f','#2f9c95','#8fb0ac','#e0bf66','#2b3b39','#6b8783','#a67c12','#bed0ce','#1f6f73','#ecd79c','#58756f','#7fc0ba','#836009','#a3bcb8'],
-   pos:'#2f8a5b', neg:'#c8443c', warn:'#cfa12c', muted:'#6f807d', surface:'#fdfcfa', text:'#24322f', text2:'#556663', grid:'rgba(70,92,89,0.12)'}
+   pos:'#2f8a5b', neg:'#c8443c', warn:'#cfa12c', muted:'#6f807d', surface:'#fdfcfa', text:'#24322f', text2:'#556663', grid:'rgba(70,92,89,0.12)'},
+  {key:'glassui', name:'Glass UI', light:true,
+   preview:{side:'#f1e8da', canvas:'linear-gradient(120deg,#8d6a45,#e9d3ae 55%,#6b4c33)', card:'rgba(255,255,255,0.66)', a:'#2450c4', b:'#7a8496'},
+   palette:['#2450c4','#7a8496','#8ba6ec','#b57a35','#1d2a44','#5a7cdb','#d3a868','#4d5c7a','#b4c5f4','#8a5a24','#3c66d2','#a3abb9','#e0c08f','#16337f','#6d5a45'],
+   pos:'#1f7a48', neg:'#c0342b', warn:'#c98a2b', muted:'#7a8496', surface:'#f7f0e5', text:'#14203a', text2:'#36425a', grid:'rgba(29,42,68,0.10)'}
 ];
 window.MBL_DEFAULT_THEME = 'corporate';
 window.mblNormTheme = function(k){
@@ -3993,174 +4099,9 @@ function buildSidebar(){
   nav.innerHTML = html;
 }
 
-/* Bounce bubble for the sidebar (see .mbl-bubble). The bubble rests on the
-   selected page, hops to the item under the mouse and hops back when the
-   mouse leaves. A soft glass glow (.mbl-lens) slides under the pointer. The
-   menu is rebuilt on every page change, so both are put back in it and carry
-   on from where they were. */
-(function(){
-  var nav = null, lens = null, bub = null, dot = null, rip = null;
-  var lastL = null, rafL = 0, aimL = null;          // glass glow
-  var bPos = null, rafB = 0, aimB = null;           // bubble
-  var hoverEl = null, here = null, iconKey = '';
-  var reduce = window.matchMedia ? window.matchMedia('(prefers-reduced-motion: reduce)') : { matches:false };
-  function ease(x){ return 1 - Math.pow(1 - x, 3); }
-  function inOut(x){ return x < 0.5 ? 4*x*x*x : 1 - Math.pow(-2*x + 2, 3) / 2; }
-  function mark(el){
-    if(here && here !== el){ here.classList.remove('lens-here'); here.classList.remove('bubble-here'); }
-    here = el;
-    if(el){ el.classList.add('bubble-here'); if(!el.classList.contains('active')) el.classList.add('lens-here'); else el.classList.remove('lens-here'); }
-  }
-  function attach(){
-    [lens, rip, dot, bub].forEach(function(n){ if(n.parentNode !== nav) nav.appendChild(n); });
-  }
-  function iconOf(a){
-    var i = a.querySelector('.nav-icon i');
-    return i ? i.className : '';
-  }
-  function setIcon(a, pop){
-    var c = iconOf(a); if(c === iconKey && bub.firstChild) return;
-    iconKey = c; bub.innerHTML = c ? '<i class="' + c + (pop ? ' pop' : '') + '"></i>' : '';
-  }
-  function ripple(x, y){
-    if(reduce.matches) return;
-    rip.style.setProperty('--rp', 'translate(' + x + 'px,' + y + 'px)');
-    rip.style.transform = 'translate(' + x + 'px,' + y + 'px)';
-    rip.classList.remove('go'); void rip.offsetWidth; rip.classList.add('go');
-  }
-  function spot(a){
-    var ic = a.querySelector('.nav-icon') || a;
-    return {
-      x: a.offsetLeft + ic.offsetLeft + ic.offsetWidth / 2,
-      y: a.offsetTop + ic.offsetTop + ic.offsetHeight / 2,
-      dx: a.offsetLeft + 5, dy: a.offsetTop + a.offsetHeight / 2
-    };
-  }
-  function putBubble(x, y, sx, sy){
-    bub.style.transform = 'translate(' + x + 'px,' + y + 'px) scale(' + sx + ',' + sy + ')';
-  }
-  function putDot(x, y){ dot.style.transform = 'translate(' + x + 'px,' + y + 'px)'; }
-  /* Glass glow: glides and stretches like the liquid lens */
-  function glide(a){
-    var toT = a.offsetTop, toB = a.offsetTop + a.offsetHeight;
-    lens.style.left = a.offsetLeft + 'px'; lens.style.width = a.offsetWidth + 'px';
-    if(aimL && aimL.t === toT && aimL.b === toB) return;
-    cancelAnimationFrame(rafL); aimL = null;
-    function place(t, b){ lens.style.top = t + 'px'; lens.style.height = Math.max(0, b - t) + 'px'; }
-    if(!lastL || reduce.matches){ place(toT, toB); lastL = { t:toT, b:toB }; lens.classList.add('on'); return; }
-    var from = lastL, down = toT > from.t, t0 = performance.now();
-    aimL = { t:toT, b:toB }; lens.classList.add('on', 'moving');
-    (function frame(now){
-      var e = now - t0, fast = ease(Math.min(1, e / 220)), slow = ease(Math.min(1, e / 420));
-      var t = from.t + (toT - from.t) * (down ? slow : fast), b = from.b + (toB - from.b) * (down ? fast : slow);
-      place(t, b); lastL = { t:t, b:b };
-      if(e < 420) rafL = requestAnimationFrame(frame);
-      else { place(toT, toB); lastL = { t:toT, b:toB }; aimL = null; lens.classList.remove('moving'); }
-    })(t0);
-  }
-  /* Bubble: hops in an arc, stretched in flight, squashes and settles on landing */
-  function hop(a){
-    var s = spot(a);
-    if(aimB && aimB.x === s.x && aimB.y === s.y) return;
-    cancelAnimationFrame(rafB); aimB = null;
-    if(!bPos || reduce.matches || (bPos.x === s.x && bPos.y === s.y)){
-      setIcon(a); putBubble(s.x, s.y, 1, 1); putDot(s.dx, s.dy);
-      bPos = { x:s.x, y:s.y, dx:s.dx, dy:s.dy };
-      bub.classList.add('on'); dot.classList.add('on');
-      return;
-    }
-    var from = bPos, dist = Math.abs(s.y - from.y);
-    var fly = Math.min(520, 300 + dist * 0.5), land = 260, t0 = performance.now(), swapped = false;
-    var arc = Math.min(22, 8 + dist * 0.06);
-    aimB = { x:s.x, y:s.y };
-    bub.classList.add('on'); dot.classList.add('on');
-    (function frame(now){
-      var e = now - t0;
-      if(e < fly){
-        var p = e / fly, q = inOut(p), lift = Math.sin(Math.PI * p);
-        var x = from.x + (s.x - from.x) * q + arc * lift;
-        var y = from.y + (s.y - from.y) * q;
-        putBubble(x, y, 1 - 0.16 * lift, 1 + 0.26 * lift);
-        putDot(from.dx + (s.dx - from.dx) * q, from.dy + (s.dy - from.dy) * q);
-        if(!swapped && p > 0.5){ swapped = true; setIcon(a, true); }
-        bPos = { x:x, y:y, dx:s.dx, dy:s.dy };
-        rafB = requestAnimationFrame(frame);
-      } else if(e < fly + land){
-        if(!swapped){ swapped = true; setIcon(a, true); }
-        if(!from.rippled){ from.rippled = true; ripple(s.x, s.y); }
-        var k = (e - fly) / land, w = Math.sin(Math.PI * k) * (1 - k);   // damped squash
-        putBubble(s.x, s.y, 1 + 0.22 * w, 1 - 0.20 * w);
-        putDot(s.dx, s.dy);
-        bPos = { x:s.x, y:s.y, dx:s.dx, dy:s.dy };
-        rafB = requestAnimationFrame(frame);
-      } else {
-        putBubble(s.x, s.y, 1, 1); putDot(s.dx, s.dy);
-        bPos = { x:s.x, y:s.y, dx:s.dx, dy:s.dy }; aimB = null;
-      }
-    })(t0);
-  }
-  function go(key){
-    if(!nav || !lens) return;
-    attach();
-    var a = null;
-    if(key) a = nav.querySelector('.nav-item[data-key="' + key + '"]');
-    else if(hoverEl && hoverEl.isConnected) a = hoverEl;
-    else { hoverEl = null; a = nav.querySelector('.nav-item.active'); }
-    if(!a || !a.offsetHeight){
-      lens.classList.remove('on'); bub.classList.remove('on'); dot.classList.remove('on');
-      lastL = null; bPos = null; mark(null); return;
-    }
-    nav.classList.toggle('lens-away', !a.classList.contains('active'));
-    lens.classList.toggle('hovering', !!hoverEl);
-    mark(a);
-    glide(a);
-    hop(a);
-  }
-  function reset(){
-    cancelAnimationFrame(rafL); cancelAnimationFrame(rafB);
-    lastL = null; aimL = null; bPos = null; aimB = null; lens.classList.remove('moving');
-  }
-  function init(){
-    nav = document.getElementById('sidebarNav');
-    if(!nav || lens) return;
-    lens = document.createElement('div'); lens.className = 'mbl-lens'; lens.setAttribute('aria-hidden', 'true');
-    bub = document.createElement('div'); bub.className = 'mbl-bubble'; bub.setAttribute('aria-hidden', 'true');
-    dot = document.createElement('div'); dot.className = 'mbl-bubble-dot'; dot.setAttribute('aria-hidden', 'true');
-    rip = document.createElement('div'); rip.className = 'mbl-bubble-ripple'; rip.setAttribute('aria-hidden', 'true');
-    document.body.classList.add('mbl-lens-ready');
-    new MutationObserver(function(list){
-      var changed = list.some(function(m){
-        if(m.type === 'attributes') return m.oldValue !== null && m.target.classList.contains('nav-item') &&
-          (/\bactive\b/.test(m.oldValue) !== m.target.classList.contains('active'));
-        return Array.prototype.some.call(m.addedNodes, function(n){ return n !== lens && n !== bub && n !== dot && n !== rip; });
-      });
-      if(changed) requestAnimationFrame(function(){ go(); });
-    }).observe(nav, { childList:true, subtree:true, attributes:true, attributeFilter:['class'], attributeOldValue:true });
-    // Follow the mouse (not touch: a tap opens the page straight away)
-    nav.addEventListener('pointerover', function(ev){
-      if(ev.pointerType && ev.pointerType !== 'mouse') return;
-      var it = ev.target.closest ? ev.target.closest('.nav-item') : null;
-      if(!it || !nav.contains(it) || it === hoverEl) return;
-      hoverEl = it; go();
-    });
-    nav.addEventListener('pointerleave', function(ev){
-      if(ev.pointerType && ev.pointerType !== 'mouse') return;
-      if(!hoverEl) return;
-      hoverEl = null; go();
-    });
-    window.addEventListener('resize', function(){ reset(); go(); });
-    if(window.ResizeObserver) new ResizeObserver(function(){ if(!aimB && !aimL){ reset(); go(); } }).observe(nav);
-    go();
-  }
-  window.mblLensRefresh = function(){ reset(); go(); };
-  window.mblLensTo = function(key){ hoverEl = null; go(key); };
-  if(document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();
-})();
-
 function navigateTo(key){
   if(window.__mblNavLock) return;
   window.__mblNavLock = true;
-  try{ if(window.mblLensTo) window.mblLensTo(key); }catch(e){}
   var area = document.getElementById('contentArea');
   if(area && currentCategory && currentCategory !== key){
     area.classList.remove('page-enter');
