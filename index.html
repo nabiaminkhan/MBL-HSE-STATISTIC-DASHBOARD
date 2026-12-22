@@ -562,7 +562,7 @@ body.viewer-mode .gp-card-btns{display:none!important;}
 .hse-pill.hse-orange{background:rgba(251,146,60,0.15);color:#ffcc80;border:1px solid rgba(251,146,60,0.2)}
 .hse-people{
   padding:14px;
-  display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:12px;
+  display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,250px),1fr));gap:14px;
 }
 .hse-people.collapsed{display:none!important}
 
@@ -588,6 +588,27 @@ body.viewer-mode .gp-card-btns{display:none!important;}
   pointer-events:none;
 }
 .hse-photo img{width:100%;height:100%;object-fit:cover}
+/* Team cards: the whole portrait in a large round frame (saved photos are square) */
+.hse-people .hse-card{display:flex;flex-direction:column;}
+.hse-people .hse-photo,body[data-theme] .hse-people .hse-photo{height:auto;padding:20px 20px 6px;background:transparent !important;overflow:visible;}
+.hse-people .hse-photo::after{display:none;}
+.hse-pic{width:100%;max-width:210px;aspect-ratio:1/1;border-radius:50%;overflow:hidden;display:flex;align-items:center;justify-content:center;
+  background:var(--t-surface-3,rgba(0,0,0,.08));border:4px solid var(--t-surface,#fff);box-shadow:0 0 0 1px var(--t-border-strong,rgba(0,0,0,.16));box-sizing:border-box;}
+.hse-pic img{display:block;width:100%;height:100%;object-fit:cover;object-position:center;transform:scale(1.045);}
+.hse-people .hse-body{flex:1;display:flex;flex-direction:column;padding:12px 14px 14px;}
+.hse-people .hse-name{font-size:14.5px;line-height:1.35;}
+.hse-people .hse-status{font-size:9.5px;margin-top:1px;}
+.hse-people .hse-meta{font-size:11px;gap:8px 10px;}
+.hse-people .hse-meta strong{font-size:12.5px;overflow-wrap:anywhere;}
+.hse-people .hse-ivdate{font-size:11.5px;color:var(--text-secondary);}
+.hse-people .hse-actions{margin-top:auto;padding-top:12px;}
+.hse-people .hse-wa,.hse-people .hse-edit-btn{font-size:12px;min-height:34px;}
+#hse-pv.has-photo{width:180px;height:180px;flex:0 0 180px;border:4px solid var(--t-surface,#fff) !important;border-radius:50% !important;box-shadow:0 0 0 1px var(--t-border-strong,rgba(0,0,0,.2));cursor:grab;touch-action:none;box-sizing:border-box;}
+#hse-pv.has-photo img{width:100%;height:100%;max-width:none;max-height:none;object-fit:cover;pointer-events:none;user-select:none;transform:scale(1.045);}
+.hse-sliders{display:grid;grid-template-columns:76px minmax(0,240px);gap:8px 12px;align-items:center;margin:4px 0 12px;}
+.hse-grid .hse-sliders label{margin:0;font-size:12px;}
+.hse-grid .hse-sliders input{width:100%;padding:0;cursor:pointer;accent-color:var(--t-accent,#2453b8);}
+.hse-chead h2{margin-right:auto !important;}
 /* Medical team cards — equal size for admin AND viewer */
 #medTeamGrid{
   display:grid!important;
@@ -5557,7 +5578,7 @@ function mblTopObserverAvatar(){
       var photoKey = null;
       if(photoIdx >= 0){ photoKey = String(photoIdx); }
       if(photoKey !== null && typeof hseGetPhoto === 'function'){
-        hseGetPhoto(photoKey).then(function(photoData) {
+        hseGetPhoto(photoKey).then(hseCleanPhoto).then(function(photoData) {
           var el = document.getElementById('obs_photo_'+idx);
           if(el && photoData){
             el.innerHTML = '<img src="'+photoData+'" style="width:100%;height:100%;object-fit:cover;" />';
@@ -9798,7 +9819,7 @@ function mblFindOfficerPhoto(name){
   if(!match) return Promise.resolve(null);
   var key = match.member.photoKey || String(match.idx);
   if(typeof hseGetPhoto !== 'function') return Promise.resolve(null);
-  return hseGetPhoto(key);
+  return hseGetPhoto(key).then(hseCleanPhoto);
 }
 
 function generateOfficerReport(name){
@@ -10211,18 +10232,14 @@ async function renderHSETeamPage(){
   html += '<button type="button" class="hse-btn hse-btn-primary" style="margin-bottom:8px" onclick="document.getElementById(\'hse-photoInput\').click()"><i class="fas fa-folder-open"></i> Choose from PC</button>';
   html += '<input type="file" id="hse-photoInput" accept="image/*" onchange="hsePreviewPhoto(event)" style="display:none">';
   html += '<div style="font-size:11px;color:var(--text-secondary);margin:6px 0 8px">Or drag &amp; drop onto the preview</div>';
-  html += '<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">';
-  html += '<label style="font-size:11px">Shape</label>';
-  html += '<select id="hse-photoShape" onchange="hseApplyPhotoShape()" style="padding:4px 8px;border-radius:8px;background:rgba(0,0,0,0.3);color:#fff;border:1px solid rgba(255,255,255,0.2)"><option value="circle">Circle</option><option value="square">Square</option></select>';
-  html += '<label style="font-size:11px;margin-left:6px">Zoom</label>';
-  html += '<input type="range" id="hse-photoZoom" min="100" max="300" value="100" step="1" oninput="hseApplyPhotoShape()" onchange="hseApplyPhotoShape()" style="width:110px;cursor:pointer;pointer-events:auto;z-index:5;position:relative">';
-  html += '<label style="font-size:11px;margin-left:6px">Move X</label>';
-  html += '<input type="range" id="hse-photoPanX" min="-50" max="50" value="0" step="1" oninput="hseApplyPhotoShape()" onchange="hseApplyPhotoShape()" style="width:100px;cursor:pointer;pointer-events:auto;z-index:5;position:relative">';
-  html += '<label style="font-size:11px;margin-left:6px">Move Y</label>';
-  html += '<input type="range" id="hse-photoPanY" min="-50" max="50" value="0" step="1" oninput="hseApplyPhotoShape()" onchange="hseApplyPhotoShape()" style="width:100px;cursor:pointer;pointer-events:auto;z-index:5;position:relative">';
+  html += '<div class="hse-sliders">';
+  html += '<label for="hse-photoZoom">Zoom</label><input type="range" id="hse-photoZoom" min="100" max="300" value="100" step="1" oninput="hseApplyPhotoShape()" onchange="hseApplyPhotoShape()">';
+  html += '<label for="hse-photoPanX">Left / right</label><input type="range" id="hse-photoPanX" min="-50" max="50" value="0" step="1" oninput="hseApplyPhotoShape()" onchange="hseApplyPhotoShape()">';
+  html += '<label for="hse-photoPanY">Up / down</label><input type="range" id="hse-photoPanY" min="-50" max="50" value="0" step="1" oninput="hseApplyPhotoShape()" onchange="hseApplyPhotoShape()">';
+  html += '</div>';
   html += '<button type="button" class="hse-btn hse-btn-default" style="padding:4px 10px" onclick="hseClearPhoto()"><i class="fas fa-times"></i> Clear</button>';
-  html += '</div></div></div>';
-  html += '<div id="hse-cropHint" style="font-size:11px;color:var(--text-muted);margin-top:6px">Use sliders or click-and-drag the preview to pan. Zoom with the slider, then save.</div>';
+  html += '</div></div>';
+  html += '<div id="hse-cropHint" style="font-size:11px;color:var(--text-muted);margin-top:6px">The circle shows exactly how the photo will look on the card. Drag it or use the sliders to centre the face, then save.</div>';
   html += '</div>';
   html += '</div>';
   html += '<div class="hse-dup-warn" id="hse-dupWarn"><span id="hse-dupMsg"></span></div>';
@@ -10379,7 +10396,7 @@ function hseRenderPage(){
       let statusText = x.Status==='Interviewed'?'INTERVIEWED':'PENDING';
       
       html += '<div class="hse-card" data-idx="'+x._idx+'" style="animation-delay:'+(Math.random()*0.3)+'s">';
-      html += '<div class="hse-photo" id="hse-photo_'+x._idx+'"><div class="hse-nop" id="hse-nop_'+x._idx+'">NO PHOTO</div></div>';
+      html += '<div class="hse-photo" id="hse-photo_'+x._idx+'"><div class="hse-pic"><span class="hse-nop" id="hse-nop_'+x._idx+'">NO PHOTO</span></div></div>';
       html += '<div class="hse-body">';
       html += '<div class="hse-name">'+hseHl(x.Name, q)+'<span class="hse-status '+statusClass+'">'+statusText+'</span></div>';
       html += '<div class="hse-meta">';
@@ -10388,7 +10405,7 @@ function hseRenderPage(){
       html += '<div>Location<strong>'+hseHl(hseArea(x['Area / Location']), q)+'</strong></div>';
       html += '<div>Company<strong>'+hseHl(x.Company||'', q)+'</strong></div>';
       html += '</div>';
-      if(x.interviewDate) html += '<div style="font-size:9px;color:var(--text-secondary)">Interview: '+hseEsc(x.interviewDate)+'</div>';
+      if(x.interviewDate) html += '<div class="hse-ivdate">Interview: '+hseEsc(x.interviewDate)+'</div>';
       html += '<div class="hse-actions">';
       if(x.WhatsApp) html += '<a class="hse-wa" href="'+hseWa(x.WhatsApp)+'" target="_blank" rel="noopener"><i class="fab fa-whatsapp"></i> WhatsApp</a>';
       html += '<button class="hse-edit-btn" onclick="hseEditPerson('+x._idx+')"><i class="fas fa-pen"></i> Edit</button>';
@@ -10412,10 +10429,10 @@ function hseRenderPage(){
   // Load photos asynchronously
   hseData.forEach(x => {
     let photoKey = x.photoKey || String(x._idx);
-    hseGetPhoto(photoKey).then(photoData => {
+    hseGetPhoto(photoKey).then(hseCleanPhoto).then(photoData => {
       if(photoData){
-        let el = document.getElementById('hse-photo_'+x._idx);
-        if(el) el.innerHTML = '<img src="'+photoData+'">';
+        let el = document.querySelector('#hse-photo_'+x._idx+' .hse-pic');
+        if(el) el.innerHTML = '<img src="'+photoData+'" alt="'+hseEsc(x.Name)+'">';
       }
     });
   });
@@ -10622,11 +10639,7 @@ function hseOpenAdd(){
   hseCurrentPhoto = null;
   hsePhotoRaw = null;
   var pv = document.getElementById('hse-pv');
-  if(pv){ pv.innerHTML = 'No photo'; pv.style.borderRadius = '12px'; }
-  var z = document.getElementById('hse-photoZoom'); if(z) z.value = 100;
-  var px = document.getElementById('hse-photoPanX'); if(px) px.value = 0;
-  var py = document.getElementById('hse-photoPanY'); if(py) py.value = 0;
-  var sh = document.getElementById('hse-photoShape'); if(sh) sh.value = 'circle';
+  hseResetPhotoView(pv);
   hseRefreshCompanyDatalist();
   document.getElementById('hse-dupWarn').classList.remove('show');
   document.getElementById('hse-modal').classList.add('show');
@@ -10656,15 +10669,11 @@ function hseEditPerson(idx){
   hseCurrentPhoto = null;
   hsePhotoRaw = null;
   var pvEl = document.getElementById('hse-pv');
-  if(pvEl){ pvEl.innerHTML = 'No photo'; pvEl.style.borderRadius = '12px'; }
+  hseResetPhotoView(pvEl);
   let photoKey = x.photoKey || String(idx);
-  hseGetPhoto(photoKey).then(photoData => {
-    if(photoData){
-      hsePhotoRaw = photoData;
-      hseCurrentPhoto = photoData;
-      if(typeof hseApplyPhotoShape === 'function') hseApplyPhotoShape();
-      else if(pvEl) pvEl.innerHTML = '<img src="'+photoData+'" style="width:100%;height:100%;object-fit:cover">';
-    }
+  hseGetPhoto(photoKey).then(hseCleanPhoto).then(photoData => {
+    // Show the saved photo as it is; it is saved again only if it gets changed
+    if(photoData && hseEditingIndex === idx && !hsePhotoRaw){ hsePhotoRaw = photoData; hseShowPhotoPreview(photoData); }
   });
   
   document.getElementById('hse-dupWarn').classList.remove('show');
@@ -10751,51 +10760,109 @@ function hseClearPhoto(){
   hseCurrentPhoto = null;
   hsePhotoRaw = null;
   var pv = document.getElementById('hse-pv');
-  if(pv){ pv.innerHTML = 'No photo'; pv.style.borderRadius = '12px'; }
+  hseResetPhotoView(pv);
   var inp = document.getElementById('hse-photoInput');
   if(inp) inp.value = '';
 }
+function hseResetPhotoView(pv){
+  if(pv){ pv.innerHTML = 'No photo'; pv.classList.remove('has-photo'); }
+  [['hse-photoZoom',100],['hse-photoPanX',0],['hse-photoPanY',0]].forEach(function(v){ var el = document.getElementById(v[0]); if(el) el.value = v[1]; });
+  var inp = document.getElementById('hse-photoInput'); if(inp) inp.value = '';
+}
+function hseShowPhotoPreview(url){
+  var pv = document.getElementById('hse-pv');
+  if(!pv) return;
+  pv.classList.add('has-photo');
+  pv.innerHTML = '<img src="'+url+'" alt="" draggable="false">';
+  hseBindPhotoDrag(pv);
+}
+/* Photos saved before 22 Dec 2026 were cut to a circle and stored as JPEG, which
+   turned the corners black. Paint those corners with the colour at the edge of the
+   circle, so the photo is clean in any frame. Other photos come back unchanged. */
+var _hseCleanCache = new Map();
+function hseCleanPhoto(url){
+  if(!url || String(url).indexOf('data:image') !== 0) return Promise.resolve(url);
+  if(_hseCleanCache.has(url)) return _hseCleanCache.get(url);
+  var job = new Promise(function(resolve){
+    var img = new Image();
+    img.onerror = function(){ resolve(url); };
+    img.onload = function(){
+      try{
+        var n = img.width;
+        if(n < 40 || Math.abs(n - img.height) > 1){ resolve(url); return; }
+        var c = document.createElement('canvas'); c.width = c.height = n;
+        var ctx = c.getContext('2d'); ctx.drawImage(img, 0, 0, n, n);
+        var im = ctx.getImageData(0, 0, n, n), d = im.data, r = n / 2, a, k, x, y, i;
+        // black everywhere just outside the circle, on all four corners?
+        for(a = 0; a < 4; a++) for(k = -4; k <= 4; k++){
+          var t = Math.PI / 4 + a * Math.PI / 2 + k * 0.08;
+          for(var q = 1.06; q < 1.3; q += 0.06){
+            x = Math.floor(r + Math.cos(t) * r * q); y = Math.floor(r + Math.sin(t) * r * q);
+            if(x < 0 || y < 0 || x >= n || y >= n) continue;
+            i = (y * n + x) * 4;
+            if(d[i] > 28 || d[i + 1] > 28 || d[i + 2] > 28){ resolve(url); return; }
+          }
+        }
+        // average colour of the photo's rim, all the way round, softened
+        var S = 180, rim = [], soft = [];
+        for(k = 0; k < S; k++){
+          var th = k / S * Math.PI * 2, m = [0, 0, 0], cnt = 0;
+          for(var p = 0.90; p <= 0.955; p += 0.011){
+            i = (Math.floor(r + Math.sin(th) * r * p) * n + Math.floor(r + Math.cos(th) * r * p)) * 4;
+            m[0] += d[i]; m[1] += d[i + 1]; m[2] += d[i + 2]; cnt++;
+          }
+          rim.push([m[0] / cnt, m[1] / cnt, m[2] / cnt]);
+        }
+        for(k = 0; k < S; k++){
+          var o = [0, 0, 0];
+          for(a = -3; a <= 3; a++) for(i = 0; i < 3; i++) o[i] += rim[(k + a + S) % S][i] / 7;
+          soft.push(o);
+        }
+        var r0 = r * 0.965, r1 = r * 0.985;
+        for(y = 0; y < n; y++) for(x = 0; x < n; x++){
+          var dx = x + 0.5 - r, dy = y + 0.5 - r, dist = Math.sqrt(dx * dx + dy * dy);
+          if(dist <= r0) continue;
+          var f = Math.min(1, (dist - r0) / (r1 - r0)), pos = (Math.atan2(dy, dx) / (Math.PI * 2) + 1) % 1 * S, lo = Math.floor(pos) % S, w = pos - Math.floor(pos), A = soft[lo], B = soft[(lo + 1) % S];
+          i = (y * n + x) * 4;
+          for(k = 0; k < 3; k++) d[i + k] = d[i + k] * (1 - f) + (A[k] * (1 - w) + B[k] * w) * f;
+        }
+        ctx.putImageData(im, 0, 0);
+        resolve(c.toDataURL('image/jpeg', 0.92));
+      }catch(e){ resolve(url); }
+    };
+    img.src = url;
+  });
+  if(_hseCleanCache.size > 300) _hseCleanCache.clear();
+  _hseCleanCache.set(url, job);
+  return job;
+}
 function hseApplyPhotoShape(){
   if(!hsePhotoRaw) return;
-  var shape = (document.getElementById('hse-photoShape')||{}).value || 'circle';
+  var raw = hsePhotoRaw;
   var zoom = parseInt((document.getElementById('hse-photoZoom')||{}).value || 100, 10) / 100;
   var panX = parseInt((document.getElementById('hse-photoPanX')||{}).value || 0, 10) / 100; // -0.5..0.5
   var panY = parseInt((document.getElementById('hse-photoPanY')||{}).value || 0, 10) / 100;
   var img = new Image();
   img.onload = function(){
-    var size = 320;
+    if(raw !== hsePhotoRaw) return;                 // another photo was chosen meanwhile
+    var sw = img.width, sh = img.height;
+    var side = Math.min(sw, sh) / zoom;
+    // Always saved as a full square: the round frame is only how it is shown
+    var size = Math.max(320, Math.min(480, Math.round(side)));
     var canvas = document.createElement('canvas');
     canvas.width = size; canvas.height = size;
     var ctx = canvas.getContext('2d');
-    ctx.clearRect(0,0,size,size);
-    if(shape === 'circle'){
-      ctx.beginPath();
-      ctx.arc(size/2, size/2, size/2, 0, Math.PI*2);
-      ctx.closePath();
-      ctx.clip();
-    }
-    var sw = img.width, sh = img.height;
-    var side = Math.min(sw, sh) / zoom;
-    var maxShiftX = Math.max(0, (sw - side) / 2);
-    var maxShiftY = Math.max(0, (sh - side) / 2);
-    var sx = (sw - side) / 2 + panX * maxShiftX * 2;
-    var sy = (sh - side) / 2 + panY * maxShiftY * 2;
+    ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, size, size);
+    ctx.imageSmoothingQuality = 'high';
+    var sx = (sw - side) / 2 + panX * (sw - side);
+    var sy = (sh - side) / 2 + panY * (sh - side);
     sx = Math.max(0, Math.min(sw - side, sx));
     sy = Math.max(0, Math.min(sh - side, sy));
     ctx.drawImage(img, sx, sy, side, side, 0, 0, size, size);
-    hseCurrentPhoto = canvas.toDataURL('image/jpeg', 0.9);
-    var pv = document.getElementById('hse-pv');
-    if(pv){
-      pv.innerHTML = '<img src="'+hseCurrentPhoto+'" draggable="false" style="width:100%;height:100%;object-fit:cover;pointer-events:none;user-select:none">';
-      pv.style.borderRadius = shape === 'circle' ? '50%' : '12px';
-      pv.style.width = '160px';
-      pv.style.height = '160px';
-      pv.style.cursor = 'grab';
-      pv.style.touchAction = 'none';
-      hseBindPhotoDrag(pv);
-    }
+    hseCurrentPhoto = canvas.toDataURL('image/jpeg', 0.88);
+    hseShowPhotoPreview(hseCurrentPhoto);
   };
-  img.src = hsePhotoRaw;
+  img.src = raw;
 }
 var _hseDrag = {active:false,x:0,y:0};
 function hseBindPhotoDrag(pv){
@@ -10841,6 +10908,7 @@ function hsePreviewPhoto(e){
   if(!file || !file.type.startsWith('image/')) return;
   let reader = new FileReader();
   reader.onload = function(){
+    hseResetPhotoView(document.getElementById('hse-pv'));
     hsePhotoRaw = reader.result;
     hseApplyPhotoShape();
   };
@@ -10925,6 +10993,7 @@ function hseHandleDrop(e){
   if(!file || !file.type.startsWith('image/')) return;
   let reader = new FileReader();
   reader.onload = function(){
+    hseResetPhotoView(document.getElementById('hse-pv'));
     hsePhotoRaw = reader.result;
     hseApplyPhotoShape();
   };
