@@ -2632,7 +2632,6 @@ body .glass-card,body .kpi-card{transition:border-color .2s ease,background-colo
      corporate  Corporate Blue   royal-blue header, navy KPI tiles, white cards, blue charts (default)
      lavender   Soft Indigo      indigo sidebar, lavender page, white rounded cards, indigo + orange
      command    Command Center   charcoal page, dark grey cards, blue charts
-     pearl      Pearl White      the light twin of Command Center: white frame, pearl page, blue charts
      greyorange Enterprise Grey Orange  dark grey sidebar, light grey page, white cards, orange
      dashgreen  Dash Green       deep-green frame, cream cards, fresh-green charts
    Every colour in the dashboard comes from the tokens below.
@@ -2685,33 +2684,6 @@ body[data-theme="command"]{
   --t-sb-thumb:rgba(255,255,255,0.28);
   --t-overlay:rgba(0,0,0,0.6);
 }
-body[data-theme="pearl"]{
-  --t-canvas:#f4f5f7; --t-surface:#ffffff; --t-surface-2:#f8f9fb; --t-surface-3:#eef0f3;
-  --t-border:#e6e8ec; --t-border-strong:#d5d9df;
-  --t-text:#1f2328; --t-text-2:#5f6670; --t-text-3:#868c95;
-  --t-accent:#2f6fdb; --t-accent-rgb:47,111,219; --t-on-accent:#ffffff; --t-accent-soft:rgba(47,111,219,0.08);
-  --t-chart-1:#2f6fdb; --t-chart-2:#8db8f5;
-  --t-side-bg:#ffffff; --t-side-border:#e6e8ec; --t-side-text:#1f2328; --t-side-text-2:#5f6670;
-  --t-side-hover:#f2f4f7; --t-side-active-bg:#eaf1fd; --t-side-active-text:#1d4fae; --t-side-active-bar:#2f6fdb;
-  --t-head-bg:#ffffff; --t-head-border:#e6e8ec; --t-head-text:#1f2328; --t-head-text-2:#5f6670;
-  --t-head-btn-bg:#f4f5f7; --t-head-btn-border:#dfe2e7; --t-head-btn-text:#1f2328;
-  --t-card-border:#e6e8ec; --t-card-shadow:0 1px 2px rgba(16,24,40,0.04);
-  --t-radius:10px; --t-radius-sm:7px;
-  --t-title-font:'Inter','Segoe UI',system-ui,sans-serif; --t-title-weight:700; --t-title-size:14px; --t-title-color:#1f2328;
-  --t-nav-font:'Inter','Segoe UI',system-ui,sans-serif;
-  --t-kpi-bg:#f1f3f6; --t-kpi-border:#e3e6eb; --t-kpi-label:#1f2328; --t-kpi-label-weight:600; --t-kpi-label-size:12.5px;
-  --t-kpi-value:#111827; --t-kpi-value-weight:700; --t-kpi-sub:#5f6670; --t-kpi-icon-bg:#1f2328; --t-kpi-icon-fg:#ffffff;
-  --t-kpi-rule:rgba(17,24,39,0.22);
-  --t-th-bg:#f4f5f7; --t-th-text:#3a4048; --t-row-alt:#fafbfc; --t-row-hover:#eef3fc;
-  --t-input-bg:#ffffff; --t-input-border:#d9dde3;
-  --t-pos:#2e9a4f; --t-neg:#d64545; --t-warn:#d9891a; --t-info:#2f6fdb;
-  --t-sb-thumb:rgba(17,24,39,0.25);
-  --t-overlay:rgba(17,24,39,0.40);
-}
-/* On Pearl White's white header the cyan ADMIN badge is too faint: use the theme blue */
-body[data-theme="pearl"] .admin-badge{background:rgba(47,111,219,0.10) !important;color:#1d4fae !important;}
-/* The MBL logo is white; on Pearl White's white sidebar it is shown in MBL blue */
-body[data-theme="pearl"] .sidebar-logo .logo-img{filter:brightness(0) saturate(100%) invert(31%) sepia(100%) saturate(4802%) hue-rotate(216deg) brightness(59%) contrast(92%) !important;}
 body[data-theme="corporate"]{
   --t-canvas:#ececec; --t-surface:#ffffff; --t-surface-2:#f4f6f9; --t-surface-3:#e8edf5;
   --t-border:rgba(15,30,60,0.08); --t-border-strong:rgba(15,30,60,0.16);
@@ -2802,7 +2774,6 @@ body[data-theme]{
 body[data-theme="lavender"]{--surface-rgb:255,255,255;}
 body[data-theme="dashgreen"]{--surface-rgb:244,243,228;}
 body[data-theme="command"]{--surface-rgb:44,44,44;}
-body[data-theme="pearl"]{--surface-rgb:255,255,255;}
 body[data-theme="corporate"]{--surface-rgb:255,255,255;}
 body[data-theme="greyorange"]{--surface-rgb:255,255,255;}
 
@@ -3490,10 +3461,6 @@ window.MBL_THEMES = [
    preview:{side:'#161616', canvas:'#1e1e1e', card:'#2c2c2c', a:'#4a86e8', b:'#8db8f5'},
    palette:['#4a86e8','#8db8f5','#2f62b8','#5cb85c','#f0a33c','#e05a5a','#b9d3fa','#3a75d6','#6fa0ee','#9ccc65','#ffca6b','#1f4c94','#d6e5fc','#7cb342','#ff8a65'],
    pos:'#5cb85c', neg:'#e05a5a', warn:'#f0a33c', muted:'#8c8c8c', surface:'#2c2c2c', text:'#f2f2f2', text2:'#a9a9a9', grid:'rgba(255,255,255,0.08)'},
-  {key:'pearl', name:'Pearl White', light:true,
-   preview:{side:'#ffffff', canvas:'#eceef2', card:'#ffffff', a:'#2f6fdb', b:'#8db8f5'},
-   palette:['#2f6fdb','#8db8f5','#1f4c94','#2e9a4f','#e69a1c','#d64545','#b9d3fa','#3a75d6','#6fa0ee','#7cb342','#f5b04f','#163a75','#d6e5fc','#5b9e3f','#ff8a65'],
-   pos:'#2e9a4f', neg:'#d64545', warn:'#d9891a', muted:'#868c95', surface:'#ffffff', text:'#1f2328', text2:'#5f6670', grid:'rgba(17,24,39,0.08)'},
   {key:'greyorange', name:'Enterprise Grey Orange', light:true,
    preview:{side:'#3b3b3b', canvas:'#ececec', card:'#ffffff', a:'#f39c1f', b:'#3b3b3b'},
    palette:['#f39c1f','#3b3b3b','#f7c27a','#8a8a8a','#d97f0a','#bdbdbd','#fbe0b8','#5a5a5a','#f5b04f','#1f1f1f','#e6a24a','#a6a6a6','#fdd8a0','#707070','#c9761a'],
