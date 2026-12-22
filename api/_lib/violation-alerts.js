@@ -35,7 +35,7 @@ const TZ = 'Asia/Riyadh';
 export const EMAIL_THEMES = {
   corporate:  { band: '0e3e94', rule: '2453b8', sub: 'c9d6f2', th: '0e3e94', thText: 'ffffff', title: '0e3e94', canvas: 'ececec', card: 'ffffff', neg: 'd93f3f' },
   lavender:   { band: '5054c8', rule: 'f2894e', sub: 'dcdcf7', th: '5b5fd6', thText: 'ffffff', title: '5054c8', canvas: 'eceefb', card: 'ffffff', neg: 'e5534b' },
-  cmdyellow:  { band: '111111', rule: 'f5c518', sub: 'f5c518', th: '262626', thText: 'f5c518', title: '7a5c00', canvas: '1a1a1a', card: 'ffffff', neg: 'e05a5a' },
+  pearl:      { band: '2f6fdb', rule: '1f2328', sub: 'dbe7fb', th: 'f1f3f6', thText: '1f2328', title: '1d4fae', canvas: 'f4f5f7', card: 'ffffff', neg: 'd64545' },
   command:    { band: '161616', rule: '4a86e8', sub: 'b5b5b5', th: '2c2c2c', thText: 'ffffff', title: '2f62b8', canvas: '1e1e1e', card: 'ffffff', neg: 'e05a5a' },
   greyorange: { band: '3b3b3b', rule: 'f39c1f', sub: 'f7c27a', th: '3b3b3b', thText: 'ffffff', title: 'c9761a', canvas: 'ececec', card: 'ffffff', neg: 'd9534f' },
   dashgreen:  { band: '0c3123', rule: '8fdc6e', sub: 'c5ec9f', th: '1f5a42', thText: 'ffffff', title: '1f5a42', canvas: '123f30', card: 'f4f3e4', neg: 'c9403b' },
