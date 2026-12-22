@@ -2834,9 +2834,10 @@ body[data-theme] .nav-item.active .nav-icon,
 body[data-theme] .nav-item.active .nav-count{color:var(--t-side-active-text) !important;font-weight:600 !important;}
 body[data-theme] .sidebar-nav{scrollbar-gutter:auto;}
 
-/* Spotlight: a short neon lamp on the left edge of the selected page shines
-   a cone of light across its row. The lamp slides to whatever item the mouse
-   is over and slides back when the mouse leaves. */
+/* Floating button: the selected page's icon becomes a solid glowing round
+   button that floats out of the menu in a small cut-out. It glides to the
+   item under the mouse (the icon changes on the way) and glides back when
+   the mouse leaves. */
 body[data-theme]{--t-neon:var(--t-side-active-bar);}
 body[data-theme="corporate"]{--t-neon:#7cc0ff;}
 body[data-theme="lavender"]{--t-neon:#d6d0ff;}
@@ -2844,38 +2845,34 @@ body[data-theme="command"]{--t-neon:#6ea4ff;}
 body[data-theme="greyorange"]{--t-neon:#ffae3d;}
 body[data-theme="dashgreen"]{--t-neon:#8fdc6e;}
 body[data-theme] .sidebar-nav{position:relative;}
-.mbl-spot{
-  position:absolute;top:0;left:0;width:0;height:0;z-index:0;pointer-events:none;opacity:0;
-  transition:opacity .25s ease;
+.mbl-fab{
+  position:absolute;top:0;left:0;width:34px;height:34px;margin:-17px 0 0 -17px;z-index:2;pointer-events:none;
+  border-radius:50%;display:flex;align-items:center;justify-content:center;opacity:0;
+  background:radial-gradient(circle at 50% 30%,color-mix(in srgb,var(--t-neon) 70%,#ffffff),var(--t-neon) 70%);
+  color:var(--t-side-bg);font-size:15px;
+  box-shadow:0 0 0 3px var(--t-side-bg),0 0 14px 3px color-mix(in srgb,var(--t-neon) 55%,transparent),0 8px 16px rgba(0,0,0,0.30);
+  transition:opacity .25s ease;will-change:transform;
 }
-.mbl-spot.on{opacity:1;}
-.mbl-spot.glide{transition:opacity .25s ease,transform .42s cubic-bezier(.22,1,.36,1);}
-.mbl-spot .spot-cone{
-  position:absolute;inset:0;border-radius:var(--t-radius-sm);
-  clip-path:polygon(0 26%,100% 0,100% 100%,0 74%);
-  background:linear-gradient(90deg,color-mix(in srgb,var(--t-neon) 46%,transparent),color-mix(in srgb,var(--t-neon) 16%,transparent) 55%,color-mix(in srgb,var(--t-neon) 4%,transparent));
-}
-.mbl-spot .spot-lamp{
-  position:absolute;left:0;top:26%;bottom:26%;width:3px;border-radius:2px;
-  background:var(--t-neon);
-  box-shadow:0 0 6px var(--t-neon),0 0 14px color-mix(in srgb,var(--t-neon) 60%,transparent);
-}
+.mbl-fab.on{opacity:1;}
+.mbl-fab.glide{transition:opacity .25s ease,transform .5s cubic-bezier(.22,1,.36,1);}
+.mbl-fab i{color:var(--t-side-bg) !important;filter:none !important;transition:opacity .12s ease,transform .25s ease;}
+.mbl-fab.swap i{opacity:0;transform:scale(.6);}
 body.mbl-lens-ready[data-theme] .sidebar-nav .nav-item{position:relative;z-index:1;}
 body.mbl-lens-ready[data-theme] .sidebar-nav .nav-item.active,
 body.mbl-lens-ready[data-theme] .sidebar-nav .nav-item.active:hover,
 body.mbl-lens-ready[data-theme] .sidebar-nav .nav-item:hover{background:transparent !important;box-shadow:none !important;}
 body.mbl-lens-ready[data-theme] .sidebar-nav .nav-item .nav-label,
-body.mbl-lens-ready[data-theme] .sidebar-nav .nav-item .nav-icon,
 body.mbl-lens-ready[data-theme] .sidebar-nav .nav-item .nav-count{transition:color .3s ease;}
-/* The lit item */
-body.mbl-lens-ready[data-theme] .sidebar-nav .nav-item.spot-here .nav-icon{color:var(--t-neon) !important;}
-body.mbl-lens-ready[data-theme] .sidebar-nav .nav-item.spot-here .nav-label,
-body.mbl-lens-ready[data-theme] .sidebar-nav .nav-item.spot-here .nav-count{color:var(--t-side-text) !important;font-weight:600 !important;}
-/* When the light is elsewhere, the selected page looks like any other item */
+body.mbl-lens-ready[data-theme] .sidebar-nav .nav-item .nav-icon{transition:color .3s ease,opacity .2s ease;}
+/* The item the button floats on: its own icon has become the button */
+body.mbl-lens-ready[data-theme] .sidebar-nav .nav-item.fab-here .nav-icon{opacity:0;}
+body.mbl-lens-ready[data-theme] .sidebar-nav .nav-item.fab-here .nav-label,
+body.mbl-lens-ready[data-theme] .sidebar-nav .nav-item.fab-here .nav-count{color:var(--t-side-text) !important;font-weight:600 !important;}
+/* When the button is elsewhere, the selected page looks like any other item */
 body.mbl-lens-ready[data-theme] .sidebar-nav.lens-away .nav-item.active .nav-label,
 body.mbl-lens-ready[data-theme] .sidebar-nav.lens-away .nav-item.active .nav-icon,
 body.mbl-lens-ready[data-theme] .sidebar-nav.lens-away .nav-item.active .nav-count{color:var(--t-side-text-2) !important;font-weight:500 !important;}
-@media (prefers-reduced-motion: reduce){ .mbl-spot,.mbl-spot.glide{transition:none;} }
+@media (prefers-reduced-motion: reduce){ .mbl-fab,.mbl-fab.glide,.mbl-fab i{transition:none;} }
 body[data-theme] .sidebar-footer{
   background:transparent !important;border-top:1px solid color-mix(in srgb,var(--t-side-text) 12%,transparent) !important;
 }
@@ -3927,45 +3924,58 @@ function buildSidebar(){
   nav.innerHTML = html;
 }
 
-/* Spotlight for the sidebar (see .mbl-spot). The light rests on the selected
-   page, slides to the item under the mouse and slides back when the mouse
-   leaves. The menu is rebuilt on every page change, so the light is put back
-   in it and slides on from where it was. */
+/* Floating button for the sidebar (see .mbl-fab). The button rests on the
+   selected page, glides to the item under the mouse and glides back when the
+   mouse leaves. The menu is rebuilt on every page change, so the button is
+   put back in it and glides on from where it was. */
 (function(){
-  var nav = null, spot = null, hoverEl = null, here = null, placed = false;
+  var nav = null, fab = null, hoverEl = null, here = null, placed = false, iconKey = '', swapT = 0;
   function mark(el){
-    if(here && here !== el) here.classList.remove('spot-here');
-    here = el; if(el) el.classList.add('spot-here');
+    if(here && here !== el) here.classList.remove('fab-here');
+    here = el; if(el) el.classList.add('fab-here');
   }
+  function iconOf(a){ var i = a.querySelector('.nav-icon i'); return i ? i.className : ''; }
+  function setIcon(c){ iconKey = c; fab.innerHTML = c ? '<i class="' + c + '"></i>' : ''; }
   function go(key){
-    if(!nav || !spot) return;
-    if(spot.parentNode !== nav) nav.insertBefore(spot, nav.firstChild);
+    if(!nav || !fab) return;
+    if(fab.parentNode !== nav) nav.appendChild(fab);
     var a = null;
     if(key) a = nav.querySelector('.nav-item[data-key="' + key + '"]');
     else if(hoverEl && hoverEl.isConnected) a = hoverEl;
     else { hoverEl = null; a = nav.querySelector('.nav-item.active'); }
-    if(!a || !a.offsetHeight){ spot.classList.remove('on', 'glide'); placed = false; mark(null); return; }
+    if(!a || !a.offsetHeight){ fab.classList.remove('on', 'glide'); placed = false; mark(null); return; }
     nav.classList.toggle('lens-away', !a.classList.contains('active'));
     mark(a);
-    spot.style.left = a.offsetLeft + 'px';
-    spot.style.width = a.offsetWidth + 'px';
-    spot.style.height = a.offsetHeight + 'px';
-    spot.style.transform = 'translateY(' + a.offsetTop + 'px)';
-    spot.classList.add('on');
-    if(!placed){ placed = true; void spot.offsetWidth; requestAnimationFrame(function(){ spot.classList.add('glide'); }); }
+    var ic = a.querySelector('.nav-icon') || a;
+    var x = a.offsetLeft + ic.offsetLeft + ic.offsetWidth / 2;
+    var y = a.offsetTop + ic.offsetTop + ic.offsetHeight / 2;
+    var t = 'translate(' + x + 'px,' + y + 'px)';
+    var c = iconOf(a);
+    if(!placed){
+      setIcon(c); fab.style.transform = t; fab.classList.add('on');
+      placed = true; void fab.offsetWidth;
+      requestAnimationFrame(function(){ fab.classList.add('glide'); });
+      return;
+    }
+    if(fab.style.transform === t && c === iconKey) return;
+    fab.style.transform = t;
+    if(c !== iconKey){
+      // the old icon fades out as the button leaves, the new one pops in on arrival
+      clearTimeout(swapT); fab.classList.add('swap');
+      swapT = setTimeout(function(){ setIcon(c); fab.classList.remove('swap'); }, 220);
+    }
   }
-  function redraw(){ spot.classList.remove('glide'); placed = false; go(); }
+  function redraw(){ fab.classList.remove('glide'); placed = false; go(); }
   function init(){
     nav = document.getElementById('sidebarNav');
-    if(!nav || spot) return;
-    spot = document.createElement('div'); spot.className = 'mbl-spot'; spot.setAttribute('aria-hidden', 'true');
-    spot.innerHTML = '<div class="spot-cone"></div><div class="spot-lamp"></div>';
+    if(!nav || fab) return;
+    fab = document.createElement('div'); fab.className = 'mbl-fab'; fab.setAttribute('aria-hidden', 'true');
     document.body.classList.add('mbl-lens-ready');
     new MutationObserver(function(list){
       var changed = list.some(function(m){
         if(m.type === 'attributes') return m.oldValue !== null && m.target.classList.contains('nav-item') &&
           (/\bactive\b/.test(m.oldValue) !== m.target.classList.contains('active'));
-        return Array.prototype.some.call(m.addedNodes, function(n){ return n !== spot; });
+        return Array.prototype.some.call(m.addedNodes, function(n){ return n !== fab; });
       });
       if(changed) requestAnimationFrame(function(){ go(); });
     }).observe(nav, { childList:true, subtree:true, attributes:true, attributeFilter:['class'], attributeOldValue:true });
