@@ -37,3 +37,20 @@ parts joined; parts renamed in plain English.
 
 **Licence of these two files:** CC BY-SA 4.0. Anyone who passes on a changed version of them must keep
 this credit and the same licence. This applies to these two model files, not to the dashboard code.
+
+---
+
+# Inner organs — credits & licence
+
+**File:** `body_organs.glb` (brain, eyes, airways, lungs, heart, digestive organs, kidneys and bladder in the X-ray view)
+
+**Source:** the same Z-Anatomy / BodyParts3D atlas and converted copy as above (CC BY-SA 4.0), which itself includes:
+
+- Kidneys and ureters: Human Reference Atlas 3D reference organs, kidney v1.3 and ureter v1.2 (Browne K.,
+  Schlehlein H.), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)
+- Brain surface: "Brain for Blender" by Anderson M. Winkler, CC BY-SA
+
+**Changes made for this dashboard:** organs selected, moved and scaled into the pose of `human_body.glb`,
+simplified, small parts joined and renamed in plain English.
+
+**Licence of this file:** CC BY-SA 4.0, on the same terms as the bones and muscles above.

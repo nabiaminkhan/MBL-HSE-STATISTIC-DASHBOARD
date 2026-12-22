@@ -3,19 +3,21 @@
  * Used by:  OUR CLINIC page      -> mblBodyMapMountClinic()
  *           INCIDENT TRACKER page -> mblBodyMapMountIncidents(subKey)
  *
- * Every report that names a body part / complaint gets a pointer pin on a
- * rotatable 3D human body. Click a report in the list and the body turns to
- * that spot and the pin pulses; click a pin (or any body area) and the
- * matching reports are selected / filtered.
+ * Every report that names a body part / complaint is counted on that area of a
+ * rotatable 3D human body. The area glows by number of reports and has one
+ * numbered label at the side, joined to the spot by a line. Click a label (or
+ * the body) to list the reports of that area; click a report and the body turns
+ * to its spot, marked with a target.
  *
  * The body is a real, photo-scanned human model (models/human_body.glb, A-pose,
  * 1.82 m, +Z front, anatomical LEFT = +X) described by bodymap-model.json, which
  * also holds the anchor for every body region. Three.js, OrbitControls and
  * GLTFLoader are loaded lazily from /vendor (same-origin, cached by sw.js).
  *
- * The same body can be seen four ways: Skin, Muscles, Skeleton and X-ray. The
- * bones and muscles (models/body_skeleton.glb, models/body_muscles.glb) stand in
- * the same pose and are fetched only when one of those views is opened. Credits
+ * The same body can be seen four ways: Full body (all reports), Muscles (muscle
+ * cases), Skeleton (bone and joint cases) and X-ray (internal illness, with the
+ * organs); layersOf() decides where a report belongs. The bones, muscles and
+ * organs (models/body_skeleton, body_muscles, body_organs .glb) stand in the same pose and are fetched only when one of those views is opened. Credits
  * and licence: models/CREDITS.md.
  * Nothing is stored or published by this module - it only reads the rows
  * already held in APP_DATA.
@@ -74,7 +76,7 @@ function parseModel(THREE, data){
   });
 }
 /* Bones and muscles: each file is fetched once, on first use */
-var ANAT_FILES = {bones:'models/body_skeleton.glb', muscles:'models/body_muscles.glb'};
+var ANAT_FILES = {bones:'models/body_skeleton.glb', muscles:'models/body_muscles.glb', organs:'models/body_organs.glb'};
 var anatPromises = {};
 function loadAnatomy(kind){
   if(!anatPromises[kind]){
@@ -135,14 +137,14 @@ var REGIONS = {
 /* What lies under each body area: spot = [radius in metres, push from the
    anchor towards the surface]; b = bones, m = muscles and tendons, in plain words. */
 var ANATOMY = {
-  head:      {spot:[0.13,0.00], b:'Skull: forehead, top, side and back plates', m:'Forehead and temple muscles, scalp tendon'},
-  eye:       {spot:[0.045,0.07], b:'Eye socket: cheekbone and forehead bone', m:'Eye-closing muscle (orbicularis oculi)'},
+  head:      {spot:[0.13,0.00], b:'Skull: forehead, top, side and back plates', m:'Forehead and temple muscles, scalp tendon', o:'Brain'},
+  eye:       {spot:[0.045,0.07], b:'Eye socket: cheekbone and forehead bone', m:'Eye-closing muscle (orbicularis oculi)', o:'Eyeball'},
   ear:       {spot:[0.05,0.03], b:'Temple and ear bone (temporal)', m:'Temple muscle (temporalis)'},
-  nose:      {spot:[0.04,0.08], b:'Nose bone (nasal), upper jaw', m:'Nose muscles'},
-  mouth:     {spot:[0.055,0.06], b:'Teeth, upper jaw (maxilla), lower jaw (mandible)', m:'Lip and cheek muscles, jaw muscle (masseter)'},
+  nose:      {spot:[0.04,0.08], b:'Nose bone (nasal), upper jaw', m:'Nose muscles', o:'Nose lining and passages'},
+  mouth:     {spot:[0.055,0.06], b:'Teeth, upper jaw (maxilla), lower jaw (mandible)', m:'Lip and cheek muscles, jaw muscle (masseter)', o:'Tongue'},
   face:      {spot:[0.06,0.05], b:'Cheekbone, upper jaw, lower jaw', m:'Cheek, smile and jaw muscles'},
-  neck:      {spot:[0.085,0.00], b:'Neck bones C1 to C7', m:'Side neck muscle (sternocleidomastoid), upper trapezius'},
-  throat:    {spot:[0.06,0.05], b:'Throat bone (hyoid), voice box', m:'Throat muscles, side neck muscle'},
+  neck:      {spot:[0.085,0.00], b:'Neck bones C1 to C7', m:'Side neck muscle (sternocleidomastoid), upper trapezius', o:'Throat, thyroid gland'},
+  throat:    {spot:[0.06,0.05], b:'Throat bone (hyoid), voice box', m:'Throat muscles, side neck muscle', o:'Throat (pharynx), windpipe, food pipe'},
   shoulder:  {spot:[0.10,0.00], b:'Collarbone, shoulder blade, top of the upper arm bone', m:'Shoulder muscle (deltoid), rotator cuff'},
   upper_arm: {spot:[0.12,0.00], b:'Upper arm bone (humerus)', m:'Biceps, triceps'},
   elbow:     {spot:[0.075,0.00], b:'Ends of the upper arm bone, radius and ulna', m:'Biceps and triceps tendons, forearm muscles'},
@@ -150,11 +152,11 @@ var ANATOMY = {
   wrist:     {spot:[0.05,0.00], b:'8 small wrist bones, ends of the radius and ulna', m:'Wrist band and finger tendons'},
   hand:      {spot:[0.07,0.00], b:'5 hand bones (metacarpals)', m:'Thumb pad, palm and little finger muscles'},
   finger:    {spot:[0.14,-0.02], b:'Finger bones: 3 in each finger, 2 in the thumb', m:'Finger tendons'},
-  chest:     {spot:[0.17,0.07], b:'Ribs and breastbone (sternum)', m:'Chest muscle (pectoralis), rib muscles'},
+  chest:     {spot:[0.17,0.07], b:'Ribs and breastbone (sternum)', m:'Chest muscle (pectoralis), rib muscles', o:'Lungs, heart, airways'},
   upper_back:{spot:[0.17,0.09], b:'Upper back bones T1 to T12, back of the ribs, shoulder blades', m:'Trapezius, rhomboids, latissimus dorsi'},
-  lower_back:{spot:[0.12,0.06], b:'Lower back bones L1 to L5, base of the spine (sacrum)', m:'Spine muscles (erector spinae), latissimus dorsi'},
-  abdomen:   {spot:[0.15,0.09], b:'No bone in front: the spine lies behind', m:'Front and side belly muscles (abdominals)'},
-  pelvis:    {spot:[0.12,0.03], b:'Hip bones (pelvis), base of the spine', m:'Inner thigh muscles, hip bending muscle'},
+  lower_back:{spot:[0.12,0.06], b:'Lower back bones L1 to L5, base of the spine (sacrum)', m:'Spine muscles (erector spinae), latissimus dorsi', o:'Kidneys'},
+  abdomen:   {spot:[0.15,0.09], b:'No bone in front: the spine lies behind', m:'Front and side belly muscles (abdominals)', o:'Stomach, liver, intestines, pancreas, spleen'},
+  pelvis:    {spot:[0.12,0.03], b:'Hip bones (pelvis), base of the spine', m:'Inner thigh muscles, hip bending muscle', o:'Bladder'},
   buttock:   {spot:[0.13,0.07], b:'Hip bone, tailbone (coccyx)', m:'Buttock muscle (gluteus maximus)'},
   hip:       {spot:[0.11,0.02], b:'Hip bone (pelvis), top of the thigh bone', m:'Side hip muscle (gluteus medius), hip bending muscle'},
   thigh:     {spot:[0.17,0.00], b:'Thigh bone (femur)', m:'Front thigh (quadriceps), back thigh (hamstrings)'},
@@ -165,9 +167,37 @@ var ANATOMY = {
   foot:      {spot:[0.13,0.00], b:'Heel bone, mid-foot bones, 5 metatarsals', m:'Sole muscles and toe tendons'},
   toe:       {spot:[0.075,0.00], b:'Toe bones: 3 in each toe, 2 in the big toe', m:'Toe tendons'}
 };
-var MODES = [['skin', 'Skin', 'fa-person'], ['muscles', 'Muscles', 'fa-dumbbell'], ['bones', 'Skeleton', 'fa-bone'], ['xray', 'X-ray', 'fa-x-ray']];
+var MODES = [['skin', 'Full body', 'fa-person'], ['muscles', 'Muscles', 'fa-dumbbell'], ['bones', 'Skeleton', 'fa-bone'], ['xray', 'X-ray', 'fa-x-ray']];
 var savedMode = {};        // keeps the chosen view when a page redraws its map
+var MODE_LAYER = {muscles:'muscle', bones:'bone', xray:'inside'};
+var MODE_WORD = {muscles:'muscle', bones:'bone', xray:'internal'};
+var HEAT = ['#ffc93c', '#ff8a1f', '#f0341c'];   // few -> many reports
+var SHORT = {mouth:'Mouth', abdomen:'Abdomen', pelvis:'Pelvis', finger:'Finger', shin:'Lower leg', foot:'Foot', general:'Whole body', upper_arm:'Upper arm', upper_back:'Upper back', lower_back:'Lower back'};
 var HI_COLOR = '#ff7a00';  // affected area in the anatomy views
+
+/* Which view shows a report besides Full body: bone and joint cases on the
+   skeleton, muscle / tendon cases on the muscles, internal illness on the X-ray.
+   Cuts, burns, rashes and other surface cases stay on the full body only. */
+var BONE_RE = /\b(fractur\w*|broke|broken|dislocat\w*|bones?|joints?|arthr\w*|osteo\w*|gout|crush\w*|amputat\w*|tooth\w*|teeth|dental|molars?|spondyl\w*|dis[ck]s?|slipped\s*dis[ck])\b/;
+var MUSCLE_RE = /\b(musc\w*|musculo\w*|strain\w*|sprain\w*|cramp\w*|spasm\w*|myalgia|stiff\w*|tendon\w*|tendin\w*|ligament\w*|pulled|twist\w*|sciatica|lumbago|bruis\w*|contusion\w*|swell\w*|swollen|body\s*(aches?|pains?)|back\s*(aches?|pains?))\b/;
+var SKIN_RE = /\b(cuts?|lacerat\w*|abrasion\w*|graz\w*|scratch\w*|wounds?|burns?|burnt|scald\w*|rash\w*|itch\w*|skin|blister\w*|bites?|bitten|stings?|splinter\w*|punctur\w*|foreign\s*bod\w*|dust|debris|particles?|ulcers?|boils?|abscess\w*|dressing)\b/;
+var INSIDE_RE = /\b(kidneys?|renal|urin\w*|uti|stones?|fever|flu|influenza|infect\w*|cough\w*|breath\w*|asthma\w*|hypertens\w*|diabet\w*|headaches?|migraine|dizz\w*|vertigo|concussion|gastr\w*|vomit\w*|nausea|diarr\w*)\b/;
+var HOME_LAYER = {head:'inside', eye:'inside', ear:'inside', nose:'inside', throat:'inside', chest:'inside', abdomen:'inside', pelvis:'inside', general:'inside',
+  mouth:'bone', elbow:'bone', wrist:'bone', hand:'bone', finger:'bone', hip:'bone', knee:'bone', ankle:'bone', foot:'bone', toe:'bone',
+  face:'muscle', neck:'muscle', shoulder:'muscle', upper_arm:'muscle', forearm:'muscle', upper_back:'muscle', lower_back:'muscle', buttock:'muscle', thigh:'muscle', calf:'muscle', shin:'muscle'};
+function layersOf(text, regions){
+  if(!regions.length) return [];
+  var t = String(text || '').toLowerCase().replace(/\b(no|not|without|denies|nil)\s+(any\s+|evidence\s+of\s+|signs?\s+of\s+)?[a-z]+/g, ' ');
+  var trunk = regions.every(function(g){ return g.key === 'abdomen' || g.key === 'chest'; });
+  var out = [];
+  if(BONE_RE.test(t)) out.push('bone');
+  if(MUSCLE_RE.test(t) && !(trunk && !/musc|strain|bruis|contus/.test(t))) out.push('muscle');   // stomach cramps are internal
+  if(INSIDE_RE.test(t)) out.push('inside');
+  if(!out.length && !SKIN_RE.test(t)){
+    regions.forEach(function(g){ var l = HOME_LAYER[g.key]; if(l && out.indexOf(l) < 0) out.push(l); });
+  }
+  return out;
+}
 
 /* Keyword rules. Order matters: a matched phrase is blanked out so later,
    broader rules (e.g. "back", "arm") cannot match it again.             */
@@ -201,9 +231,8 @@ var RULES = [
   ['foot',      /\b(foot|feet|heel|soles?|plantar)\b/],
   ['ankle',     /\bankles?\b/],
   ['shin',      /\b(shins?|legs?|tibia|lower\s*leg)\b/],
-  ['general',   /\b(fever|flu|influenza|cold|fatigue|weak\w*|heat\s*(stress|stroke|exhaustion|rash)?|heatstroke|dehydrat\w*|sun\s*stroke|allerg\w*|rash\w*|skin|itch\w*|body\s*(ache|aches|pain|pains)|malaise|diabet\w*|glucose|sugar|burns?|whole\s*body|multiple|general|unwell|sick|bruis\w*)\b/]
+  ['general',   /\b(fever|flu|influenza|cold|fatigue|weak\w*|heat\s*(stress|stroke|exhaustion|rash)?|heatstroke|dehydrat\w*|sun\s*stroke|allerg\w*|rash\w*|skin|itch\w*|body\s*(ache|aches|pain|pains)|malaise|musculo\w*|muscular|muscle\s*(aches?|pains?)|myalgia|diabet\w*|glucose|sugar|burns?|whole\s*body|multiple|general|unwell|sick|bruis\w*)\b/]
 ];
-var SMALLPIN = {eye:0.55, ear:0.6, nose:0.55, mouth:0.6, finger:0.6, toe:0.6, wrist:0.75, ankle:0.8, hand:0.8, elbow:0.85, face:0.8};
 var SUPPRESS = { finger:'hand', toe:'foot' };   // more specific region wins
 var NONE_RE = /^\s*(none|n\/?a|nil|no|not\s*applicable|not\s*reported|-+|#value!?)\s*$/i;
 
@@ -264,12 +293,17 @@ function dateOnly(v){ return tr(v).substring(0, 10); }
 function short(s, n){ s = tr(s); return s.length > n ? s.substring(0, n - 1) + '…' : s; }
 
 /* Marker colours follow the dashboard theme (bad / warning / good / other) */
+function bmNear(a, b){
+  var x = parseInt(String(a).slice(1), 16), y = parseInt(String(b).slice(1), 16);
+  return Math.abs((x >> 16) - (y >> 16)) + Math.abs((x >> 8 & 255) - (y >> 8 & 255)) + Math.abs((x & 255) - (y & 255)) < 110;
+}
 function bmCol(k){
   var fb = {neg:'#ef5350', warn:'#ffa726', pos:'#66bb6a', alt:'#ab47bc', accent:'#26c6da'};
   try{
     var m = window.mblThemeMeta && window.mblThemeMeta();
     if(!m) return fb[k];
-    if(k === 'alt') return m.palette[1];
+    // some themes use nearly the same colour for both; the groups must stay apart
+    if(k === 'alt') return bmNear(m.palette[1], m.warn) || bmNear(m.palette[1], m.neg) ? '#4f9bd9' : m.palette[1];
     if(k === 'accent') return m.palette[0];
     return m[k] || fb[k];
   }catch(e){ return fb[k]; }
@@ -338,7 +372,7 @@ function incidentReports(rows){
       title: [tr(r['Event Type']), tr(r['Incident Category'])].filter(Boolean).join(' · ') || ('Incident #' + (i + 1)),
       sub: [d, tr(r['Building / Area'])].filter(Boolean).join(' · '),
       sortKey: d + ' ' + tr(r['Event Time']),
-      regions: regs, areaSource: src,
+      regions: regs, areaSource: src, typeText: inj + ' ' + src,
       noBodyNote: (!regs.length) ? (injured ? 'Injury recorded, but no body part could be matched' : 'No injury / body part recorded') : '',
       fields: [
         ['Record ID', tr(r['Record ID'])],
@@ -384,7 +418,25 @@ function ensureStyles(){
   '.bm-stage canvas:active{cursor:grabbing}' +
   '.bm-over{position:absolute;pointer-events:none;font-size:11px;color:var(--text-muted)}' +
   '.bm-over.bl{left:12px;bottom:10px}' +
-  '.bm-legend{position:absolute;right:10px;top:10px;display:flex;flex-direction:column;gap:4px;padding:8px 10px;border-radius:10px;background:rgba(0,0,0,.38);font-size:11px;color:var(--text-secondary);pointer-events:none}' +
+  '.bm-legend{display:flex;flex-wrap:wrap;align-items:center;gap:5px 16px;margin-top:8px;padding:8px 11px;border-radius:10px;background:rgba(0,0,0,.2);font-size:11px;color:var(--text-secondary)}' +
+  '.bm-scale{display:flex;align-items:center;gap:7px;margin-left:auto}.bm-scale u{display:block;width:74px;height:8px;border-radius:4px;background:linear-gradient(90deg,' + HEAT.join(',') + ')}' +
+  '.bm-calls{position:absolute;inset:0;z-index:2;pointer-events:none;overflow:hidden}' +
+  '.bm-calls svg{position:absolute;inset:0;width:100%;height:100%}' +
+  '.bm-calls path{fill:none;stroke:var(--t-text-2,#8aa);stroke-width:1.1;opacity:.6}.bm-calls circle{fill:var(--t-surface,#fff);stroke:var(--t-text,#234);stroke-width:1.6}' +
+  '.bm-calls g.far path{stroke-dasharray:3 3;opacity:.4}.bm-calls g.far circle{opacity:.45}' +
+  '.bm-calls g.hot path{opacity:1;stroke-width:1.8;stroke:var(--t-accent,#29c)}' +
+  '.bm-call{position:absolute;left:0;top:0;pointer-events:auto;cursor:pointer;display:flex;align-items:center;gap:7px;height:30px;padding:0 10px 0 3px;border-radius:15px;font:600 11.5px/1.1 inherit;font-family:inherit;white-space:nowrap;' +
+    'color:var(--t-text,#fff);background:var(--t-surface,#12303a);border:1px solid var(--t-border,rgba(255,255,255,.25))}' +
+  '.bm-call.rt{flex-direction:row-reverse;padding:0 3px 0 10px}' +
+  '.bm-call:hover,.bm-call.on{border-color:var(--t-accent,#29c)}.bm-call:focus-visible{outline:2px solid var(--t-accent,#29c);outline-offset:1px}' +
+  '.bm-ring{flex:0 0 24px;width:24px;height:24px;border-radius:50%;display:grid;place-items:center}' +
+  '.bm-ring b{display:grid;place-items:center;width:18px;height:18px;border-radius:50%;font-size:10px;font-weight:700;background:var(--t-surface,#12303a);color:var(--t-text,#fff)}' +
+  '.bm-ring.big{flex-basis:30px;width:30px;height:30px}.bm-ring.big b{width:23px;height:23px;font-size:10.5px}' +
+  '.bm-more{position:absolute;right:12px;bottom:10px;font-size:11px;color:var(--text-muted)}' +
+  '.bm-stage.xray .bm-call{background:#0b2130;border-color:#2b5a75;color:#e4f3fb}.bm-stage.xray .bm-call .bm-ring b{background:#0b2130;color:#e4f3fb}.bm-stage.xray .bm-call:hover,.bm-stage.xray .bm-call.on{border-color:#8fd0f0}' +
+  '.bm-stage.xray .bm-calls path{stroke:#8fc4de}.bm-stage.xray .bm-calls circle{fill:#0b2130;stroke:#cfeaf8}.bm-stage.xray .bm-more{color:#a9c6d8}' +
+  '.bm-btn .ct{font-weight:600;font-size:11px;opacity:.75}' +
+  '.bm-bar{display:flex;height:8px;border-radius:4px;overflow:hidden;margin:2px 0 10px}.bm-bar i{display:block}' +
   '.bm-legend i{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:6px;vertical-align:-1px}' +
   '.bm-label{position:absolute;left:0;top:0;z-index:3;pointer-events:none;max-width:210px;padding:7px 10px;border-radius:10px;font-size:12px;line-height:1.35;' +
     'color:#fff;background:rgba(6,24,26,.92);border:1px solid rgba(255,255,255,.28);box-shadow:0 6px 22px rgba(0,0,0,.45);transition:opacity .2s;display:none}' +
@@ -418,12 +470,12 @@ function ensureStyles(){
   '.bm-modes .bm-btn{display:flex;align-items:center;justify-content:center;gap:7px;min-height:40px;font-size:12px;padding:8px 6px}' +
   '.bm-btn:focus-visible{outline:2px solid var(--accent-cyan);outline-offset:2px}' +
   '@media(max-width:420px){.bm-modes .bm-btn i{display:none}}' +
-  '@media(max-width:520px){.bm-stage{height:500px}.bm-legend{left:8px;right:8px;top:8px;display:grid;grid-template-columns:1fr 1fr;gap:3px 8px;padding:6px 9px;font-size:10px;white-space:nowrap}}' +
+  '@media(max-width:520px){.bm-stage{height:500px}.bm-scale{margin-left:0}.bm-modes{grid-template-columns:repeat(2,minmax(0,1fr))}' +
+    '.bm-call{height:26px;font-size:10px;gap:4px;padding:0 7px 0 2px;border-radius:13px}.bm-call.rt{padding:0 2px 0 7px}.bm-ring{flex-basis:20px;width:20px;height:20px}.bm-ring b{width:15px;height:15px;font-size:9px}}' +
   'body[data-theme] .bm-stage.xray,.bm-stage.xray{background:radial-gradient(ellipse at 50% 42%,#0d2a3d 0%,#061119 62%,#03080c 100%) !important}' +
   '.bm-stage.xray .bm-over{color:#a9c6d8}' +
   '.bm-load{position:absolute;left:50%;top:14px;transform:translateX(-50%);z-index:5;padding:8px 13px;border-radius:9px;font-size:12px;color:#fff;background:rgba(0,0,0,.82);display:none;text-align:center;max-width:80%}' +
-  '.bm-key{display:none}.bm-key.on{display:block}.bm-legend .bm-key i{border-radius:2px}' +
-  '.bm-credit{display:none;margin:7px 2px 0;font-size:11px;color:var(--text-muted)}.bm-credit.on{display:block}.bm-credit a{color:inherit;text-decoration:underline}' +
+    '.bm-credit{display:none;margin:7px 2px 0;font-size:11px;color:var(--text-muted)}.bm-credit.on{display:block}.bm-credit a{color:inherit;text-decoration:underline}' +
   '.bm-empty{padding:14px;color:var(--text-muted);font-size:12px;text-align:center}';
   document.head.appendChild(st);
 }
@@ -445,26 +497,29 @@ function mount(containerId, cfg){
 
   var reports = cfg.reports;
   var withBody = reports.filter(function(r){ return r.regions.length; }).length;
+  reports.forEach(function(r){ r.layers = layersOf(r.typeText || r.areaSource, r.regions); });
+  function modeCount(m){ return m === 'skin' ? reports.length : reports.filter(function(r){ return r.layers.indexOf(MODE_LAYER[m]) >= 0; }).length; }
   host.innerHTML =
     '<div class="glass-card bm-card animate-in">' +
       '<div class="bm-head"><div class="bm-title"><i class="fas fa-person" style="color:var(--accent-cyan)"></i> ' + esc(cfg.title) + '</div>' +
         '<div class="bm-tools">' +
           '<button class="bm-btn" data-v="front">Front</button><button class="bm-btn" data-v="back">Back</button>' +
           '<button class="bm-btn" data-v="left">Left</button><button class="bm-btn" data-v="right">Right</button>' +
-          '<button class="bm-btn on" data-t="pins" title="Show a pin for every report">All pins</button>' +
+          '<button class="bm-btn on" data-t="labels" aria-pressed="true" title="Show or hide the numbered labels">Labels</button>' +
           '<button class="bm-btn" data-t="spin" title="Slowly rotate the body">Auto-rotate</button>' +
           '<button class="bm-btn" data-v="reset"><i class="fas fa-undo"></i> Reset</button>' +
         '</div></div>' +
       '<p class="bm-hint">' + esc(cfg.hint) + '</p>' +
       '<div class="bm-body">' +
         '<div class="bm-left"><div class="bm-modes" role="group" aria-label="Body view">' + MODES.map(function(m){
-          return '<button type="button" class="bm-btn' + (m[0] === 'skin' ? ' on' : '') + '" data-m="' + m[0] + '" aria-pressed="' + (m[0] === 'skin') + '"><i class="fas ' + m[2] + '" aria-hidden="true"></i>' + m[1] + '</button>'; }).join('') + '</div>' +
+          return '<button type="button" class="bm-btn' + (m[0] === 'skin' ? ' on' : '') + '" data-m="' + m[0] + '" aria-pressed="' + (m[0] === 'skin') + '"><i class="fas ' + m[2] + '" aria-hidden="true"></i>' + m[1] + ' <span class="ct">' + modeCount(m[0]) + '</span></button>'; }).join('') + '</div>' +
         '<div class="bm-stage"><div class="bm-msg">Loading 3D body…</div>' +
-          '<div class="bm-legend">' + cfg.legend.map(function(l){ return '<div><i style="background:' + l[0] + '"></i>' + esc(l[1]) + '</div>'; }).join('') +
-            '<div class="bm-key"><i style="background:' + HI_COLOR + '"></i>Affected area</div></div>' +
-          '<div class="bm-over bl">Drag to rotate · scroll / pinch to zoom · click a pin or body area</div>' +
+          '<div class="bm-over bl">Drag to rotate · scroll / pinch to zoom · click a label or body area</div>' +
+          '<div class="bm-calls"><svg aria-hidden="true"></svg><div class="bm-more"></div></div>' +
           '<div class="bm-label"></div><div class="bm-tip"></div><div class="bm-load" role="status"></div></div>' +
-          '<div class="bm-credit">Anatomy: <a href="https://github.com/Z-Anatomy/Models-of-human-anatomy" target="_blank" rel="noopener">Z-Anatomy</a>, based on BodyParts3D (DBCLS), <a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noopener">CC BY-SA 4.0</a>, posed and simplified. For understanding only, not for diagnosis.</div></div>' +
+          '<div class="bm-legend">' + cfg.legend.map(function(l){ return '<div><i style="background:' + l[0] + '"></i>' + esc(l[1]) + '</div>'; }).join('') +
+            '<div class="bm-scale">Few <u></u> Many reports</div></div>' +
+          '<div class="bm-credit">Anatomy: <a href="https://github.com/Z-Anatomy/Models-of-human-anatomy" target="_blank" rel="noopener">Z-Anatomy</a>, based on BodyParts3D (DBCLS), <a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noopener">CC BY-SA 4.0</a>, posed and simplified (<a href="models/CREDITS.md" target="_blank" rel="noopener">all credits</a>). For understanding only, not for diagnosis.</div></div>' +
         '<div class="bm-side">' +
           '<input class="bm-search" type="search" placeholder="Search reports…" aria-label="Search reports">' +
           '<div class="bm-count"><span class="bm-n"></span><span class="bm-filter"></span></div>' +
@@ -483,17 +538,19 @@ function mount(containerId, cfg){
   var nEl = host.querySelector('.bm-n');
   var filterEl = host.querySelector('.bm-filter');
 
-  var state = { sel: null, q: '', region: null, pins: true, spin: false };
+  var state = { sel: null, q: '', region: null, labels: true, spin: false, mode: 'skin' };
   var byId = {}; reports.forEach(function(r){ byId[r.id] = r; });
 
   /* ---------- list / detail (work even without WebGL) ---------- */
   function regionText(r){
     return r.regions.map(function(g){ return regionLabel(g.key, g.side); }).join(' + ');
   }
-  function visible(){
+  function inView(r){ return state.mode === 'skin' || r.layers.indexOf(MODE_LAYER[state.mode]) >= 0; }
+  function visible(anyArea){
     return reports.filter(function(r){
+      if(!inView(r)) return false;
       if(state.q && r.searchText.indexOf(state.q) < 0) return false;
-      if(state.region){
+      if(state.region && !anyArea){
         var f = state.region;
         return r.regions.some(function(g){
           if(g.key !== f.key) return false;
@@ -509,12 +566,13 @@ function mount(containerId, cfg){
   }
   function renderList(){
     var list = visible();
-    nEl.textContent = list.length + ' of ' + reports.length + ' reports · ' + withBody + ' with a body area';
+    nEl.textContent = list.length + ' of ' + reports.length + ' reports · ' + (state.mode === 'skin' ? withBody + ' with a body area' : MODE_WORD[state.mode] + ' cases');
     filterEl.innerHTML = state.region
       ? '<span class="bm-chip" data-clear="1" title="Clear area filter">' + esc(regionLabel(state.region.key, state.region.side)) + ' <i class="fas fa-times"></i></span>' : '';
     if(!list.length){
       listEl.innerHTML = '<div class="bm-empty">' + (state.region
-        ? 'No reports for ' + esc(regionLabel(state.region.key, state.region.side)) + '.'
+        ? 'No ' + (state.mode === 'skin' ? '' : MODE_WORD[state.mode] + ' ') + 'reports for ' + esc(regionLabel(state.region.key, state.region.side)) + '.'
+        : (reports.length && !state.q) ? 'No ' + MODE_WORD[state.mode] + ' cases on record.'
         : (reports.length ? 'No reports match your search.' : esc(cfg.empty))) + '</div>';
       return;
     }
@@ -525,17 +583,35 @@ function mount(containerId, cfg){
         '</span></button>';
     }).join('');
   }
+  /* what a clicked area holds: split by type, what lies there, latest report */
+  function areaSummary(){
+    var g = state.region, list = visible(), A = ANATOMY[g.key], by = {};
+    list.forEach(function(r){ (by[r.cls] = by[r.cls] || {n:0, c:r.color}).n++; });
+    var h = '<h4>' + esc(regionLabel(g.key, g.side)) + ' · ' + list.length + (list.length === 1 ? ' report' : ' reports') + '</h4>';
+    if(list.length) h += '<div class="bm-bar">' + Object.keys(by).map(function(c){ return '<i style="background:' + by[c].c + ';width:' + (by[c].n / list.length * 100) + '%"></i>'; }).join('') + '</div>';
+    h += '<dl>' + Object.keys(by).map(function(c){ return '<dt>' + esc(c) + '</dt><dd>' + by[c].n + '</dd>'; }).join('');
+    if(list.length) h += '<dt>Latest</dt><dd>' + esc(list[0].sub) + '</dd>';
+    return h + hereRows([g]) + '</dl>';
+  }
+  function hereRows(regions){
+    var h = '';
+    [['Bones here', 'b'], ['Muscles here', 'm'], ['Organs here', 'o']].forEach(function(k){
+      var t = []; regions.forEach(function(g){ var v = (ANATOMY[g.key] || {})[k[1]]; if(v && t.indexOf(v) < 0) t.push(v); });
+      if(t.length) h += '<dt>' + k[0] + '</dt><dd>' + esc(t.join('; ')) + '</dd>';
+    });
+    return h;
+  }
   function renderDetail(){
     var r = byId[state.sel];
+    if(!r && state.region){ detailEl.innerHTML = areaSummary(); return; }
     if(!r){ detailEl.innerHTML = '<div class="bm-empty">Select a report to see its details and the exact spot on the body.</div>'; return; }
     var h = '<h4><span class="bm-dot" style="background:' + r.color + ';margin:0"></span>' + esc(r.title) + '</h4><dl>';
     h += '<dt>Body area</dt><dd>' + (r.regions.length ? esc(regionText(r)) + (r.areaSource ? ' <span style="color:var(--text-muted)">(from “' + esc(short(r.areaSource, 60)) + '”)</span>' : '') : esc(r.noBodyNote || 'Not recorded')) + '</dd>';
     r.regions.forEach(function(g){
       if(REGIONS[g.key].kind === 'sym' && !g.side) h += '<dt></dt><dd style="color:var(--text-muted)">Side not stated – shown on the right.</dd>';
     });
-    var bn = [], ms = [];
-    r.regions.forEach(function(g){ var a = ANATOMY[g.key]; if(a){ if(bn.indexOf(a.b) < 0) bn.push(a.b); if(ms.indexOf(a.m) < 0) ms.push(a.m); } });
-    if(bn.length) h += '<dt>Bones here</dt><dd>' + esc(bn.join('; ')) + '</dd><dt>Muscles here</dt><dd>' + esc(ms.join('; ')) + '</dd>';
+    if(r.regions.length) h += '<dt>Shown in</dt><dd>' + esc(MODES.filter(function(m){ return m[0] === 'skin' || r.layers.indexOf(MODE_LAYER[m[0]]) >= 0; }).map(function(m){ return m[1]; }).join(', ')) + '</dd>';
+    h += hereRows(r.regions);
     r.fields.forEach(function(f){ if(f[1]) h += '<dt>' + esc(f[0]) + '</dt><dd>' + esc(f[1]) + '</dd>'; });
     detailEl.innerHTML = h + '</dl>';
   }
@@ -566,7 +642,7 @@ function mount(containerId, cfg){
     controls.minDistance = 0.7; controls.maxDistance = 6;
     controls.minPolarAngle = 0.15; controls.maxPolarAngle = Math.PI - 0.15;
     controls.autoRotateSpeed = 1.6;
-    var HOME = {az:0, pol:Math.PI / 2 - 0.04, dist:4.3, t:new THREE.Vector3(0, 0.93, 0)};
+    var HOME = {az:0, pol:Math.PI / 2 - 0.04, dist:W < 420 ? 4.7 : 4.3, t:new THREE.Vector3(0, 0.93, 0)};
     controls.target.copy(HOME.t);
     camera.position.set(0, 0.93 + HOME.dist * Math.cos(HOME.pol), HOME.dist * Math.sin(HOME.pol));
     controls.update();
@@ -592,6 +668,21 @@ function mount(containerId, cfg){
       body.add(m);
       if(!/eyelash|teeth/i.test(m.name)) pickable.push(m);
     });
+    /* the clothed body glows where reports are */
+    var NS = 32, heatU = {hs:{value:[]}, hc:{value:[]}, hd:{value:[]}, hn:{value:0}};
+    for(var hi0 = 0; hi0 < NS; hi0++){ heatU.hs.value.push(new THREE.Vector4()); heatU.hc.value.push(new THREE.Vector4()); heatU.hd.value.push(0); }
+    function glow(sh){
+      sh.uniforms.hs = heatU.hs; sh.uniforms.hc = heatU.hc; sh.uniforms.hd = heatU.hd; sh.uniforms.hn = heatU.hn;
+      sh.vertexShader = 'varying vec3 vBmW;\n' + sh.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\n vBmW = (modelMatrix * vec4(transformed, 1.0)).xyz;');
+      sh.fragmentShader = 'varying vec3 vBmW; uniform vec4 hs[32]; uniform vec4 hc[32]; uniform float hd[32]; uniform int hn;\n' + sh.fragmentShader.replace('#include <tonemapping_fragment>',
+        '{ float bw = 0.0; vec3 bc = vec3(0.0); for(int i = 0; i < 32; i++){ if(i >= hn) break; if(hd[i] * vBmW.x < 0.0) continue;' +
+        ' float q = smoothstep(0.0, 1.0, clamp((1.25 - distance(vBmW, hs[i].xyz) / hs[i].w) / 0.8, 0.0, 1.0)) * hc[i].w; if(q > bw){ bw = q; bc = hc[i].rgb; } }' +
+        ' float lm = dot(gl_FragColor.rgb, vec3(0.3, 0.6, 0.1)); gl_FragColor.rgb = mix(gl_FragColor.rgb, bc * (0.42 + 1.0 * lm), bw * 0.9); }\n#include <tonemapping_fragment>');
+    }
+    parts.forEach(function(m){
+      if(/eye|teeth/i.test(m.name)) return;
+      (Array.isArray(m.material) ? m.material : [m.material]).forEach(function(mt){ mt.onBeforeCompile = glow; mt.needsUpdate = true; });
+    });
     // ground
     var ringM = new THREE.MeshBasicMaterial({color:bmHex('accent'), transparent:true, opacity:0.55, side:THREE.DoubleSide});
     var ring = new THREE.Mesh(new THREE.RingGeometry(0.46, 0.475, 72), ringM); ring.rotation.x = -Math.PI / 2; ring.position.y = 0.002; scene.add(ring);
@@ -603,22 +694,28 @@ function mount(containerId, cfg){
     var mode = 'skin', wanted = 'skin', layers = {}, layerJobs = {};
     var loadEl = host.querySelector('.bm-load'), hintEl = host.querySelector('.bm-over.bl'), SKIN_HINT = hintEl.textContent;
     var rimSkin = rim.color.clone();
-    var GLOW_VS = 'attribute float aHi; varying float vHi; varying vec3 vN; varying vec3 vE; void main(){ vHi = aHi; vec4 e = modelViewMatrix * vec4(position, 1.0); vN = normalMatrix * normal; vE = -e.xyz; gl_Position = projectionMatrix * e; }';
+    var GLOW_VS = 'attribute float aHi; attribute vec3 aTint; varying float vHi; varying vec3 vT; varying vec3 vN; varying vec3 vE; void main(){ vHi = aHi; vT = aTint; vec4 e = modelViewMatrix * vec4(position, 1.0); vN = normalMatrix * normal; vE = -e.xyz; gl_Position = projectionMatrix * e; }';
     var shellM = new THREE.ShaderMaterial({
       uniforms:{c:{value:new THREE.Color()}, k:{value:0.4}, base:{value:0.03}},
-      vertexShader:GLOW_VS.replace('attribute float aHi; ', '').replace('vHi = aHi; ', 'vHi = 0.0; '),
+      vertexShader:GLOW_VS.replace('attribute float aHi; attribute vec3 aTint; ', '').replace('vHi = aHi; vT = aTint; ', 'vHi = 0.0; vT = vec3(0.0); '),
       fragmentShader:'uniform vec3 c; uniform float k; uniform float base; varying vec3 vN; varying vec3 vE; void main(){ float f = 1.0 - abs(dot(normalize(vN), normalize(vE))); gl_FragColor = vec4(c, base + k * pow(f, 2.4)); }',
       transparent:true, depthWrite:false});
     var xrayM = new THREE.ShaderMaterial({
-      uniforms:{hi:{value:new THREE.Color(HI_COLOR)}, dim:{value:1}},
+      uniforms:{dim:{value:1}},
       vertexShader:GLOW_VS,
-      fragmentShader:'uniform vec3 hi; uniform float dim; varying float vHi; varying vec3 vN; varying vec3 vE; void main(){ float f = pow(1.0 - abs(dot(normalize(vN), normalize(vE))), 1.6); vec3 b = mix(vec3(0.045, 0.10, 0.14), vec3(0.36, 0.54, 0.65), f) * dim; vec3 h = hi * (0.24 + 0.50 * f); gl_FragColor = vec4(mix(b, h, vHi), 1.0); }',
+      fragmentShader:'uniform float dim; varying float vHi; varying vec3 vT; varying vec3 vN; varying vec3 vE; void main(){ float f = pow(1.0 - abs(dot(normalize(vN), normalize(vE))), 1.6); vec3 b = vT * (0.10 + 0.72 * f) * dim; vec3 h = vT * (0.24 + 0.50 * f); gl_FragColor = vec4(mix(b, h, vHi), 1.0); }',
       transparent:true, depthWrite:false, blending:THREE.AdditiveBlending, side:THREE.DoubleSide});
+    /* organs: solid, softly lit from the front, so their colour stays readable behind the glowing ribs */
+    var organM = new THREE.ShaderMaterial({
+      uniforms:{dim:{value:1}}, vertexShader:GLOW_VS,
+      fragmentShader:'uniform float dim; varying float vHi; varying vec3 vT; varying vec3 vN; varying vec3 vE; void main(){ float d = abs(dot(normalize(vN), normalize(vE))); vec3 b = vT * (0.45 + 0.75 * d) * dim; vec3 h = vT * (0.34 + 0.52 * d); gl_FragColor = vec4(mix(b, h, vHi), 1.0); }',
+      side:THREE.DoubleSide});
     var solidM = {
       bones:new THREE.MeshStandardMaterial({vertexColors:true, roughness:0.62, metalness:0, side:THREE.DoubleSide}),
       muscles:new THREE.MeshStandardMaterial({vertexColors:true, roughness:0.5, metalness:0, side:THREE.DoubleSide})
     };
     var LIN = function(h){ return new THREE.Color(h).convertSRGBToLinear(); };
+    var X_BONE = [0.31, 0.47, 0.57], X_ORGAN = {Brain:[0.30, 0.22, 0.34], Heart:[0.42, 0.13, 0.15], Main:[0.42, 0.13, 0.15], Lung:[0.12, 0.27, 0.36], Liver:[0.30, 0.15, 0.10], Stomach:[0.30, 0.21, 0.10], Large:[0.22, 0.15, 0.13], Small:[0.24, 0.15, 0.15], Kidney:[0.32, 0.13, 0.18]};
     var C_BONE = LIN('#eadfc2'), C_TENDON = LIN('#e8dccb'), C_MUSCLE = LIN('#a5332d'), C_HI = LIN(HI_COLOR), DIM = 0.84;
     var shell = new THREE.Group(); shell.visible = false; scene.add(shell);
     parts.forEach(function(m){
@@ -630,20 +727,24 @@ function mount(containerId, cfg){
       var root = gltf.scene.getObjectByName('anatomy'), grp = new THREE.Group(), sc = root.scale.x / 32767, o = root.position;
       root.children.forEach(function(m, mi){
         var a = m.geometry.attributes.position, t = m.geometry.attributes._tendon, n = a.count;
-        var P = new Float32Array(n * 3), B = new Float32Array(n * 3), c = new THREE.Color();
+        var P = new Float32Array(n * 3), B = new Float32Array(n * 3), X = new Float32Array(n * 3), c = new THREE.Color();
+        var xt = kind === 'organs' ? (X_ORGAN[m.userData.l.split(' ')[0]] || [0.20, 0.24, 0.24]) : X_BONE;
         var tone = 0.88 + 0.24 * ((mi * 0.618) % 1);               // neighbouring muscles get slightly different reds
         for(var i = 0; i < n; i++){
           P[i * 3] = a.getX(i) * sc + o.x; P[i * 3 + 1] = a.getY(i) * sc + o.y; P[i * 3 + 2] = a.getZ(i) * sc + o.z;
           if(kind === 'bones') c.copy(C_BONE); else c.copy(C_MUSCLE).multiplyScalar(tone).lerp(C_TENDON, t ? t.getX(i) / 32767 : 0);
           B[i * 3] = c.r; B[i * 3 + 1] = c.g; B[i * 3 + 2] = c.b;
+          X[i * 3] = xt[0]; X[i * 3 + 1] = xt[1]; X[i * 3 + 2] = xt[2];
         }
         var g = new THREE.BufferGeometry();
         g.setAttribute('position', new THREE.BufferAttribute(P, 3));
         g.setAttribute('color', new THREE.BufferAttribute(B.slice(), 3));
         g.setAttribute('aHi', new THREE.BufferAttribute(new Float32Array(n), 1));
+        g.setAttribute('aTint', new THREE.BufferAttribute(X, 3));
         g.setIndex(m.geometry.index); g.computeVertexNormals(); g.computeBoundingSphere();
-        var mesh = new THREE.Mesh(g, solidM[kind]);
-        mesh.userData = {label:m.userData.l, areas:m.userData.r || [], side:m.userData.s, base:B, lit:false};
+        var mesh = new THREE.Mesh(g, solidM[kind] || organM);
+        if(kind === 'organs') mesh.renderOrder = -1;
+        mesh.userData = {label:m.userData.l, areas:m.userData.r || [], side:m.userData.s, base:B, tint:xt, lit:false};
         grp.add(mesh);
       });
       grp.visible = false; scene.add(grp);
@@ -659,48 +760,85 @@ function mount(containerId, cfg){
       }
       return layerJobs[kind];
     }
-    /* the spots to colour: the selected report, or the clicked area */
+    /* the spots to colour: the selected report, the clicked area, or every area
+       of this view by its number of reports. t = 0 (few) .. 1 (many) */
+    var HC = HEAT.map(function(h){ return new THREE.Color(h); });
+    function heatColor(t){ return t < 0.5 ? HC[0].clone().lerp(HC[1], t * 2) : HC[1].clone().lerp(HC[2], t * 2 - 1); }
+    var groups = [];
+    function countGroups(){
+      var by = {}, max = 1;
+      visible(true).forEach(function(r){
+        var seen = {};
+        r.regions.forEach(function(g){
+          var sides = REGIONS[g.key].kind !== 'sym' ? [null] : g.side === 'B' ? ['L', 'R'] : [g.side || 'R'];
+          sides.forEach(function(sd){
+            var k = g.key + '|' + (sd || ''); if(seen[k]) return; seen[k] = 1;
+            var q = by[k] = by[k] || {id:k, key:g.key, side:sd, list:[], open:false};
+            q.list.push(r); if(sd && !g.side) q.open = true;               // some reports did not state the side
+          });
+        });
+      });
+      groups = Object.keys(by).map(function(k){ return by[k]; }).sort(function(a, b){ return b.list.length - a.list.length; });
+      if(groups.length) max = groups[0].list.length;
+      groups.forEach(function(g){ g.t = max > 1 ? Math.sqrt((g.list.length - 1) / (max - 1)) : 0.35; });
+    }
     function spots(){
-      var out = [], src = [];
-      if(state.sel && byId[state.sel]) src = byId[state.sel].regions; else if(state.region) src = [state.region];
+      var out = [], src;
+      if(state.sel && byId[state.sel]) src = byId[state.sel].regions.map(function(g){ return {key:g.key, side:g.side, t:0.5, s:1}; });
+      else if(state.region) src = [{key:state.region.key, side:state.region.side, t:0.5, s:1}];
+      else src = groups.map(function(g){ return {key:g.key, side:g.side, t:g.t, s:0.78 + 0.22 * g.t}; });
       src.forEach(function(g){
         var R = REGIONS[g.key], A = ANATOMY[g.key]; if(!A) return;
         var sides = R.kind === 'sym' ? (g.side === 'B' ? ['L', 'R'] : [g.side || 'R']) : R.kind === 'opt' && g.side ? (g.side === 'B' ? ['L', 'R'] : [g.side]) : [null];
         sides.forEach(function(sd){
           var x = sd === 'L' ? 1 : -1, p = V(R.pos), d = V(R.dir).normalize();
           if(R.kind === 'sym'){ p.x *= x; d.x *= x; } else if(sd) p.x = x * R.off;
-          out.push({key:g.key, side:sd, c:p.addScaledVector(d, A.spot[1]), r:A.spot[0]});
+          var c = heatColor(g.t);
+          out.push({key:g.key, side:sd, c:p.addScaledVector(d, A.spot[1]), r:A.spot[0], s:g.s, col:c, lin:c.clone().convertSRGBToLinear()});
         });
       });
       return out;
     }
     function paint(){
+      var sp = spots(), v = new THREE.Vector3(), focus = !!(state.sel || state.region);
+      heatU.hn.value = Math.min(NS, sp.length);
+      sp.slice(0, NS).forEach(function(q, i){
+        heatU.hs.value[i].set(q.c.x, q.c.y, q.c.z, q.r * 1.05); heatU.hc.value[i].set(q.lin.r, q.lin.g, q.lin.b, q.s);
+        heatU.hd.value[i] = q.side && REGIONS[q.key].kind === 'sym' ? (q.side === 'L' ? 1 : -1) : 0;
+      });
       if(mode === 'skin') return;
-      var sp = spots(), v = new THREE.Vector3();
-      ['bones', 'muscles'].forEach(function(kind){
+      var DM = focus ? DIM : 1, organAreas = {};
+      if(mode === 'xray' && layers.organs) layers.organs.children.forEach(function(m){ m.userData.areas.forEach(function(a){ organAreas[a] = 1; }); });
+      var bonesOnly = state.sel && byId[state.sel] && byId[state.sel].layers.indexOf('inside') < 0;   // a fracture seen on X-ray lights the bone
+      ['bones', 'muscles', 'organs'].forEach(function(kind){
         if(!layers[kind] || !layers[kind].visible) return;
-        solidM[kind].color.setScalar(sp.length ? DIM : 1);         // the rest steps back a little
+        if(solidM[kind]) solidM[kind].color.setScalar(DM);         // the rest steps back a little
         layers[kind].children.forEach(function(m){
           var u = m.userData;
-          var mine = sp.filter(function(s){ return u.areas.indexOf(s.key) >= 0 && (!s.side || u.side === 'c' || u.side === s.side.toLowerCase()); });
+          var mine = sp.filter(function(q){
+            if(u.areas.indexOf(q.key) < 0 || (q.side && u.side !== 'c' && u.side !== q.side.toLowerCase())) return false;
+            if(mode !== 'xray') return true;
+            return kind === 'organs' ? !bonesOnly : (bonesOnly || !organAreas[q.key]);
+          });
           if(!mine.length && !u.lit) return;
-          var pos = m.geometry.attributes.position, col = m.geometry.attributes.color, hi = m.geometry.attributes.aHi, any = false;
+          var G = m.geometry.attributes, pos = G.position, col = G.color, hi = G.aHi, tn = G.aTint, any = false;
           for(var i = 0; i < pos.count; i++){
-            v.fromBufferAttribute(pos, i); var w = 0;
+            v.fromBufferAttribute(pos, i); var w = 0, best = null;
             for(var k = 0; k < mine.length; k++){
-              var q = Math.max(0, Math.min(1, (1.2 - v.distanceTo(mine[k].c) / mine[k].r) / 0.4)); w = Math.max(w, q * q * (3 - 2 * q));
+              var q = kind === 'organs' ? 1 : Math.max(0, Math.min(1, (1.2 - v.distanceTo(mine[k].c) / mine[k].r) / 0.4));
+              q = q * q * (3 - 2 * q) * mine[k].s; if(q > w){ w = q; best = mine[k]; }
             }
-            if(w > 0) any = true;
             hi.array[i] = w;
-            var b = i * 3, L = w * 0.92;
-            col.array[b] = u.base[b] + (C_HI.r / DIM - u.base[b]) * L;
-            col.array[b + 1] = u.base[b + 1] + (C_HI.g / DIM - u.base[b + 1]) * L;
-            col.array[b + 2] = u.base[b + 2] + (C_HI.b / DIM - u.base[b + 2]) * L;
+            var b = i * 3, L = w * 0.92, on = best ? best.lin : C_HI, gl = best ? best.col : C_HI; if(best) any = true;
+            col.array[b] = u.base[b] + (on.r / DM - u.base[b]) * L;
+            col.array[b + 1] = u.base[b + 1] + (on.g / DM - u.base[b + 1]) * L;
+            col.array[b + 2] = u.base[b + 2] + (on.b / DM - u.base[b + 2]) * L;
+            tn.array[b] = u.tint[0] + (gl.r - u.tint[0]) * w; tn.array[b + 1] = u.tint[1] + (gl.g - u.tint[1]) * w; tn.array[b + 2] = u.tint[2] + (gl.b - u.tint[2]) * w;
           }
-          u.lit = any; col.needsUpdate = true; hi.needsUpdate = true;
+          u.lit = any; col.needsUpdate = true; hi.needsUpdate = true; tn.needsUpdate = true;
         });
       });
-      xrayM.uniforms.dim.value = sp.length ? 0.72 : 1;
+      xrayM.uniforms.dim.value = focus ? 0.72 : 1; organM.uniforms.dim.value = focus ? 0.7 : 1;
     }
     function showMode(){
       var skin = mode === 'skin', x = mode === 'xray';
@@ -711,24 +849,25 @@ function mount(containerId, cfg){
         layers.bones.children.forEach(function(m){ m.material = x ? xrayM : solidM.bones; });
       }
       if(layers.muscles) layers.muscles.visible = mode === 'muscles';
+      if(layers.organs) layers.organs.visible = x;
       shellM.uniforms.c.value.set(x ? '#4fa9d6' : '#7f95a8');
       shellM.uniforms.k.value = x ? 0.55 : 0.42; shellM.uniforms.base.value = x ? 0.035 : 0.02;
       shellM.blending = x ? THREE.AdditiveBlending : THREE.NormalBlending; shellM.needsUpdate = true;
       rim.color.copy(skin ? rimSkin : new THREE.Color(0xffffff)); rim.intensity = skin ? 0.8 : 0.3;
       hemi.intensity = skin ? 0.95 : 0.62; key.intensity = skin ? 0.95 : 0.72; fill.intensity = skin ? 0.35 : 0.15;
       stage.classList.toggle('xray', x);
-      host.querySelector('.bm-key').classList.toggle('on', !skin);
       host.querySelector('.bm-credit').classList.toggle('on', !skin);
       hintEl.textContent = skin ? SKIN_HINT : 'Point at or tap a part to see its name · drag to rotate · scroll / pinch to zoom';
       tipEl.style.display = 'none';
-      paint();
+      if(state.mode !== mode){ state.mode = mode; renderList(); if(!state.sel) renderDetail(); }
+      refresh();
     }
     function markMode(m){
       host.querySelectorAll('[data-m]').forEach(function(b){ var on = b.getAttribute('data-m') === m; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); });
     }
     function setMode(m){
       wanted = m; markMode(m); savedMode[containerId] = m;
-      var need = m === 'skin' ? [] : m === 'muscles' ? ['bones', 'muscles'] : ['bones'];
+      var need = m === 'skin' ? [] : m === 'muscles' ? ['bones', 'muscles'] : m === 'xray' ? ['bones', 'organs'] : ['bones'];
       if(need.every(function(k){ return layers[k]; })){ loadEl.style.display = 'none'; mode = m; showMode(); return Promise.resolve(); }
       loadEl.textContent = 'Loading the ' + (m === 'muscles' ? 'muscles' : m === 'xray' ? 'X-ray' : 'skeleton') + '…'; loadEl.style.display = 'block';
       return Promise.all(need.map(needLayer)).then(function(){
@@ -746,7 +885,7 @@ function mount(containerId, cfg){
     function partName(){
       if(mode === 'skin') return '';
       var set = layers.bones.children.concat(mode === 'muscles' ? layers.muscles.children : []);
-      var h = ray.intersectObjects(set, false)[0]; if(!h) return '';
+      var h = mode === 'xray' && ray.intersectObjects(layers.organs.children, false)[0] || ray.intersectObjects(set, false)[0]; if(!h) return '';
       var u = h.object.userData;
       return u.label + (u.side === 'l' ? ' · left' : u.side === 'r' ? ' · right' : '');
     }
@@ -794,59 +933,114 @@ function mount(containerId, cfg){
       else { var a = anchor(k, null); table.push({key:k, side:null, p:a.p, n:a.n}); }
     });
 
-    /* ----- pins ----- */
-    var pinRoot = new THREE.Group(); scene.add(pinRoot);
-    var pinsOf = {};            // report id -> [pin]
-    var allPins = [];
-    var geoCone = new THREE.ConeGeometry(0.0125, 0.07, 16); geoCone.rotateX(Math.PI); geoCone.translate(0, 0.035, 0);
-    var geoHead = new THREE.SphereGeometry(0.02, 20, 14);
-    var geoRing = new THREE.RingGeometry(0.03, 0.04, 40); geoRing.rotateX(-Math.PI / 2);
-
-    function makePin(rep, g, side, k, total){
-      var R = REGIONS[g.key];
-      var a0 = anchor(g.key, side);
-      var off = tangentOffset(a0.n, k, total);
-      var a = off ? anchor(g.key, side, off) : a0;
-      var col = new THREE.Color(rep.color);
-      var grp = new THREE.Group();
-      grp.position.copy(a.p);
-      grp.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), a.n);
-      var mCone = new THREE.MeshStandardMaterial({color:col, emissive:col, emissiveIntensity:0.55, roughness:0.4, transparent:true});
-      var mHead = new THREE.MeshStandardMaterial({color:col, emissive:col, emissiveIntensity:0.8, roughness:0.3, transparent:true});
-      var cone = new THREE.Mesh(geoCone, mCone);
-      var head = new THREE.Mesh(geoHead, mHead); head.position.y = 0.088;
-      var mRing = new THREE.MeshBasicMaterial({color:col, transparent:true, opacity:0.9, side:THREE.DoubleSide, depthWrite:false});
-      var rg = new THREE.Mesh(geoRing, mRing); rg.position.y = 0.004;
-      // the pointer leans upward so it reads as a pin from the front; the ring lies flat on the skin
-      var axisW = a.n.clone(); if(Math.abs(a.n.y) < 0.8){ axisW.y += 0.8; axisW.normalize(); }
-      var axisL = axisW.applyQuaternion(grp.quaternion.clone().invert());
-      var pinG = new THREE.Group(); pinG.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), axisL);
-      pinG.add(cone, head); grp.add(pinG, rg);
-      [cone, head, rg].forEach(function(m){ m.userData.pin = true; m.userData.rid = rep.id; });
-      pinRoot.add(grp);
-      var pin = {rid:rep.id, grp:grp, cone:mCone, head:mHead, ring:rg, ringM:mRing, p:a.p, n:a.n, key:g.key, side:side, zoom:R.zoom, scale:1, tscale:1, base:(SMALLPIN[g.key] || 1), phase:Math.random() * 6};
-      (pinsOf[rep.id] = pinsOf[rep.id] || []).push(pin);
-      allPins.push(pin);
-    }
-    // group by region so overlapping pins fan out
-    var groups = {};
-    reports.forEach(function(rep){
+    /* ----- target on the selected report's exact spot (replaces the pins) ----- */
+    var targets = new THREE.Group(); scene.add(targets);
+    var tRing = new THREE.RingGeometry(0.030, 0.0355, 48).rotateX(-Math.PI / 2), tDot = new THREE.CircleGeometry(0.009, 28).rotateX(-Math.PI / 2);
+    var tTick = new THREE.PlaneGeometry(0.0045, 0.014).rotateX(-Math.PI / 2);
+    var SMALL = {eye:0.6, ear:0.65, nose:0.6, mouth:0.7, finger:0.6, toe:0.6, wrist:0.8, ankle:0.85, hand:0.85, elbow:0.9, face:0.85};
+    function spotsOf(rep){
+      var out = [];
       rep.regions.forEach(function(g){
         var R = REGIONS[g.key], sides = [null];
         if(R.kind === 'sym') sides = g.side === 'B' ? ['L', 'R'] : [g.side || 'R'];
-        else if(R.kind === 'opt' && g.side === 'B') sides = ['L', 'R'];
-        else if(R.kind === 'opt' && (g.side === 'L' || g.side === 'R')) sides = [g.side];
-        sides.forEach(function(s){ (groups[g.key + '|' + (s || '')] = groups[g.key + '|' + (s || '')] || []).push({rep:rep, g:g, side:s}); });
+        else if(R.kind === 'opt' && g.side) sides = g.side === 'B' ? ['L', 'R'] : [g.side];
+        sides.forEach(function(sd){ var a = anchor(g.key, sd); out.push({key:g.key, side:sd, p:a.p, n:a.n, zoom:R.zoom}); });
       });
-    });
-    Object.keys(groups).forEach(function(id){
-      var arr = groups[id];
-      arr.forEach(function(it, k){ makePin(it.rep, it.g, it.side, k, arr.length); });
-    });
+      return out;
+    }
+    function drawTargets(rep, at){
+      targets.children.slice().forEach(function(g){ targets.remove(g); g.userData.mat.dispose(); });
+      at.forEach(function(a){
+        var m = new THREE.MeshBasicMaterial({color:rep.color, side:THREE.DoubleSide, transparent:true, depthWrite:false});
+        var g = new THREE.Group(); g.userData.mat = m;
+        g.add(new THREE.Mesh(tRing, m), new THREE.Mesh(tDot, m));
+        for(var i = 0; i < 4; i++){ var k = new THREE.Mesh(tTick, m); k.rotation.y = i * Math.PI / 2; k.position.set(Math.sin(i * Math.PI / 2) * 0.041, 0, Math.cos(i * Math.PI / 2) * 0.041); g.add(k); }
+        g.traverse(function(o){ o.renderOrder = 6; });
+        g.position.copy(a.p).addScaledVector(a.n, 0.008);
+        g.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), a.n);
+        g.scale.setScalar(SMALL[a.key] || 1); targets.add(g);
+      });
+    }
 
-    /* marker for a clicked body area */
-    var areaMark = new THREE.Mesh(new THREE.RingGeometry(0.035, 0.05, 40).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({color:0xffffff, transparent:true, opacity:0.95, side:THREE.DoubleSide, depthWrite:false}));
-    areaMark.visible = false; scene.add(areaMark);
+    /* ----- numbered labels at the sides, joined to the body by a line ----- */
+    var callsEl = host.querySelector('.bm-calls'), svg = callsEl.querySelector('svg'), moreEl = callsEl.querySelector('.bm-more');
+    var calls = [], callsDirty = true, SVGNS = 'http://www.w3.org/2000/svg';
+    function ringStyle(list){
+      var by = {}, at = 0, seg = [];
+      list.forEach(function(r){ by[r.color] = (by[r.color] || 0) + 1; });
+      Object.keys(by).forEach(function(c){ var e = at + by[c] / list.length * 100; seg.push(c + ' ' + at + '% ' + e + '%'); at = e; });
+      return 'background:conic-gradient(' + seg.join(',') + ')';
+    }
+    function drawCalls(){
+      calls.forEach(function(c){ c.el.remove(); c.g.remove(); }); calls = [];
+      callsDirty = true;
+      if(!state.labels || state.sel) return;
+      groups.forEach(function(g){
+        var mine = state.region && state.region.key === g.key && (!g.side || state.region.side === g.side);
+        if(state.region && !mine) return;
+        var a = table.filter(function(t){ return t.key === g.key && t.side === g.side; })[0]; if(!a) return;
+        var el = document.createElement('button'), n = g.list.length, nm = (g.open || !g.side ? '' : g.side === 'L' ? 'Left ' : 'Right ') + (SHORT[g.key] || REGIONS[g.key].label);
+        nm = nm.charAt(0) + nm.slice(1).toLowerCase(); if(g.open) el.title = 'Some of these reports do not say left or right';
+        el.type = 'button'; el.className = 'bm-call' + (mine ? ' on' : '');
+        el.setAttribute('aria-label', nm + ', ' + n + (n === 1 ? ' report' : ' reports'));
+        el.innerHTML = '<span class="bm-ring' + (n > 99 ? ' big' : '') + '" style="' + ringStyle(g.list) + '"><b>' + n + '</b></span><span>' + esc(nm) + '</span>';
+        var sg = document.createElementNS(SVGNS, 'g'), ln = document.createElementNS(SVGNS, 'path'), dt = document.createElementNS(SVGNS, 'circle');
+        dt.setAttribute('r', 3.2); sg.appendChild(ln); sg.appendChild(dt); svg.appendChild(sg); callsEl.appendChild(el);
+        el.addEventListener('click', function(){ if(mine) clearFocus(); else openArea(g.key, g.side, a); });
+        el.addEventListener('mouseenter', function(){ sg.classList.add('hot'); }); el.addEventListener('mouseleave', function(){ sg.classList.remove('hot'); });
+        calls.push({el:el, g:sg, ln:ln, dt:dt, p:a.p, n:a.n, count:n, w:el.offsetWidth, h:el.offsetHeight, mid:!g.side, sd:0});
+      });
+    }
+    var lastCam = new THREE.Matrix4(), cp = new THREE.Vector3(), cd = new THREE.Vector3();
+    function layoutCalls(){
+      if(!callsDirty && lastCam.equals(camera.matrixWorld)) return;
+      callsDirty = false; lastCam.copy(camera.matrixWorld);
+      var w = stage.clientWidth, h = stage.clientHeight, side = {l:[], r:[]}, mids = [], left = 0;
+      cp.copy(controls.target); cp.x = 0; cp.z = 0; cp.project(camera); var mx = (cp.x * 0.5 + 0.5) * w;
+      calls.forEach(function(c){
+        cp.copy(c.p).project(camera); c.x = (cp.x * 0.5 + 0.5) * w; c.y = (-cp.y * 0.5 + 0.5) * h;
+        cd.copy(camera.position).sub(c.p).normalize(); c.far = c.n.dot(cd) < -0.12;
+        c.show = c.x > 0 && c.x < w && c.y > 0 && c.y < h;
+        if(!c.show) return;
+        if(c.mid && Math.abs(c.x - mx) < 26) mids.push(c); else { c.sd = 0; (c.x < mx ? side.l : side.r).push(c); }
+      });
+      // middle areas go to the emptier side and stay there while the body turns
+      mids.sort(function(a, b){ return a.y - b.y; }).forEach(function(c){
+        if(!c.sd || Math.abs(side.l.length - side.r.length) > 3) c.sd = side.l.length <= side.r.length ? -1 : 1;
+        (c.sd < 0 ? side.l : side.r).push(c);
+      });
+      var gap = 4, top = 10, bot = h - 34;
+      ['l', 'r'].forEach(function(k){
+        var A = side[k]; if(!A.length) return;
+        var rh = A[0].h + gap, cap = Math.min(w < 520 ? 7 : 10, Math.floor((bot - top) / rh));
+        A.sort(function(a, b){ return b.count - a.count; });
+        A.splice(cap).forEach(function(c){ c.show = false; left++; });
+        A.sort(function(a, b){ return a.y - b.y; });
+        A.forEach(function(c, i){ c.ly = Math.max(top, c.y - c.h / 2, i ? A[i - 1].ly + rh : 0); });
+        for(var i = A.length - 1, lim = bot; i >= 0; i--){ A[i].ly = Math.min(A[i].ly, lim - A[i].h); lim = A[i].ly - gap; }
+        A.forEach(function(c){
+          var rt = k === 'r', x = rt ? w - 8 - c.w : 8, ex = rt ? x : x + c.w, ey = c.ly + c.h / 2, bx = ex + (rt ? -12 : 12);
+          c.el.classList.toggle('rt', !rt);
+          c.el.style.transform = 'translate(' + x.toFixed(1) + 'px,' + c.ly.toFixed(1) + 'px)'; c.el.style.opacity = c.far ? 0.62 : 1;
+          c.g.classList.toggle('far', c.far);
+          c.ln.setAttribute('d', 'M' + ex.toFixed(1) + ' ' + ey.toFixed(1) + 'H' + bx.toFixed(1) + 'L' + c.x.toFixed(1) + ' ' + c.y.toFixed(1));
+          c.dt.setAttribute('cx', c.x.toFixed(1)); c.dt.setAttribute('cy', c.y.toFixed(1));
+        });
+      });
+      calls.forEach(function(c){ c.el.style.visibility = c.show ? 'visible' : 'hidden'; c.g.style.visibility = c.show ? 'visible' : 'hidden'; });
+      moreEl.textContent = left ? '+' + left + ' smaller areas (they glow too)' : '';
+    }
+    /* recount, recolour and relabel after any change of view, search or choice */
+    function refresh(){ countGroups(); paint(); drawCalls(); }
+    function openArea(key, side, a){
+      state.sel = null; labelFor = null; drawTargets(null, []);
+      setRegion({key:key, side:side}); renderDetail();
+      flyTo({az:Math.atan2(a.n.x, a.n.z), pol:Math.PI / 2 - Math.asin(Math.max(-0.6, Math.min(0.6, a.n.y))) * 0.55, dist:Math.max(1.4, REGIONS[key].zoom + 0.3), t:new THREE.Vector3(a.p.x * 0.7, a.p.y, a.p.z * 0.5)});
+    }
+    function clearFocus(){
+      state.sel = null; state.region = null; labelFor = null; drawTargets(null, []);
+      refresh(); renderList(); renderDetail(); flyTo(viewSpec('reset'));
+    }
 
     /* ----- camera tween ----- */
     var tween = null;
@@ -888,65 +1082,32 @@ function mount(containerId, cfg){
     }
 
     /* ----- selection ----- */
-    function applyPinStates(){
-      var selPins = state.sel ? (pinsOf[state.sel] || []) : [];
-      allPins.forEach(function(p){
-        var isSel = p.rid === state.sel;
-        var shown = state.pins || isSel;
-        if(state.region && !isSel){
-          shown = shown && regionMatch(p);
-        }
-        p.grp.visible = shown;
-        p.tscale = p.base * (isSel ? 1.45 : (state.sel ? 0.8 : 1));
-        var dim = (state.sel && !isSel) ? 0.5 : 1;
-        p.cone.opacity = dim; p.head.opacity = dim; p.ringM.opacity = isSel ? 0.95 : 0.55 * dim;
-        p.isSel = isSel;
-      });
-      paint();
-      return selPins;
-    }
-    function regionMatch(p){
-      if(!state.region) return true;
-      if(p.key !== state.region.key) return false;
-      return REGIONS[p.key].kind !== 'sym' || p.side === state.region.side;
-    }
     function select(id, fly){
       state.sel = id;
-      var pins = applyPinStates();
+      var rep = byId[id], at = rep ? spotsOf(rep) : [];
+      drawTargets(rep, at); refresh();
       renderList(); renderDetail();
       var it = listEl.querySelector('.bm-item.sel');
       if(it && it.scrollIntoView) it.scrollIntoView({block:'nearest', behavior:'smooth'});
-      if(pins.length){
-        labelFor = pins[0];
-        if(fly !== false) focusPins(pins);
-      } else {
-        labelFor = null;
-        if(fly !== false) flyTo(viewSpec('front'));
-      }
+      labelFor = at[0] || null;
+      if(fly !== false){ if(at.length) focusPins(at); else flyTo(viewSpec('front')); }
     }
     var labelFor = null;
-    function setRegion(r){
-      state.region = r;
-      if(r){
-        var t = table.filter(function(x){ return x.key === r.key && (x.side === r.side || !x.side); })[0];
-        if(t){ areaMark.position.copy(t.p).addScaledVector(t.n, 0.004); areaMark.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), t.n); areaMark.visible = true; }
-      } else areaMark.visible = false;
-      applyPinStates(); renderList();
-    }
+    function setRegion(r){ state.region = r; refresh(); renderList(); }
 
     /* ----- UI wiring ----- */
     host.querySelectorAll('[data-v]').forEach(function(b){
       b.addEventListener('click', function(){
         var v = b.getAttribute('data-v');
-        if(v === 'reset'){ state.sel = null; state.region = null; labelFor = null; areaMark.visible = false; applyPinStates(); renderList(); renderDetail(); }
+        if(v === 'reset'){ clearFocus(); return; }
         flyTo(viewSpec(v));
       });
     });
     host.querySelectorAll('[data-m]').forEach(function(b){
       b.addEventListener('click', function(){ setMode(b.getAttribute('data-m')); });
     });
-    host.querySelector('[data-t="pins"]').addEventListener('click', function(e){
-      state.pins = !state.pins; e.currentTarget.classList.toggle('on', state.pins); applyPinStates();
+    host.querySelector('[data-t="labels"]').addEventListener('click', function(e){
+      state.labels = !state.labels; e.currentTarget.classList.toggle('on', state.labels); e.currentTarget.setAttribute('aria-pressed', state.labels); drawCalls();
     });
     host.querySelector('[data-t="spin"]').addEventListener('click', function(e){
       state.spin = !state.spin; e.currentTarget.classList.toggle('on', state.spin); controls.autoRotate = state.spin; tween = null;
@@ -956,8 +1117,8 @@ function mount(containerId, cfg){
       var id = b.getAttribute('data-id');
       select(id, true);
     });
-    filterEl.addEventListener('click', function(e){ if(e.target.closest('[data-clear]')) setRegion(null); });
-    searchEl.addEventListener('input', function(){ state.q = searchEl.value.trim().toLowerCase(); renderList(); });
+    filterEl.addEventListener('click', function(e){ if(e.target.closest('[data-clear]')) clearFocus(); });
+    searchEl.addEventListener('input', function(){ state.q = searchEl.value.trim().toLowerCase(); renderList(); refresh(); });
 
     /* ----- pointer picking ----- */
     var down = null, mouse = new THREE.Vector2();
@@ -966,11 +1127,6 @@ function mount(containerId, cfg){
       var rc = dom.getBoundingClientRect();
       mouse.set(((e.clientX - rc.left) / rc.width) * 2 - 1, -((e.clientY - rc.top) / rc.height) * 2 + 1);
       ray.setFromCamera(mouse, camera);
-    }
-    function pickPin(){
-      var hits = ray.intersectObjects(pinRoot.children.filter(function(g){ return g.visible; }), true);
-      for(var i = 0; i < hits.length; i++) if(hits[i].object.userData.pin) return hits[i];
-      return null;
     }
     function pickBody(){
       var hit = ray.intersectObjects(pickable, false)[0];
@@ -989,27 +1145,18 @@ function mount(containerId, cfg){
       var moved = Math.hypot(e.clientX - down.x, e.clientY - down.y); down = null;
       if(moved > 5) return;
       setMouse(e);
-      var p = pickPin();
-      if(p){ var rid = p.object.userData.rid; setRegion(null); select(rid, true); return; }
       var t = pickBody(), nm = partName();
       if(nm) showTip(e, nm); else tipEl.style.display = 'none';
       if(t){
-        if(state.region && state.region.key === t.key && state.region.side === t.side){ setRegion(null); return; }
-        setRegion({key:t.key, side:t.side});
-        var first = visible()[0];
-        if(first && first.regions.length) select(first.id, false); else { state.sel = null; labelFor = null; applyPinStates(); renderList(); renderDetail(); }
-        flyTo({az:Math.atan2(t.n.x, t.n.z), pol:Math.PI / 2 - Math.asin(Math.max(-0.6, Math.min(0.6, t.n.y))) * 0.55, dist:Math.max(1.4, REGIONS[t.key].zoom + 0.3), t:new THREE.Vector3(t.p.x * 0.7, t.p.y, t.p.z * 0.5)});
-      } else if(state.region){ setRegion(null); }
+        if(state.region && state.region.key === t.key && state.region.side === t.side) clearFocus();
+        else openArea(t.key, t.side, t);
+      } else if(state.region || state.sel) clearFocus();
     });
     dom.addEventListener('pointermove', function(e){
       if(e.pointerType === 'touch' || e.buttons) { tipEl.style.display = 'none'; return; }
       setMouse(e);
-      var p = pickPin(), nm = p ? '' : partName();
-      if(p){
-        var rep = byId[p.object.userData.rid];
-        showTip(e, rep.title + ' — ' + regionText(rep));
-        dom.style.cursor = 'pointer';
-      } else if(nm){ showTip(e, nm); dom.style.cursor = 'help'; }
+      var nm = partName();
+      if(nm){ showTip(e, nm); dom.style.cursor = 'help'; }
       else { tipEl.style.display = 'none'; dom.style.cursor = ''; }
     });
     dom.addEventListener('pointerleave', function(){ tipEl.style.display = 'none'; });
@@ -1018,7 +1165,7 @@ function mount(containerId, cfg){
     function resize(){
       var w = stage.clientWidth, h = stage.clientHeight;
       if(!w || !h) return;
-      renderer.setSize(w, h); camera.aspect = w / h; camera.updateProjectionMatrix();
+      renderer.setSize(w, h); camera.aspect = w / h; camera.updateProjectionMatrix(); callsDirty = true;
     }
     if(window.ResizeObserver){ ro = new ResizeObserver(resize); ro.observe(stage); }
     else { window.addEventListener('resize', resize); cleanup.push(function(){ window.removeEventListener('resize', resize); }); }
@@ -1031,23 +1178,14 @@ function mount(containerId, cfg){
       raf = requestAnimationFrame(frame);
       stepTween(now);
       controls.update();
-      var t = now / 1000;
-      allPins.forEach(function(p){
-        if(!p.grp.visible) return;
-        p.scale += (p.tscale - p.scale) * 0.18;
-        p.grp.scale.setScalar(p.scale);
-        var pulse = (t * (p.isSel ? 1.4 : 0.6) + p.phase) % 1;
-        p.ring.scale.setScalar(1 + pulse * (p.isSel ? 1.9 : 0.9));
-        p.ringM.opacity = (p.isSel ? 0.95 : 0.55 * (state.sel ? 0.5 : 1)) * (1 - pulse);
-      });
-      if(areaMark.visible){ var s = 1 + 0.12 * Math.sin(t * 5); areaMark.scale.setScalar(s); }
-      // label follows selected pin
-      if(labelFor && labelFor.grp.visible && state.sel){
+      layoutCalls();
+      // label follows the selected report
+      if(labelFor && state.sel){
         camDir.copy(camera.position).sub(labelFor.p).normalize();
         var facing = labelFor.n.dot(camDir);
         tmp.copy(labelFor.p).project(camera);
         var w = stage.clientWidth, h = stage.clientHeight;
-        var x = (tmp.x * 0.5 + 0.5) * w, y = (-tmp.y * 0.5 + 0.5) * h - 62 * Math.min(1.2, labelFor.scale);
+        var x = (tmp.x * 0.5 + 0.5) * w, y = (-tmp.y * 0.5 + 0.5) * h - 30;
         var lw = labelEl.offsetWidth || 150, lh = labelEl.offsetHeight || 40;
         var cx = Math.max(lw / 2 + 6, Math.min(w - lw / 2 - 6, x)), cy = Math.max(lh + 14, Math.min(h - 8, y));
         labelEl.style.display = 'block';
@@ -1063,13 +1201,14 @@ function mount(containerId, cfg){
     }
     raf = requestAnimationFrame(frame);
     msgEl.style.display = 'none';
+    refresh();
     if(savedMode[containerId] && savedMode[containerId] !== 'skin') setMode(savedMode[containerId]);
 
     api.setMode = setMode; api.mode = function(){ return mode; }; api.layers = layers;
     api.select = function(id, fly){ select(id, fly); };
     api.setRegion = setRegion;
     api.view = function(n){ flyTo(viewSpec(n)); };
-    api.pins = allPins;
+    api.calls = function(){ return calls; }; api.groups = function(){ return groups; };
     api.camera = camera; api.controls = controls; api.THREE = THREE; api.renderer = renderer;
     api.dispose = function(){
       if(disposed) return; disposed = true;
@@ -1084,7 +1223,7 @@ function mount(containerId, cfg){
           m.dispose();
         }); }
       });
-      [shellM, xrayM, solidM.bones, solidM.muscles].forEach(function(m){ m.dispose(); });
+      [shellM, xrayM, organM, solidM.bones, solidM.muscles, tRing, tDot, tTick].forEach(function(m){ m.dispose(); });
       try{ renderer.dispose(); renderer.forceContextLoss(); }catch(e){}
       if(renderer.domElement.parentNode) renderer.domElement.parentNode.removeChild(renderer.domElement);
     };
@@ -1129,7 +1268,7 @@ window.mblBodyMapMountClinic = function(){
   var rows = (window.APP_DATA && APP_DATA.clinic && APP_DATA.clinic.rows) || (typeof APP_DATA !== 'undefined' && APP_DATA.clinic && APP_DATA.clinic.rows) || [];
   return mount('clinicBodyMapSection', {
     title: '3D Body Map — Clinic Reports',
-    hint: 'Click a clinic report to see exactly where on the body the injury or condition is. The body turns to the pin; click any pin or body area to jump to its reports. Switch to Muscles, Skeleton or X-ray to see what lies under the skin there.',
+    hint: 'Each body area glows by its number of clinic reports. Click a label or a body area to list its reports, or a report to see its exact spot. Full body shows all reports; Muscles, Skeleton and X-ray show only the muscle, bone and internal cases.',
     empty: 'No clinic reports yet.',
     legend: [[bmCol('neg'), 'First aid case'], [bmCol('warn'), 'Occupational illness'], [bmCol('alt'), 'Non-occupational / medication']],
     reports: clinicReports(rows)
@@ -1142,11 +1281,11 @@ window.mblBodyMapMountIncidents = function(sk){
   var rows = (typeof APP_DATA !== 'undefined' && APP_DATA.incidents && APP_DATA.incidents.rows) || [];
   return mount('incBodyMapSection', {
     title: '3D Body Map — Incident Tracker',
-    hint: 'Incidents with an injury are pinned to the body part recorded in the tracker. Click an incident to locate it; incidents with no injury stay in the list without a pin. Switch to Muscles, Skeleton or X-ray to see what lies under the skin there.',
+    hint: 'Each body area glows by its number of injuries. Click a label or a body area to list its incidents, or an incident to see its exact spot. Full body shows all incidents; Muscles, Skeleton and X-ray show only the muscle, bone and internal cases.',
     empty: 'No incidents on record yet.',
     legend: [[bmCol('neg'), 'High / critical severity'], [bmCol('warn'), 'Medium severity'], [bmCol('pos'), 'Low severity']],
     reports: incidentReports(rows)
   });
 };
-window.mblBodyMap = { regionsFromText: regionsFromText, instances: instances, dispose: disposeInstance };
+window.mblBodyMap = { layersOf: layersOf, regionsFromText: regionsFromText, instances: instances, dispose: disposeInstance };
 })();
