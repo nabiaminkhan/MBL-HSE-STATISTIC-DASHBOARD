@@ -2834,9 +2834,10 @@ body[data-theme] .nav-item.active .nav-icon,
 body[data-theme] .nav-item.active .nav-count{color:var(--t-side-active-text) !important;font-weight:600 !important;}
 body[data-theme] .sidebar-nav{scrollbar-gutter:auto;}
 
-/* Dark neon lens: the selected page sits in a dark lens with a glowing neon
-   ring. The lens follows the pointer over the menu, stretching as it moves,
-   and springs back to the selected page when the pointer leaves. */
+/* Bounce: the selected page's icon pops out of the menu into a round glowing
+   bubble, with a small dot beside the page. The bubble hops to whatever item
+   the mouse is over (stretching in flight, squashing as it lands), with a soft
+   glass glow under the pointer, and hops back when the mouse leaves. */
 body[data-theme]{--t-neon:var(--t-side-active-bar);}
 body[data-theme="corporate"]{--t-neon:#7cc0ff;}
 body[data-theme="lavender"]{--t-neon:#d6d0ff;}
@@ -2847,39 +2848,44 @@ body[data-theme] .sidebar-nav{position:relative;}
 .mbl-lens{
   position:absolute;top:0;left:0;width:0;height:0;z-index:0;pointer-events:none;opacity:0;
   border-radius:var(--t-radius-sm);
-  background:linear-gradient(180deg,rgba(0,0,0,0.30),rgba(0,0,0,0.42));
+  background:linear-gradient(90deg,rgba(255,255,255,0.05),rgba(255,255,255,0.16) 30%,rgba(255,255,255,0.06));
+  transition:opacity .25s ease;
+}
+.mbl-lens.on.hovering,.mbl-lens.on.moving.hovering{opacity:1;}
+.mbl-bubble{
+  position:absolute;top:0;left:0;width:36px;height:36px;margin:-18px 0 0 -18px;z-index:2;pointer-events:none;
+  border-radius:50%;display:flex;align-items:center;justify-content:center;opacity:0;
+  background:radial-gradient(circle at 50% 35%,color-mix(in srgb,var(--t-neon) 38%,var(--t-side-bg)),color-mix(in srgb,var(--t-neon) 16%,var(--t-side-bg)));
   border:1.5px solid var(--t-neon);
-  box-shadow:0 0 14px color-mix(in srgb,var(--t-neon) 45%,transparent),
-             inset 0 0 12px color-mix(in srgb,var(--t-neon) 22%,transparent),
-             inset 0 1px 0 rgba(255,255,255,0.10);
-  transition:opacity .2s ease,background .25s ease,border-color .25s ease,box-shadow .25s ease;
+  box-shadow:0 0 14px color-mix(in srgb,var(--t-neon) 50%,transparent),0 6px 14px rgba(0,0,0,0.25),inset 0 1px 0 rgba(255,255,255,0.25);
+  color:#ffffff;font-size:15px;will-change:transform;transition:opacity .2s ease;
 }
-.mbl-lens.on{opacity:1;}
-/* While moving or resting on a hovered item, the lens is a lighter glass with no ring */
-.mbl-lens.moving,.mbl-lens.hovering{
-  background:linear-gradient(180deg,rgba(255,255,255,0.20),rgba(255,255,255,0.08));
-  border-color:color-mix(in srgb,var(--t-side-text) 30%,transparent);
-  box-shadow:0 6px 18px rgba(0,0,0,0.20),inset 0 1px 0 rgba(255,255,255,0.28);
+.mbl-bubble.on{opacity:1;}
+.mbl-bubble i{color:#ffffff !important;filter:none !important;}
+.mbl-bubble-dot{
+  position:absolute;top:0;left:0;width:5px;height:5px;margin:-2.5px 0 0 -2.5px;z-index:2;pointer-events:none;
+  border-radius:50%;background:var(--t-neon);box-shadow:0 0 6px var(--t-neon);opacity:0;transition:opacity .2s ease;
 }
+.mbl-bubble-dot.on{opacity:1;}
 body.mbl-lens-ready[data-theme] .sidebar-nav .nav-item{position:relative;z-index:1;}
 body.mbl-lens-ready[data-theme] .sidebar-nav .nav-item.active,
 body.mbl-lens-ready[data-theme] .sidebar-nav .nav-item.active:hover,
 body.mbl-lens-ready[data-theme] .sidebar-nav .nav-item:hover{background:transparent !important;box-shadow:none !important;}
 body.mbl-lens-ready[data-theme] .sidebar-nav .nav-item .nav-label,
 body.mbl-lens-ready[data-theme] .sidebar-nav .nav-item .nav-icon,
-body.mbl-lens-ready[data-theme] .sidebar-nav .nav-item .nav-count{transition:color .25s ease;}
-/* The selected page's text is bright on the dark lens, with a neon icon */
+body.mbl-lens-ready[data-theme] .sidebar-nav .nav-item .nav-count{transition:color .25s ease,opacity .2s ease;}
+/* The row the bubble sits on: its own icon is lifted out into the bubble */
+body.mbl-lens-ready[data-theme] .sidebar-nav .nav-item.bubble-here .nav-icon{opacity:0;}
 body.mbl-lens-ready[data-theme] .sidebar-nav .nav-item.active .nav-label,
-body.mbl-lens-ready[data-theme] .sidebar-nav .nav-item.active .nav-count{color:var(--t-side-text) !important;}
-body.mbl-lens-ready[data-theme] .sidebar-nav .nav-item.active .nav-icon{color:var(--t-neon) !important;}
-/* When the lens is elsewhere, the selected page looks like any other item */
+body.mbl-lens-ready[data-theme] .sidebar-nav .nav-item.active .nav-count,
+body.mbl-lens-ready[data-theme] .sidebar-nav .nav-item.lens-here .nav-label,
+body.mbl-lens-ready[data-theme] .sidebar-nav .nav-item.lens-here .nav-count{color:var(--t-side-text) !important;}
+/* When the bubble is elsewhere, the selected page looks like any other item */
 body.mbl-lens-ready[data-theme] .sidebar-nav.lens-away .nav-item.active .nav-label,
 body.mbl-lens-ready[data-theme] .sidebar-nav.lens-away .nav-item.active .nav-icon,
 body.mbl-lens-ready[data-theme] .sidebar-nav.lens-away .nav-item.active .nav-count{color:var(--t-side-text-2) !important;font-weight:500 !important;}
-body.mbl-lens-ready[data-theme] .sidebar-nav .nav-item.lens-here .nav-label,
-body.mbl-lens-ready[data-theme] .sidebar-nav .nav-item.lens-here .nav-icon,
-body.mbl-lens-ready[data-theme] .sidebar-nav .nav-item.lens-here .nav-count{color:var(--t-side-text) !important;}
-@media (prefers-reduced-motion: reduce){ .mbl-lens{transition:none;} }
+body.mbl-lens-ready[data-theme] .sidebar-nav .nav-item.lens-here .nav-label{font-weight:600 !important;}
+@media (prefers-reduced-motion: reduce){ .mbl-lens,.mbl-bubble,.mbl-bubble-dot{transition:none;} }
 body[data-theme] .sidebar-footer{
   background:transparent !important;border-top:1px solid color-mix(in srgb,var(--t-side-text) 12%,transparent) !important;
 }
@@ -3931,72 +3937,140 @@ function buildSidebar(){
   nav.innerHTML = html;
 }
 
-/* Dark neon lens for the sidebar (see .mbl-lens). The lens rests on the
-   selected page, follows the mouse over the menu and springs back when the
-   mouse leaves. The menu is rebuilt on every page change, so the lens is put
-   back in it and carries on from where it was. */
+/* Bounce bubble for the sidebar (see .mbl-bubble). The bubble rests on the
+   selected page, hops to the item under the mouse and hops back when the
+   mouse leaves. A soft glass glow (.mbl-lens) slides under the pointer. The
+   menu is rebuilt on every page change, so both are put back in it and carry
+   on from where they were. */
 (function(){
-  var nav = null, lens = null, last = null, raf = 0, aim = null, hoverEl = null, here = null;
+  var nav = null, lens = null, bub = null, dot = null;
+  var lastL = null, rafL = 0, aimL = null;          // glass glow
+  var bPos = null, rafB = 0, aimB = null;           // bubble
+  var hoverEl = null, here = null, iconKey = '';
   var reduce = window.matchMedia ? window.matchMedia('(prefers-reduced-motion: reduce)') : { matches:false };
   function ease(x){ return 1 - Math.pow(1 - x, 3); }
-  function place(t, b){ lens.style.top = t + 'px'; lens.style.height = Math.max(0, b - t) + 'px'; }
+  function inOut(x){ return x < 0.5 ? 4*x*x*x : 1 - Math.pow(-2*x + 2, 3) / 2; }
   function mark(el){
-    if(here && here !== el) here.classList.remove('lens-here');
-    here = el; if(el) el.classList.add('lens-here');
+    if(here && here !== el){ here.classList.remove('lens-here'); here.classList.remove('bubble-here'); }
+    here = el;
+    if(el){ el.classList.add('bubble-here'); if(!el.classList.contains('active')) el.classList.add('lens-here'); else el.classList.remove('lens-here'); }
   }
-  function settle(){
-    lens.classList.remove('moving');
-    lens.classList.toggle('hovering', !!hoverEl);
+  function attach(){
+    [lens, dot, bub].forEach(function(n){ if(n.parentNode !== nav) nav.appendChild(n); });
+  }
+  function iconOf(a){
+    var i = a.querySelector('.nav-icon i');
+    return i ? i.className : '';
+  }
+  function setIcon(a){
+    var c = iconOf(a); if(c === iconKey) return;
+    iconKey = c; bub.innerHTML = c ? '<i class="' + c + '"></i>' : '';
+  }
+  function spot(a){
+    var ic = a.querySelector('.nav-icon') || a;
+    return {
+      x: a.offsetLeft + ic.offsetLeft + ic.offsetWidth / 2,
+      y: a.offsetTop + ic.offsetTop + ic.offsetHeight / 2,
+      dx: a.offsetLeft + 5, dy: a.offsetTop + a.offsetHeight / 2
+    };
+  }
+  function putBubble(x, y, sx, sy){
+    bub.style.transform = 'translate(' + x + 'px,' + y + 'px) scale(' + sx + ',' + sy + ')';
+  }
+  function putDot(x, y){ dot.style.transform = 'translate(' + x + 'px,' + y + 'px)'; }
+  /* Glass glow: glides and stretches like the liquid lens */
+  function glide(a){
+    var toT = a.offsetTop, toB = a.offsetTop + a.offsetHeight;
+    lens.style.left = a.offsetLeft + 'px'; lens.style.width = a.offsetWidth + 'px';
+    if(aimL && aimL.t === toT && aimL.b === toB) return;
+    cancelAnimationFrame(rafL); aimL = null;
+    function place(t, b){ lens.style.top = t + 'px'; lens.style.height = Math.max(0, b - t) + 'px'; }
+    if(!lastL || reduce.matches){ place(toT, toB); lastL = { t:toT, b:toB }; lens.classList.add('on'); return; }
+    var from = lastL, down = toT > from.t, t0 = performance.now();
+    aimL = { t:toT, b:toB }; lens.classList.add('on', 'moving');
+    (function frame(now){
+      var e = now - t0, fast = ease(Math.min(1, e / 220)), slow = ease(Math.min(1, e / 420));
+      var t = from.t + (toT - from.t) * (down ? slow : fast), b = from.b + (toB - from.b) * (down ? fast : slow);
+      place(t, b); lastL = { t:t, b:b };
+      if(e < 420) rafL = requestAnimationFrame(frame);
+      else { place(toT, toB); lastL = { t:toT, b:toB }; aimL = null; lens.classList.remove('moving'); }
+    })(t0);
+  }
+  /* Bubble: hops in an arc, stretched in flight, squashes and settles on landing */
+  function hop(a){
+    var s = spot(a);
+    if(aimB && aimB.x === s.x && aimB.y === s.y) return;
+    cancelAnimationFrame(rafB); aimB = null;
+    if(!bPos || reduce.matches || (bPos.x === s.x && bPos.y === s.y)){
+      setIcon(a); putBubble(s.x, s.y, 1, 1); putDot(s.dx, s.dy);
+      bPos = { x:s.x, y:s.y, dx:s.dx, dy:s.dy };
+      bub.classList.add('on'); dot.classList.add('on');
+      return;
+    }
+    var from = bPos, dist = Math.abs(s.y - from.y);
+    var fly = Math.min(520, 300 + dist * 0.5), land = 260, t0 = performance.now(), swapped = false;
+    var arc = Math.min(22, 8 + dist * 0.06);
+    aimB = { x:s.x, y:s.y };
+    bub.classList.add('on'); dot.classList.add('on');
+    (function frame(now){
+      var e = now - t0;
+      if(e < fly){
+        var p = e / fly, q = inOut(p), lift = Math.sin(Math.PI * p);
+        var x = from.x + (s.x - from.x) * q + arc * lift;
+        var y = from.y + (s.y - from.y) * q;
+        putBubble(x, y, 1 - 0.16 * lift, 1 + 0.26 * lift);
+        putDot(from.dx + (s.dx - from.dx) * q, from.dy + (s.dy - from.dy) * q);
+        if(!swapped && p > 0.5){ swapped = true; setIcon(a); }
+        bPos = { x:x, y:y, dx:s.dx, dy:s.dy };
+        rafB = requestAnimationFrame(frame);
+      } else if(e < fly + land){
+        if(!swapped){ swapped = true; setIcon(a); }
+        var k = (e - fly) / land, w = Math.sin(Math.PI * k) * (1 - k);   // damped squash
+        putBubble(s.x, s.y, 1 + 0.22 * w, 1 - 0.20 * w);
+        putDot(s.dx, s.dy);
+        bPos = { x:s.x, y:s.y, dx:s.dx, dy:s.dy };
+        rafB = requestAnimationFrame(frame);
+      } else {
+        putBubble(s.x, s.y, 1, 1); putDot(s.dx, s.dy);
+        bPos = { x:s.x, y:s.y, dx:s.dx, dy:s.dy }; aimB = null;
+      }
+    })(t0);
   }
   function go(key){
     if(!nav || !lens) return;
-    if(lens.parentNode !== nav) nav.appendChild(lens);
+    attach();
     var a = null;
     if(key) a = nav.querySelector('.nav-item[data-key="' + key + '"]');
     else if(hoverEl && hoverEl.isConnected) a = hoverEl;
     else { hoverEl = null; a = nav.querySelector('.nav-item.active'); }
-    if(!a || !a.offsetHeight){ lens.classList.remove('on'); last = null; return; }
-    var away = !a.classList.contains('active');
-    nav.classList.toggle('lens-away', away);
-    mark(away ? a : null);
-    var toT = a.offsetTop, toB = a.offsetTop + a.offsetHeight;
-    lens.style.left = a.offsetLeft + 'px';
-    lens.style.width = a.offsetWidth + 'px';
-    if(aim && aim.t === toT && aim.b === toB) return;   // already on its way there
-    cancelAnimationFrame(raf); aim = null;
-    if(!last || reduce.matches || (last.t === toT && last.b === toB)){
-      place(toT, toB); last = { t:toT, b:toB };
-      lens.classList.add('on'); settle();
-      return;
+    if(!a || !a.offsetHeight){
+      lens.classList.remove('on'); bub.classList.remove('on'); dot.classList.remove('on');
+      lastL = null; bPos = null; mark(null); return;
     }
-    var from = last, down = toT > from.t, lead = 240, trail = 460, t0 = performance.now();
-    aim = { t:toT, b:toB };
-    lens.classList.add('on', 'moving');
-    function frame(now){
-      var e = now - t0;
-      var fast = ease(Math.min(1, e / lead)), slow = ease(Math.min(1, e / trail));
-      var t = from.t + (toT - from.t) * (down ? slow : fast);
-      var b = from.b + (toB - from.b) * (down ? fast : slow);
-      place(t, b); last = { t:t, b:b };
-      if(e < trail) raf = requestAnimationFrame(frame);
-      else { place(toT, toB); last = { t:toT, b:toB }; aim = null; settle(); }
-    }
-    raf = requestAnimationFrame(frame);
+    nav.classList.toggle('lens-away', !a.classList.contains('active'));
+    lens.classList.toggle('hovering', !!hoverEl);
+    mark(a);
+    glide(a);
+    hop(a);
+  }
+  function reset(){
+    cancelAnimationFrame(rafL); cancelAnimationFrame(rafB);
+    lastL = null; aimL = null; bPos = null; aimB = null; lens.classList.remove('moving');
   }
   function init(){
     nav = document.getElementById('sidebarNav');
     if(!nav || lens) return;
-    lens = document.createElement('div');
-    lens.className = 'mbl-lens';
-    lens.setAttribute('aria-hidden', 'true');
+    lens = document.createElement('div'); lens.className = 'mbl-lens'; lens.setAttribute('aria-hidden', 'true');
+    bub = document.createElement('div'); bub.className = 'mbl-bubble'; bub.setAttribute('aria-hidden', 'true');
+    dot = document.createElement('div'); dot.className = 'mbl-bubble-dot'; dot.setAttribute('aria-hidden', 'true');
     document.body.classList.add('mbl-lens-ready');
     new MutationObserver(function(list){
       var changed = list.some(function(m){
-        if(m.type === 'attributes') return m.target !== lens && m.oldValue !== null &&
+        if(m.type === 'attributes') return m.oldValue !== null && m.target.classList.contains('nav-item') &&
           (/\bactive\b/.test(m.oldValue) !== m.target.classList.contains('active'));
-        return Array.prototype.some.call(m.addedNodes, function(n){ return n !== lens; });
+        return Array.prototype.some.call(m.addedNodes, function(n){ return n !== lens && n !== bub && n !== dot; });
       });
-      if(changed) requestAnimationFrame(function(){ go(); });
+      if(changed){ iconKey = ''; requestAnimationFrame(function(){ go(); }); }
     }).observe(nav, { childList:true, subtree:true, attributes:true, attributeFilter:['class'], attributeOldValue:true });
     // Follow the mouse (not touch: a tap opens the page straight away)
     nav.addEventListener('pointerover', function(ev){
@@ -4010,11 +4084,11 @@ function buildSidebar(){
       if(!hoverEl) return;
       hoverEl = null; go();
     });
-    window.addEventListener('resize', function(){ cancelAnimationFrame(raf); last = null; aim = null; settle(); go(); });
-    if(window.ResizeObserver) new ResizeObserver(function(){ if(!aim){ last = null; go(); } }).observe(nav);
+    window.addEventListener('resize', function(){ reset(); go(); });
+    if(window.ResizeObserver) new ResizeObserver(function(){ if(!aimB && !aimL){ reset(); go(); } }).observe(nav);
     go();
   }
-  window.mblLensRefresh = function(){ last = null; aim = null; go(); };
+  window.mblLensRefresh = function(){ reset(); go(); };
   window.mblLensTo = function(key){ hoverEl = null; go(key); };
   if(document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();
 })();
