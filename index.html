@@ -2834,10 +2834,9 @@ body[data-theme] .nav-item.active .nav-icon,
 body[data-theme] .nav-item.active .nav-count{color:var(--t-side-active-text) !important;font-weight:600 !important;}
 body[data-theme] .sidebar-nav{scrollbar-gutter:auto;}
 
-/* Neon wave: a glowing neon outline runs round the menu. At the selected page
-   the outline swells out in a smooth wave and the page's icon and name move
-   into it. The wave rolls to whatever item the mouse is over and rolls back
-   when the mouse leaves. */
+/* Spotlight: a short neon lamp on the left edge of the selected page shines
+   a cone of light across its row. The lamp slides to whatever item the mouse
+   is over and slides back when the mouse leaves. */
 body[data-theme]{--t-neon:var(--t-side-active-bar);}
 body[data-theme="corporate"]{--t-neon:#7cc0ff;}
 body[data-theme="lavender"]{--t-neon:#d6d0ff;}
@@ -2845,36 +2844,38 @@ body[data-theme="command"]{--t-neon:#6ea4ff;}
 body[data-theme="greyorange"]{--t-neon:#ffae3d;}
 body[data-theme="dashgreen"]{--t-neon:#8fdc6e;}
 body[data-theme] .sidebar-nav{position:relative;}
-body.mbl-lens-ready[data-theme] .sidebar-nav{padding:14px 24px 18px 14px !important;}
-.mbl-wave{position:absolute;top:0;left:0;z-index:0;pointer-events:none;overflow:visible;opacity:0;transition:opacity .3s ease;}
-.mbl-wave.on{opacity:1;}
-.mbl-wave .wave-fill{fill:rgba(0,0,0,0.10);stroke:none;}
-.mbl-wave .wave-line{
-  fill:none;stroke:var(--t-neon);stroke-width:1.6;stroke-linejoin:round;
-  filter:drop-shadow(0 0 3px var(--t-neon)) drop-shadow(0 0 7px color-mix(in srgb,var(--t-neon) 55%,transparent));
+.mbl-spot{
+  position:absolute;top:0;left:0;width:0;height:0;z-index:0;pointer-events:none;opacity:0;
+  transition:opacity .25s ease;
+}
+.mbl-spot.on{opacity:1;}
+.mbl-spot.glide{transition:opacity .25s ease,transform .42s cubic-bezier(.22,1,.36,1);}
+.mbl-spot .spot-cone{
+  position:absolute;inset:0;border-radius:var(--t-radius-sm);
+  clip-path:polygon(0 26%,100% 0,100% 100%,0 74%);
+  background:linear-gradient(90deg,color-mix(in srgb,var(--t-neon) 46%,transparent),color-mix(in srgb,var(--t-neon) 16%,transparent) 55%,color-mix(in srgb,var(--t-neon) 4%,transparent));
+}
+.mbl-spot .spot-lamp{
+  position:absolute;left:0;top:26%;bottom:26%;width:3px;border-radius:2px;
+  background:var(--t-neon);
+  box-shadow:0 0 6px var(--t-neon),0 0 14px color-mix(in srgb,var(--t-neon) 60%,transparent);
 }
 body.mbl-lens-ready[data-theme] .sidebar-nav .nav-item{position:relative;z-index:1;}
 body.mbl-lens-ready[data-theme] .sidebar-nav .nav-item.active,
 body.mbl-lens-ready[data-theme] .sidebar-nav .nav-item.active:hover,
 body.mbl-lens-ready[data-theme] .sidebar-nav .nav-item:hover{background:transparent !important;box-shadow:none !important;}
 body.mbl-lens-ready[data-theme] .sidebar-nav .nav-item .nav-label,
-body.mbl-lens-ready[data-theme] .sidebar-nav .nav-item .nav-icon{transition:color .3s ease,transform .45s cubic-bezier(.34,1.56,.64,1);}
+body.mbl-lens-ready[data-theme] .sidebar-nav .nav-item .nav-icon,
 body.mbl-lens-ready[data-theme] .sidebar-nav .nav-item .nav-count{transition:color .3s ease;}
-/* The item the wave is on: icon and name ride out into the wave */
-body.mbl-lens-ready[data-theme] .sidebar-nav .nav-item.wave-here .nav-icon,
-body.mbl-lens-ready[data-theme] .sidebar-nav .nav-item.wave-here .nav-label{transform:translateX(7px);}
-body.mbl-lens-ready[data-theme] .sidebar-nav .nav-item.wave-here .nav-icon{color:var(--t-neon) !important;}
-body.mbl-lens-ready[data-theme] .sidebar-nav .nav-item.wave-here .nav-label,
-body.mbl-lens-ready[data-theme] .sidebar-nav .nav-item.wave-here .nav-count{color:var(--t-side-text) !important;font-weight:600 !important;}
-/* When the wave is elsewhere, the selected page looks like any other item */
+/* The lit item */
+body.mbl-lens-ready[data-theme] .sidebar-nav .nav-item.spot-here .nav-icon{color:var(--t-neon) !important;}
+body.mbl-lens-ready[data-theme] .sidebar-nav .nav-item.spot-here .nav-label,
+body.mbl-lens-ready[data-theme] .sidebar-nav .nav-item.spot-here .nav-count{color:var(--t-side-text) !important;font-weight:600 !important;}
+/* When the light is elsewhere, the selected page looks like any other item */
 body.mbl-lens-ready[data-theme] .sidebar-nav.lens-away .nav-item.active .nav-label,
 body.mbl-lens-ready[data-theme] .sidebar-nav.lens-away .nav-item.active .nav-icon,
 body.mbl-lens-ready[data-theme] .sidebar-nav.lens-away .nav-item.active .nav-count{color:var(--t-side-text-2) !important;font-weight:500 !important;}
-@media (prefers-reduced-motion: reduce){
-  .mbl-wave{transition:none;}
-  body.mbl-lens-ready[data-theme] .sidebar-nav .nav-item .nav-label,
-  body.mbl-lens-ready[data-theme] .sidebar-nav .nav-item .nav-icon{transition:color .3s ease;}
-}
+@media (prefers-reduced-motion: reduce){ .mbl-spot,.mbl-spot.glide{transition:none;} }
 body[data-theme] .sidebar-footer{
   background:transparent !important;border-top:1px solid color-mix(in srgb,var(--t-side-text) 12%,transparent) !important;
 }
@@ -3926,90 +3927,45 @@ function buildSidebar(){
   nav.innerHTML = html;
 }
 
-/* Neon wave for the sidebar (see .mbl-wave). An SVG outline is drawn round
-   the menu items; its right edge swells into a wave at the selected page, or
-   at the item under the mouse, and the wave rolls between them. The menu is
-   rebuilt on every page change, so the outline is put back and redrawn. */
+/* Spotlight for the sidebar (see .mbl-spot). The light rests on the selected
+   page, slides to the item under the mouse and slides back when the mouse
+   leaves. The menu is rebuilt on every page change, so the light is put back
+   in it and slides on from where it was. */
 (function(){
-  var NS = 'http://www.w3.org/2000/svg';
-  var nav = null, svg = null, fill = null, path = null, box = null;
-  var cy = null, raf = 0, aim = null, hoverEl = null, here = null;
-  var A = 11, H = 30, R = 12;            // wave height, half-length, corner radius
-  var reduce = window.matchMedia ? window.matchMedia('(prefers-reduced-motion: reduce)') : { matches:false };
-  function backOut(x){ var c1 = 1.25, c3 = c1 + 1; return 1 + c3 * Math.pow(x - 1, 3) + c1 * Math.pow(x - 1, 2); }
-  function measure(){
-    var items = nav.querySelectorAll('.nav-item');
-    if(!items.length) return null;
-    var f = items[0], l = items[items.length - 1];
-    var xL = f.offsetLeft - 7, xR = f.offsetLeft + f.offsetWidth + 6;
-    var yT = Math.max(2, f.offsetTop - 12), yB = l.offsetTop + l.offsetHeight + 12;
-    return { xL:xL, xR:xR, yT:yT, yB:yB, w:xR + A + 6, h:yB + 4 };
-  }
-  function draw(c){
-    if(!box) return;
-    var b = box, lo = b.yT + R + H * 0.6, hi = b.yB - R - H * 0.6;
-    var y = Math.max(lo, Math.min(hi, c));
-    var d = 'M' + (b.xL + R) + ',' + b.yT +
-      ' H' + (b.xR - R) +
-      ' Q' + b.xR + ',' + b.yT + ' ' + b.xR + ',' + (b.yT + R) +
-      ' V' + (y - H) +
-      ' C' + b.xR + ',' + (y - H * 0.45) + ' ' + (b.xR + A) + ',' + (y - H * 0.55) + ' ' + (b.xR + A) + ',' + y +
-      ' C' + (b.xR + A) + ',' + (y + H * 0.55) + ' ' + b.xR + ',' + (y + H * 0.45) + ' ' + b.xR + ',' + (y + H) +
-      ' V' + (b.yB - R) +
-      ' Q' + b.xR + ',' + b.yB + ' ' + (b.xR - R) + ',' + b.yB +
-      ' H' + (b.xL + R) +
-      ' Q' + b.xL + ',' + b.yB + ' ' + b.xL + ',' + (b.yB - R) +
-      ' V' + (b.yT + R) +
-      ' Q' + b.xL + ',' + b.yT + ' ' + (b.xL + R) + ',' + b.yT + ' Z';
-    path.setAttribute('d', d); fill.setAttribute('d', d);
-  }
-  function layout(){
-    box = measure();
-    if(!box){ svg.classList.remove('on'); return false; }
-    svg.setAttribute('width', box.w); svg.setAttribute('height', box.h);
-    svg.setAttribute('viewBox', '0 0 ' + box.w + ' ' + box.h);
-    return true;
-  }
+  var nav = null, spot = null, hoverEl = null, here = null, placed = false;
   function mark(el){
-    if(here && here !== el) here.classList.remove('wave-here');
-    here = el; if(el) el.classList.add('wave-here');
+    if(here && here !== el) here.classList.remove('spot-here');
+    here = el; if(el) el.classList.add('spot-here');
   }
   function go(key){
-    if(!nav || !svg) return;
-    if(svg.parentNode !== nav) nav.insertBefore(svg, nav.firstChild);
+    if(!nav || !spot) return;
+    if(spot.parentNode !== nav) nav.insertBefore(spot, nav.firstChild);
     var a = null;
     if(key) a = nav.querySelector('.nav-item[data-key="' + key + '"]');
     else if(hoverEl && hoverEl.isConnected) a = hoverEl;
     else { hoverEl = null; a = nav.querySelector('.nav-item.active'); }
-    if(!a || !a.offsetHeight || !layout()){ svg.classList.remove('on'); cy = null; mark(null); return; }
+    if(!a || !a.offsetHeight){ spot.classList.remove('on', 'glide'); placed = false; mark(null); return; }
     nav.classList.toggle('lens-away', !a.classList.contains('active'));
     mark(a);
-    svg.classList.add('on');
-    var to = a.offsetTop + a.offsetHeight / 2;
-    if(aim !== null && aim === to) return;
-    cancelAnimationFrame(raf); aim = null;
-    if(cy === null || reduce.matches || cy === to){ cy = to; draw(cy); return; }
-    var from = cy, dur = Math.min(620, 360 + Math.abs(to - from) * 0.4), t0 = performance.now();
-    aim = to;
-    (function frame(now){
-      var p = Math.min(1, (now - t0) / dur);
-      cy = from + (to - from) * backOut(p); draw(cy);
-      if(p < 1) raf = requestAnimationFrame(frame); else { cy = to; draw(cy); aim = null; }
-    })(t0);
+    spot.style.left = a.offsetLeft + 'px';
+    spot.style.width = a.offsetWidth + 'px';
+    spot.style.height = a.offsetHeight + 'px';
+    spot.style.transform = 'translateY(' + a.offsetTop + 'px)';
+    spot.classList.add('on');
+    if(!placed){ placed = true; void spot.offsetWidth; requestAnimationFrame(function(){ spot.classList.add('glide'); }); }
   }
-  function redraw(){ cancelAnimationFrame(raf); aim = null; cy = null; go(); }
+  function redraw(){ spot.classList.remove('glide'); placed = false; go(); }
   function init(){
     nav = document.getElementById('sidebarNav');
-    if(!nav || svg) return;
-    svg = document.createElementNS(NS, 'svg'); svg.setAttribute('class', 'mbl-wave'); svg.setAttribute('aria-hidden', 'true');
-    fill = document.createElementNS(NS, 'path'); fill.setAttribute('class', 'wave-fill'); svg.appendChild(fill);
-    path = document.createElementNS(NS, 'path'); path.setAttribute('class', 'wave-line'); svg.appendChild(path);
+    if(!nav || spot) return;
+    spot = document.createElement('div'); spot.className = 'mbl-spot'; spot.setAttribute('aria-hidden', 'true');
+    spot.innerHTML = '<div class="spot-cone"></div><div class="spot-lamp"></div>';
     document.body.classList.add('mbl-lens-ready');
     new MutationObserver(function(list){
       var changed = list.some(function(m){
         if(m.type === 'attributes') return m.oldValue !== null && m.target.classList.contains('nav-item') &&
           (/\bactive\b/.test(m.oldValue) !== m.target.classList.contains('active'));
-        return Array.prototype.some.call(m.addedNodes, function(n){ return n !== svg; });
+        return Array.prototype.some.call(m.addedNodes, function(n){ return n !== spot; });
       });
       if(changed) requestAnimationFrame(function(){ go(); });
     }).observe(nav, { childList:true, subtree:true, attributes:true, attributeFilter:['class'], attributeOldValue:true });
@@ -4026,7 +3982,7 @@ function buildSidebar(){
       hoverEl = null; go();
     });
     window.addEventListener('resize', redraw);
-    if(window.ResizeObserver) new ResizeObserver(function(){ if(aim === null) redraw(); }).observe(nav);
+    if(window.ResizeObserver) new ResizeObserver(function(){ go(); }).observe(nav);
     go();
   }
   window.mblLensRefresh = redraw;
