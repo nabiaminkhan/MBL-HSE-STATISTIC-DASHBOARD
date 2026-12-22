@@ -12,6 +12,11 @@
  * 1.82 m, +Z front, anatomical LEFT = +X) described by bodymap-model.json, which
  * also holds the anchor for every body region. Three.js, OrbitControls and
  * GLTFLoader are loaded lazily from /vendor (same-origin, cached by sw.js).
+ *
+ * The same body can be seen four ways: Skin, Muscles, Skeleton and X-ray. The
+ * bones and muscles (models/body_skeleton.glb, models/body_muscles.glb) stand in
+ * the same pose and are fetched only when one of those views is opened. Credits
+ * and licence: models/CREDITS.md.
  * Nothing is stored or published by this module - it only reads the rows
  * already held in APP_DATA.
  */
@@ -68,6 +73,18 @@ function parseModel(THREE, data){
     new THREE.GLTFLoader().parse(data.buf.slice(0), '', res, rej);
   });
 }
+/* Bones and muscles: each file is fetched once, on first use */
+var ANAT_FILES = {bones:'models/body_skeleton.glb', muscles:'models/body_muscles.glb'};
+var anatPromises = {};
+function loadAnatomy(kind){
+  if(!anatPromises[kind]){
+    anatPromises[kind] = fetch(ANAT_FILES[kind]).then(function(r){
+      if(!r.ok) throw new Error(ANAT_FILES[kind] + ' ' + r.status);
+      return r.arrayBuffer();
+    }).catch(function(e){ delete anatPromises[kind]; throw e; });
+  }
+  return anatPromises[kind];
+}
 function applyManifest(meta){
   var rg = meta && meta.regions;
   if(!rg) return;
@@ -114,6 +131,43 @@ var REGIONS = {
   toe:       {label:'Toe', kind:'sym', pos:[0.17,0.03,0.15], dir:[0,1,0.4], zoom:1.2},
   general:   {label:'General / Whole body', kind:'ctr', pos:[0,1.2,0], dir:[0,0,1], zoom:3.2}
 };
+
+/* What lies under each body area: spot = [radius in metres, push from the
+   anchor towards the surface]; b = bones, m = muscles and tendons, in plain words. */
+var ANATOMY = {
+  head:      {spot:[0.13,0.00], b:'Skull: forehead, top, side and back plates', m:'Forehead and temple muscles, scalp tendon'},
+  eye:       {spot:[0.045,0.07], b:'Eye socket: cheekbone and forehead bone', m:'Eye-closing muscle (orbicularis oculi)'},
+  ear:       {spot:[0.05,0.03], b:'Temple and ear bone (temporal)', m:'Temple muscle (temporalis)'},
+  nose:      {spot:[0.04,0.08], b:'Nose bone (nasal), upper jaw', m:'Nose muscles'},
+  mouth:     {spot:[0.055,0.06], b:'Teeth, upper jaw (maxilla), lower jaw (mandible)', m:'Lip and cheek muscles, jaw muscle (masseter)'},
+  face:      {spot:[0.06,0.05], b:'Cheekbone, upper jaw, lower jaw', m:'Cheek, smile and jaw muscles'},
+  neck:      {spot:[0.085,0.00], b:'Neck bones C1 to C7', m:'Side neck muscle (sternocleidomastoid), upper trapezius'},
+  throat:    {spot:[0.06,0.05], b:'Throat bone (hyoid), voice box', m:'Throat muscles, side neck muscle'},
+  shoulder:  {spot:[0.10,0.00], b:'Collarbone, shoulder blade, top of the upper arm bone', m:'Shoulder muscle (deltoid), rotator cuff'},
+  upper_arm: {spot:[0.12,0.00], b:'Upper arm bone (humerus)', m:'Biceps, triceps'},
+  elbow:     {spot:[0.075,0.00], b:'Ends of the upper arm bone, radius and ulna', m:'Biceps and triceps tendons, forearm muscles'},
+  forearm:   {spot:[0.105,0.00], b:'Forearm bones: radius and ulna', m:'Wrist and finger muscles (flexors and extensors)'},
+  wrist:     {spot:[0.05,0.00], b:'8 small wrist bones, ends of the radius and ulna', m:'Wrist band and finger tendons'},
+  hand:      {spot:[0.07,0.00], b:'5 hand bones (metacarpals)', m:'Thumb pad, palm and little finger muscles'},
+  finger:    {spot:[0.14,-0.02], b:'Finger bones: 3 in each finger, 2 in the thumb', m:'Finger tendons'},
+  chest:     {spot:[0.17,0.07], b:'Ribs and breastbone (sternum)', m:'Chest muscle (pectoralis), rib muscles'},
+  upper_back:{spot:[0.17,0.09], b:'Upper back bones T1 to T12, back of the ribs, shoulder blades', m:'Trapezius, rhomboids, latissimus dorsi'},
+  lower_back:{spot:[0.12,0.06], b:'Lower back bones L1 to L5, base of the spine (sacrum)', m:'Spine muscles (erector spinae), latissimus dorsi'},
+  abdomen:   {spot:[0.15,0.09], b:'No bone in front: the spine lies behind', m:'Front and side belly muscles (abdominals)'},
+  pelvis:    {spot:[0.12,0.03], b:'Hip bones (pelvis), base of the spine', m:'Inner thigh muscles, hip bending muscle'},
+  buttock:   {spot:[0.13,0.07], b:'Hip bone, tailbone (coccyx)', m:'Buttock muscle (gluteus maximus)'},
+  hip:       {spot:[0.11,0.02], b:'Hip bone (pelvis), top of the thigh bone', m:'Side hip muscle (gluteus medius), hip bending muscle'},
+  thigh:     {spot:[0.17,0.00], b:'Thigh bone (femur)', m:'Front thigh (quadriceps), back thigh (hamstrings)'},
+  knee:      {spot:[0.085,0.00], b:'Kneecap (patella), ends of the thigh and shin bones', m:'Front thigh tendon and kneecap bands'},
+  shin:      {spot:[0.15,0.02], b:'Shin bone (tibia), outer leg bone (fibula)', m:'Shin muscle (tibialis anterior)'},
+  calf:      {spot:[0.14,0.02], b:'Back of the shin bone (tibia) and fibula', m:'Calf muscles (gastrocnemius and soleus)'},
+  ankle:     {spot:[0.065,0.00], b:'Ankle bone (talus), heel bone, ends of the tibia and fibula', m:'Achilles tendon, ankle bands'},
+  foot:      {spot:[0.13,0.00], b:'Heel bone, mid-foot bones, 5 metatarsals', m:'Sole muscles and toe tendons'},
+  toe:       {spot:[0.075,0.00], b:'Toe bones: 3 in each toe, 2 in the big toe', m:'Toe tendons'}
+};
+var MODES = [['skin', 'Skin', 'fa-person'], ['muscles', 'Muscles', 'fa-dumbbell'], ['bones', 'Skeleton', 'fa-bone'], ['xray', 'X-ray', 'fa-x-ray']];
+var savedMode = {};        // keeps the chosen view when a page redraws its map
+var HI_COLOR = '#ff7a00';  // affected area in the anatomy views
 
 /* Keyword rules. Order matters: a matched phrase is blanked out so later,
    broader rules (e.g. "back", "arm") cannot match it again.             */
@@ -359,6 +413,17 @@ function ensureStyles(){
   '.bm-detail dl{margin:0;display:grid;grid-template-columns:130px 1fr;gap:5px 10px}' +
   '.bm-detail dt{color:var(--text-muted)} .bm-detail dd{margin:0;color:var(--text-primary);word-break:break-word}' +
   '@media(max-width:520px){.bm-detail dl{grid-template-columns:1fr}.bm-detail dt{margin-top:4px}}' +
+  '.bm-left{min-width:0}' +
+  '.bm-modes{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin-bottom:10px}' +
+  '.bm-modes .bm-btn{display:flex;align-items:center;justify-content:center;gap:7px;min-height:40px;font-size:12px;padding:8px 6px}' +
+  '.bm-btn:focus-visible{outline:2px solid var(--accent-cyan);outline-offset:2px}' +
+  '@media(max-width:420px){.bm-modes .bm-btn i{display:none}}' +
+  '@media(max-width:520px){.bm-stage{height:500px}.bm-legend{left:8px;right:8px;top:8px;display:grid;grid-template-columns:1fr 1fr;gap:3px 8px;padding:6px 9px;font-size:10px;white-space:nowrap}}' +
+  'body[data-theme] .bm-stage.xray,.bm-stage.xray{background:radial-gradient(ellipse at 50% 42%,#0d2a3d 0%,#061119 62%,#03080c 100%) !important}' +
+  '.bm-stage.xray .bm-over{color:#a9c6d8}' +
+  '.bm-load{position:absolute;left:50%;top:14px;transform:translateX(-50%);z-index:5;padding:8px 13px;border-radius:9px;font-size:12px;color:#fff;background:rgba(0,0,0,.82);display:none;text-align:center;max-width:80%}' +
+  '.bm-key{display:none}.bm-key.on{display:block}.bm-legend .bm-key i{border-radius:2px}' +
+  '.bm-credit{display:none;margin:7px 2px 0;font-size:11px;color:var(--text-muted)}.bm-credit.on{display:block}.bm-credit a{color:inherit;text-decoration:underline}' +
   '.bm-empty{padding:14px;color:var(--text-muted);font-size:12px;text-align:center}';
   document.head.appendChild(st);
 }
@@ -392,10 +457,14 @@ function mount(containerId, cfg){
         '</div></div>' +
       '<p class="bm-hint">' + esc(cfg.hint) + '</p>' +
       '<div class="bm-body">' +
+        '<div class="bm-left"><div class="bm-modes" role="group" aria-label="Body view">' + MODES.map(function(m){
+          return '<button type="button" class="bm-btn' + (m[0] === 'skin' ? ' on' : '') + '" data-m="' + m[0] + '" aria-pressed="' + (m[0] === 'skin') + '"><i class="fas ' + m[2] + '" aria-hidden="true"></i>' + m[1] + '</button>'; }).join('') + '</div>' +
         '<div class="bm-stage"><div class="bm-msg">Loading 3D body…</div>' +
-          '<div class="bm-legend">' + cfg.legend.map(function(l){ return '<div><i style="background:' + l[0] + '"></i>' + esc(l[1]) + '</div>'; }).join('') + '</div>' +
+          '<div class="bm-legend">' + cfg.legend.map(function(l){ return '<div><i style="background:' + l[0] + '"></i>' + esc(l[1]) + '</div>'; }).join('') +
+            '<div class="bm-key"><i style="background:' + HI_COLOR + '"></i>Affected area</div></div>' +
           '<div class="bm-over bl">Drag to rotate · scroll / pinch to zoom · click a pin or body area</div>' +
-          '<div class="bm-label"></div><div class="bm-tip"></div></div>' +
+          '<div class="bm-label"></div><div class="bm-tip"></div><div class="bm-load" role="status"></div></div>' +
+          '<div class="bm-credit">Anatomy: <a href="https://github.com/Z-Anatomy/Models-of-human-anatomy" target="_blank" rel="noopener">Z-Anatomy</a>, based on BodyParts3D (DBCLS), <a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noopener">CC BY-SA 4.0</a>, posed and simplified. For understanding only, not for diagnosis.</div></div>' +
         '<div class="bm-side">' +
           '<input class="bm-search" type="search" placeholder="Search reports…" aria-label="Search reports">' +
           '<div class="bm-count"><span class="bm-n"></span><span class="bm-filter"></span></div>' +
@@ -464,6 +533,9 @@ function mount(containerId, cfg){
     r.regions.forEach(function(g){
       if(REGIONS[g.key].kind === 'sym' && !g.side) h += '<dt></dt><dd style="color:var(--text-muted)">Side not stated – shown on the right.</dd>';
     });
+    var bn = [], ms = [];
+    r.regions.forEach(function(g){ var a = ANATOMY[g.key]; if(a){ if(bn.indexOf(a.b) < 0) bn.push(a.b); if(ms.indexOf(a.m) < 0) ms.push(a.m); } });
+    if(bn.length) h += '<dt>Bones here</dt><dd>' + esc(bn.join('; ')) + '</dd><dt>Muscles here</dt><dd>' + esc(ms.join('; ')) + '</dd>';
     r.fields.forEach(function(f){ if(f[1]) h += '<dt>' + esc(f[0]) + '</dt><dd>' + esc(f[1]) + '</dd>'; });
     detailEl.innerHTML = h + '</dl>';
   }
@@ -499,7 +571,7 @@ function mount(containerId, cfg){
     camera.position.set(0, 0.93 + HOME.dist * Math.cos(HOME.pol), HOME.dist * Math.sin(HOME.pol));
     controls.update();
 
-    scene.add(new THREE.HemisphereLight(0xeef8ff, 0x3a4f5c, 0.95));
+    var hemi = new THREE.HemisphereLight(0xeef8ff, 0x3a4f5c, 0.95); scene.add(hemi);
     var key = new THREE.DirectionalLight(0xfff6ee, 0.95); key.position.set(1.5, 2.6, 3); scene.add(key);
     var rim = new THREE.DirectionalLight(bmHex('accent'), 0.8); rim.position.set(-2, 1.6, -2.6); scene.add(rim);
     var fill = new THREE.DirectionalLight(0xffffff, 0.35); fill.position.set(-2, 0.5, 2); scene.add(fill);
@@ -525,6 +597,165 @@ function mount(containerId, cfg){
     var ring = new THREE.Mesh(new THREE.RingGeometry(0.46, 0.475, 72), ringM); ring.rotation.x = -Math.PI / 2; ring.position.y = 0.002; scene.add(ring);
     var disc = new THREE.Mesh(new THREE.CircleGeometry(0.46, 72), new THREE.MeshBasicMaterial({color:bmHex('accent'), transparent:true, opacity:0.10})); disc.rotation.x = -Math.PI / 2; scene.add(disc);
     body.updateMatrixWorld(true);
+
+    /* ----- anatomy views (muscles / skeleton / X-ray) -----
+       All three stand inside the same body, whose outline stays visible. */
+    var mode = 'skin', wanted = 'skin', layers = {}, layerJobs = {};
+    var loadEl = host.querySelector('.bm-load'), hintEl = host.querySelector('.bm-over.bl'), SKIN_HINT = hintEl.textContent;
+    var rimSkin = rim.color.clone();
+    var GLOW_VS = 'attribute float aHi; varying float vHi; varying vec3 vN; varying vec3 vE; void main(){ vHi = aHi; vec4 e = modelViewMatrix * vec4(position, 1.0); vN = normalMatrix * normal; vE = -e.xyz; gl_Position = projectionMatrix * e; }';
+    var shellM = new THREE.ShaderMaterial({
+      uniforms:{c:{value:new THREE.Color()}, k:{value:0.4}, base:{value:0.03}},
+      vertexShader:GLOW_VS.replace('attribute float aHi; ', '').replace('vHi = aHi; ', 'vHi = 0.0; '),
+      fragmentShader:'uniform vec3 c; uniform float k; uniform float base; varying vec3 vN; varying vec3 vE; void main(){ float f = 1.0 - abs(dot(normalize(vN), normalize(vE))); gl_FragColor = vec4(c, base + k * pow(f, 2.4)); }',
+      transparent:true, depthWrite:false});
+    var xrayM = new THREE.ShaderMaterial({
+      uniforms:{hi:{value:new THREE.Color(HI_COLOR)}, dim:{value:1}},
+      vertexShader:GLOW_VS,
+      fragmentShader:'uniform vec3 hi; uniform float dim; varying float vHi; varying vec3 vN; varying vec3 vE; void main(){ float f = pow(1.0 - abs(dot(normalize(vN), normalize(vE))), 1.6); vec3 b = mix(vec3(0.045, 0.10, 0.14), vec3(0.36, 0.54, 0.65), f) * dim; vec3 h = hi * (0.24 + 0.50 * f); gl_FragColor = vec4(mix(b, h, vHi), 1.0); }',
+      transparent:true, depthWrite:false, blending:THREE.AdditiveBlending, side:THREE.DoubleSide});
+    var solidM = {
+      bones:new THREE.MeshStandardMaterial({vertexColors:true, roughness:0.62, metalness:0, side:THREE.DoubleSide}),
+      muscles:new THREE.MeshStandardMaterial({vertexColors:true, roughness:0.5, metalness:0, side:THREE.DoubleSide})
+    };
+    var LIN = function(h){ return new THREE.Color(h).convertSRGBToLinear(); };
+    var C_BONE = LIN('#eadfc2'), C_TENDON = LIN('#e8dccb'), C_MUSCLE = LIN('#a5332d'), C_HI = LIN(HI_COLOR), DIM = 0.84;
+    var shell = new THREE.Group(); shell.visible = false; scene.add(shell);
+    parts.forEach(function(m){
+      if(/eye|teeth/i.test(m.name)) return;
+      var g = new THREE.Mesh(m.geometry, shellM);
+      g.matrixAutoUpdate = false; g.matrix.copy(m.matrixWorld); g.frustumCulled = false; g.renderOrder = 3; shell.add(g);
+    });
+    function buildLayer(kind, gltf){
+      var root = gltf.scene.getObjectByName('anatomy'), grp = new THREE.Group(), sc = root.scale.x / 32767, o = root.position;
+      root.children.forEach(function(m, mi){
+        var a = m.geometry.attributes.position, t = m.geometry.attributes._tendon, n = a.count;
+        var P = new Float32Array(n * 3), B = new Float32Array(n * 3), c = new THREE.Color();
+        var tone = 0.88 + 0.24 * ((mi * 0.618) % 1);               // neighbouring muscles get slightly different reds
+        for(var i = 0; i < n; i++){
+          P[i * 3] = a.getX(i) * sc + o.x; P[i * 3 + 1] = a.getY(i) * sc + o.y; P[i * 3 + 2] = a.getZ(i) * sc + o.z;
+          if(kind === 'bones') c.copy(C_BONE); else c.copy(C_MUSCLE).multiplyScalar(tone).lerp(C_TENDON, t ? t.getX(i) / 32767 : 0);
+          B[i * 3] = c.r; B[i * 3 + 1] = c.g; B[i * 3 + 2] = c.b;
+        }
+        var g = new THREE.BufferGeometry();
+        g.setAttribute('position', new THREE.BufferAttribute(P, 3));
+        g.setAttribute('color', new THREE.BufferAttribute(B.slice(), 3));
+        g.setAttribute('aHi', new THREE.BufferAttribute(new Float32Array(n), 1));
+        g.setIndex(m.geometry.index); g.computeVertexNormals(); g.computeBoundingSphere();
+        var mesh = new THREE.Mesh(g, solidM[kind]);
+        mesh.userData = {label:m.userData.l, areas:m.userData.r || [], side:m.userData.s, base:B, lit:false};
+        grp.add(mesh);
+      });
+      grp.visible = false; scene.add(grp);
+      return grp;
+    }
+    function needLayer(kind){
+      if(layers[kind]) return Promise.resolve(layers[kind]);
+      if(!layerJobs[kind]){
+        layerJobs[kind] = loadAnatomy(kind).then(function(buf){ return parseModel(THREE, {buf:buf}); }).then(function(g){
+          if(!disposed) layers[kind] = buildLayer(kind, g);
+          return layers[kind];
+        }).catch(function(e){ delete layerJobs[kind]; throw e; });
+      }
+      return layerJobs[kind];
+    }
+    /* the spots to colour: the selected report, or the clicked area */
+    function spots(){
+      var out = [], src = [];
+      if(state.sel && byId[state.sel]) src = byId[state.sel].regions; else if(state.region) src = [state.region];
+      src.forEach(function(g){
+        var R = REGIONS[g.key], A = ANATOMY[g.key]; if(!A) return;
+        var sides = R.kind === 'sym' ? (g.side === 'B' ? ['L', 'R'] : [g.side || 'R']) : R.kind === 'opt' && g.side ? (g.side === 'B' ? ['L', 'R'] : [g.side]) : [null];
+        sides.forEach(function(sd){
+          var x = sd === 'L' ? 1 : -1, p = V(R.pos), d = V(R.dir).normalize();
+          if(R.kind === 'sym'){ p.x *= x; d.x *= x; } else if(sd) p.x = x * R.off;
+          out.push({key:g.key, side:sd, c:p.addScaledVector(d, A.spot[1]), r:A.spot[0]});
+        });
+      });
+      return out;
+    }
+    function paint(){
+      if(mode === 'skin') return;
+      var sp = spots(), v = new THREE.Vector3();
+      ['bones', 'muscles'].forEach(function(kind){
+        if(!layers[kind] || !layers[kind].visible) return;
+        solidM[kind].color.setScalar(sp.length ? DIM : 1);         // the rest steps back a little
+        layers[kind].children.forEach(function(m){
+          var u = m.userData;
+          var mine = sp.filter(function(s){ return u.areas.indexOf(s.key) >= 0 && (!s.side || u.side === 'c' || u.side === s.side.toLowerCase()); });
+          if(!mine.length && !u.lit) return;
+          var pos = m.geometry.attributes.position, col = m.geometry.attributes.color, hi = m.geometry.attributes.aHi, any = false;
+          for(var i = 0; i < pos.count; i++){
+            v.fromBufferAttribute(pos, i); var w = 0;
+            for(var k = 0; k < mine.length; k++){
+              var q = Math.max(0, Math.min(1, (1.2 - v.distanceTo(mine[k].c) / mine[k].r) / 0.4)); w = Math.max(w, q * q * (3 - 2 * q));
+            }
+            if(w > 0) any = true;
+            hi.array[i] = w;
+            var b = i * 3, L = w * 0.92;
+            col.array[b] = u.base[b] + (C_HI.r / DIM - u.base[b]) * L;
+            col.array[b + 1] = u.base[b + 1] + (C_HI.g / DIM - u.base[b + 1]) * L;
+            col.array[b + 2] = u.base[b + 2] + (C_HI.b / DIM - u.base[b + 2]) * L;
+          }
+          u.lit = any; col.needsUpdate = true; hi.needsUpdate = true;
+        });
+      });
+      xrayM.uniforms.dim.value = sp.length ? 0.72 : 1;
+    }
+    function showMode(){
+      var skin = mode === 'skin', x = mode === 'xray';
+      parts.forEach(function(m){ m.visible = skin || (mode === 'muscles' && /eyeball/i.test(m.name)); });
+      shell.visible = !skin;
+      if(layers.bones){
+        layers.bones.visible = !skin;
+        layers.bones.children.forEach(function(m){ m.material = x ? xrayM : solidM.bones; });
+      }
+      if(layers.muscles) layers.muscles.visible = mode === 'muscles';
+      shellM.uniforms.c.value.set(x ? '#4fa9d6' : '#7f95a8');
+      shellM.uniforms.k.value = x ? 0.55 : 0.42; shellM.uniforms.base.value = x ? 0.035 : 0.02;
+      shellM.blending = x ? THREE.AdditiveBlending : THREE.NormalBlending; shellM.needsUpdate = true;
+      rim.color.copy(skin ? rimSkin : new THREE.Color(0xffffff)); rim.intensity = skin ? 0.8 : 0.3;
+      hemi.intensity = skin ? 0.95 : 0.62; key.intensity = skin ? 0.95 : 0.72; fill.intensity = skin ? 0.35 : 0.15;
+      stage.classList.toggle('xray', x);
+      host.querySelector('.bm-key').classList.toggle('on', !skin);
+      host.querySelector('.bm-credit').classList.toggle('on', !skin);
+      hintEl.textContent = skin ? SKIN_HINT : 'Point at or tap a part to see its name · drag to rotate · scroll / pinch to zoom';
+      tipEl.style.display = 'none';
+      paint();
+    }
+    function markMode(m){
+      host.querySelectorAll('[data-m]').forEach(function(b){ var on = b.getAttribute('data-m') === m; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); });
+    }
+    function setMode(m){
+      wanted = m; markMode(m); savedMode[containerId] = m;
+      var need = m === 'skin' ? [] : m === 'muscles' ? ['bones', 'muscles'] : ['bones'];
+      if(need.every(function(k){ return layers[k]; })){ loadEl.style.display = 'none'; mode = m; showMode(); return Promise.resolve(); }
+      loadEl.textContent = 'Loading the ' + (m === 'muscles' ? 'muscles' : m === 'xray' ? 'X-ray' : 'skeleton') + '…'; loadEl.style.display = 'block';
+      return Promise.all(need.map(needLayer)).then(function(){
+        if(disposed || wanted !== m) return;
+        loadEl.style.display = 'none'; mode = m; showMode();
+      }).catch(function(err){
+        if(disposed || wanted !== m) return;
+        wanted = mode; savedMode[containerId] = mode; markMode(mode);
+        loadEl.textContent = 'This view could not be loaded. Check the connection and press the button again.';
+        setTimeout(function(){ if(!disposed && wanted === mode) loadEl.style.display = 'none'; }, 6000);
+        if(window.console) console.warn('[bodymap]', err);
+      });
+    }
+    /* name of the bone or muscle under the pointer */
+    function partName(){
+      if(mode === 'skin') return '';
+      var set = layers.bones.children.concat(mode === 'muscles' ? layers.muscles.children : []);
+      var h = ray.intersectObjects(set, false)[0]; if(!h) return '';
+      var u = h.object.userData;
+      return u.label + (u.side === 'l' ? ' · left' : u.side === 'r' ? ' · right' : '');
+    }
+    function showTip(e, text){
+      var rc = stage.getBoundingClientRect();
+      tipEl.textContent = text; tipEl.style.display = 'block';
+      tipEl.style.left = Math.max(6, Math.min(e.clientX - rc.left + 12, rc.width - tipEl.offsetWidth - 6)) + 'px';
+      tipEl.style.top = Math.min(e.clientY - rc.top + 14, rc.height - 30) + 'px';
+    }
 
     /* ----- surface helper ----- */
     var ray = new THREE.Raycaster();
@@ -671,6 +902,7 @@ function mount(containerId, cfg){
         p.cone.opacity = dim; p.head.opacity = dim; p.ringM.opacity = isSel ? 0.95 : 0.55 * dim;
         p.isSel = isSel;
       });
+      paint();
       return selPins;
     }
     function regionMatch(p){
@@ -709,6 +941,9 @@ function mount(containerId, cfg){
         if(v === 'reset'){ state.sel = null; state.region = null; labelFor = null; areaMark.visible = false; applyPinStates(); renderList(); renderDetail(); }
         flyTo(viewSpec(v));
       });
+    });
+    host.querySelectorAll('[data-m]').forEach(function(b){
+      b.addEventListener('click', function(){ setMode(b.getAttribute('data-m')); });
     });
     host.querySelector('[data-t="pins"]').addEventListener('click', function(e){
       state.pins = !state.pins; e.currentTarget.classList.toggle('on', state.pins); applyPinStates();
@@ -756,7 +991,8 @@ function mount(containerId, cfg){
       setMouse(e);
       var p = pickPin();
       if(p){ var rid = p.object.userData.rid; setRegion(null); select(rid, true); return; }
-      var t = pickBody();
+      var t = pickBody(), nm = partName();
+      if(nm) showTip(e, nm); else tipEl.style.display = 'none';
       if(t){
         if(state.region && state.region.key === t.key && state.region.side === t.side){ setRegion(null); return; }
         setRegion({key:t.key, side:t.side});
@@ -768,15 +1004,13 @@ function mount(containerId, cfg){
     dom.addEventListener('pointermove', function(e){
       if(e.pointerType === 'touch' || e.buttons) { tipEl.style.display = 'none'; return; }
       setMouse(e);
-      var p = pickPin(), rc = stage.getBoundingClientRect();
+      var p = pickPin(), nm = p ? '' : partName();
       if(p){
         var rep = byId[p.object.userData.rid];
-        tipEl.textContent = rep.title + ' — ' + regionText(rep);
-        tipEl.style.display = 'block';
-        tipEl.style.left = Math.min(e.clientX - rc.left + 12, rc.width - 220) + 'px';
-        tipEl.style.top = (e.clientY - rc.top + 14) + 'px';
+        showTip(e, rep.title + ' — ' + regionText(rep));
         dom.style.cursor = 'pointer';
-      } else { tipEl.style.display = 'none'; dom.style.cursor = ''; }
+      } else if(nm){ showTip(e, nm); dom.style.cursor = 'help'; }
+      else { tipEl.style.display = 'none'; dom.style.cursor = ''; }
     });
     dom.addEventListener('pointerleave', function(){ tipEl.style.display = 'none'; });
 
@@ -829,7 +1063,9 @@ function mount(containerId, cfg){
     }
     raf = requestAnimationFrame(frame);
     msgEl.style.display = 'none';
+    if(savedMode[containerId] && savedMode[containerId] !== 'skin') setMode(savedMode[containerId]);
 
+    api.setMode = setMode; api.mode = function(){ return mode; }; api.layers = layers;
     api.select = function(id, fly){ select(id, fly); };
     api.setRegion = setRegion;
     api.view = function(n){ flyTo(viewSpec(n)); };
@@ -848,6 +1084,7 @@ function mount(containerId, cfg){
           m.dispose();
         }); }
       });
+      [shellM, xrayM, solidM.bones, solidM.muscles].forEach(function(m){ m.dispose(); });
       try{ renderer.dispose(); renderer.forceContextLoss(); }catch(e){}
       if(renderer.domElement.parentNode) renderer.domElement.parentNode.removeChild(renderer.domElement);
     };
@@ -892,7 +1129,7 @@ window.mblBodyMapMountClinic = function(){
   var rows = (window.APP_DATA && APP_DATA.clinic && APP_DATA.clinic.rows) || (typeof APP_DATA !== 'undefined' && APP_DATA.clinic && APP_DATA.clinic.rows) || [];
   return mount('clinicBodyMapSection', {
     title: '3D Body Map — Clinic Reports',
-    hint: 'Click a clinic report to see exactly where on the body the injury or condition is. The body turns to the pin; click any pin or body area to jump to its reports.',
+    hint: 'Click a clinic report to see exactly where on the body the injury or condition is. The body turns to the pin; click any pin or body area to jump to its reports. Switch to Muscles, Skeleton or X-ray to see what lies under the skin there.',
     empty: 'No clinic reports yet.',
     legend: [[bmCol('neg'), 'First aid case'], [bmCol('warn'), 'Occupational illness'], [bmCol('alt'), 'Non-occupational / medication']],
     reports: clinicReports(rows)
@@ -905,7 +1142,7 @@ window.mblBodyMapMountIncidents = function(sk){
   var rows = (typeof APP_DATA !== 'undefined' && APP_DATA.incidents && APP_DATA.incidents.rows) || [];
   return mount('incBodyMapSection', {
     title: '3D Body Map — Incident Tracker',
-    hint: 'Incidents with an injury are pinned to the body part recorded in the tracker. Click an incident to locate it; incidents with no injury stay in the list without a pin.',
+    hint: 'Incidents with an injury are pinned to the body part recorded in the tracker. Click an incident to locate it; incidents with no injury stay in the list without a pin. Switch to Muscles, Skeleton or X-ray to see what lies under the skin there.',
     empty: 'No incidents on record yet.',
     legend: [[bmCol('neg'), 'High / critical severity'], [bmCol('warn'), 'Medium severity'], [bmCol('pos'), 'Low severity']],
     reports: incidentReports(rows)
