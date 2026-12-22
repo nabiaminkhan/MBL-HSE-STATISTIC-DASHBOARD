@@ -1491,23 +1491,42 @@ body{transition:background 0.8s ease;}
 .ecg-line polyline{fill:none;stroke:var(--accent-cyan,#00e5ff);stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;
   stroke-dasharray:120;stroke-dashoffset:120;animation:ecgPulse 2.8s ease-in-out infinite;}
 @keyframes ecgPulse{0%{stroke-dashoffset:120;opacity:0.35}45%{stroke-dashoffset:0;opacity:0.85}100%{stroke-dashoffset:-120;opacity:0.25}}
-#loginOverlay{position:fixed;inset:0;z-index:9998;display:none;align-items:center;justify-content:center;
-  background:rgba(0,10,8,0.72);backdrop-filter:blur(12px);}
+/* Admin sign-in window: logo on the theme's dark sidebar colour (the logo file is white) */
+#loginOverlay{position:fixed;inset:0;z-index:9998;display:none;align-items:center;justify-content:center;padding:16px;overflow:auto;background:var(--t-overlay,rgba(0,0,0,.55));}
 #loginOverlay.show{display:flex;}
-.login-box{width:min(400px,92vw);padding:32px 28px;border-radius:22px;
-  background:rgba(0,20,16,0.92);border:1px solid rgba(255,255,255,0.14);
-  box-shadow:0 24px 80px rgba(0,0,0,0.5);text-align:center;}
-.login-box .login-logo{width:180px;max-width:70%;margin:0 auto 8px;display:block;}
-.login-asp{font-size:13px;font-weight:700;letter-spacing:3px;color:#00bcd4;margin-bottom:20px;text-transform:uppercase;}
-.login-box input{width:100%;padding:12px 14px;border-radius:12px;border:1px solid rgba(255,255,255,0.15);
-  background:rgba(255,255,255,0.06);color:#fff;font-size:14px;font-family:inherit;margin-bottom:12px;}
-.login-box input:focus{outline:none;border-color:#00bcd4;box-shadow:0 0 0 2px rgba(0,188,212,0.2);}
-.login-actions{display:flex;flex-direction:column;gap:10px;margin-top:8px;}
-.login-btn{padding:12px;border-radius:12px;border:none;font-weight:600;font-size:13px;cursor:pointer;font-family:inherit;transition:all .25s;}
-.login-btn.admin{background:linear-gradient(135deg,#00bcd4,#009688);color:#fff;}
-.login-btn.guest{background:rgba(255,255,255,0.08);color:rgba(255,255,255,0.85);border:1px solid rgba(255,255,255,0.15);}
-.login-btn:hover{transform:translateY(-1px);}
-.login-error{color:#ef5350;font-size:12px;min-height:18px;margin-top:6px;}
+.login-box{width:100%;max-width:420px;margin:auto;overflow:hidden;text-align:left;background:var(--t-surface,#fff);color:var(--t-text,#1b2433);
+  border:1px solid var(--t-border-strong,rgba(15,30,60,.16));border-radius:var(--t-radius,12px);box-shadow:0 18px 48px rgba(0,0,0,.28);}
+.login-head{position:relative;display:flex;justify-content:center;padding:28px 56px 26px;background:var(--t-side-bg,#0e3e94);border-bottom:3px solid var(--t-side-active-bar,#fff);}
+body[data-theme="corporate"] .login-head{border-bottom-color:var(--t-accent);}
+.login-head .login-logo{display:block;width:150px;height:auto;}
+.login-x{position:absolute;top:8px;right:8px;width:40px;height:40px;border:0;border-radius:8px;background:transparent;color:#fff;opacity:.8;font-size:16px;cursor:pointer;}
+.login-x:hover{opacity:1;background:rgba(255,255,255,.12);}
+.login-body{padding:24px 28px 26px;margin:0;}
+.login-body h2{margin:0 0 4px;font-size:20px;line-height:1.3;font-weight:700;color:var(--t-text,#1b2433);}
+.login-sub{margin:0 0 20px;font-size:13px;line-height:1.5;color:var(--t-text-2,#5c6676);}
+.login-body label{display:block;margin:0 0 6px;font-size:13px;font-weight:600;color:var(--t-text,#1b2433);}
+.login-field{position:relative;}
+.login-field input{width:100%;height:46px;padding:0 50px 0 14px;font:inherit;font-size:16px;box-sizing:border-box;
+  color:var(--t-text,#1b2433);background:var(--t-input-bg,#fff);border:1px solid var(--t-input-border,#c5ccd8);border-radius:var(--t-radius-sm,8px);}
+.login-field input::placeholder{color:var(--t-text-3,#8d96a5);}
+.login-field input:focus{outline:none;border-color:var(--t-accent,#2453b8);box-shadow:0 0 0 3px rgba(var(--t-accent-rgb,36,83,184),.22);}
+.login-field input[aria-invalid="true"]{border-color:var(--t-neg,#d93f3f);}
+.login-field input::-ms-reveal{display:none;}
+.login-eye{position:absolute;top:3px;right:3px;width:40px;height:40px;border:0;border-radius:6px;background:transparent;color:var(--t-text-2,#5c6676);font-size:15px;cursor:pointer;}
+.login-eye:hover{color:var(--t-text,#1b2433);}
+.login-msg{min-height:20px;margin:6px 0 8px;font-size:13px;line-height:1.5;}
+.login-error{color:var(--t-neg,#d93f3f);font-weight:500;}
+.login-caps{color:var(--t-text-2,#5c6676);}
+.login-actions{display:flex;gap:10px;}
+.login-btn{flex:1;min-height:46px;padding:0 16px;font:inherit;font-size:14px;font-weight:600;border-radius:var(--t-radius-sm,8px);cursor:pointer;border:1px solid var(--t-input-border,#c5ccd8);background:transparent;color:var(--t-text,#1b2433);}
+.login-btn:hover{background:var(--t-surface-2,#f4f6f9);}
+.login-btn.admin{flex:1.6;background:var(--t-accent,#2453b8);border-color:var(--t-accent,#2453b8);color:var(--t-on-accent,#fff);}
+.login-btn.admin:hover{filter:brightness(.94);}
+.login-btn:disabled{opacity:.7;cursor:progress;}
+.login-btn:focus-visible,.login-eye:focus-visible{outline:2px solid var(--t-accent,#2453b8);outline-offset:2px;}
+.login-x:focus-visible{outline:2px solid #fff;outline-offset:-2px;}
+.login-note{margin:20px 0 0;padding-top:16px;border-top:1px solid var(--t-border,rgba(15,30,60,.08));font-size:12.5px;line-height:1.5;color:var(--t-text-2,#5c6676);}
+@media(max-width:420px){.login-head{padding:22px 52px 20px;}.login-head .login-logo{width:128px;}.login-body{padding:20px 20px 22px;}}
 body.viewer-mode .admin-only,
 body.viewer-mode .upload-fab,
 body.viewer-mode .header-btn.btn-save,
@@ -3085,7 +3104,7 @@ body[data-theme] .content-area .card-actions .header-btn{
 }
 body[data-theme] .hse-btn:hover,body[data-theme] .content-area .card-actions button:hover{border-color:var(--t-accent) !important;color:var(--t-accent) !important;}
 body[data-theme] .hse-btn-primary,body[data-theme] .hse-btn-save,
-body[data-theme] .upload-modal-browse,body[data-theme] .login-btn.admin{
+body[data-theme] .upload-modal-browse{
   background:var(--t-accent) !important;border-color:var(--t-accent) !important;color:var(--t-on-accent) !important;
 }
 body[data-theme] .hse-btn-delete,body[data-theme] .ot-del{background:transparent !important;border:1px solid var(--t-input-border) !important;color:var(--t-neg) !important;}
@@ -3164,20 +3183,14 @@ body[data-theme] .upload-fab{background:var(--t-accent) !important;color:var(--t
 body[data-theme] .upload-fab::before,body[data-theme] .upload-fab::after{display:none !important;}
 body[data-theme] .upload-modal,
 body[data-theme] .hse-modal,
-body[data-theme] .gp-modal,
-body[data-theme] #loginOverlay{background:var(--t-overlay) !important;}
+body[data-theme] .gp-modal{background:var(--t-overlay) !important;}
 body[data-theme] .upload-modal-panel,
 body[data-theme] .hse-box,
-body[data-theme] .gp-box,
-body[data-theme] .login-box{
+body[data-theme] .gp-box{
   background:var(--t-surface) !important;border:1px solid var(--t-border-strong) !important;
   box-shadow:0 16px 40px rgba(0,0,0,0.25) !important;color:var(--t-text) !important;border-radius:var(--t-radius) !important;
 }
-body[data-theme] .upload-modal-panel *,body[data-theme] .login-box p{color:inherit;}
-body[data-theme] .login-box input{background:var(--t-input-bg) !important;border:1px solid var(--t-input-border) !important;color:var(--t-text) !important;}
-body[data-theme] .login-box .login-asp{color:var(--t-text) !important;}
-body[data-theme] .login-btn.guest{background:transparent !important;border:1px solid var(--t-input-border) !important;color:var(--t-text) !important;}
-body[data-theme] .login-box p[style]{color:var(--t-text-2) !important;}
+body[data-theme] .upload-modal-panel *{color:inherit;}
 body[data-theme] .toast{background:var(--t-surface) !important;border:1px solid var(--t-border-strong) !important;color:var(--t-text) !important;box-shadow:0 8px 24px rgba(0,0,0,0.18) !important;}
 body[data-theme] .toast.success i{color:var(--t-pos) !important;}
 body[data-theme] .toast.error i{color:var(--t-neg) !important;}
@@ -3514,16 +3527,26 @@ window.mblThemeMeta = function(k){
 
 <!-- LOGIN -->
 <div id="loginOverlay">
-  <div class="login-box">
-    <img src="logo.png" alt="MBL" class="login-logo" onerror="this.src=document.querySelector('.logo-img')?.src||''">
-    <div class="login-asp">MBL-ASP</div>
-    <input type="password" id="loginPass" placeholder="Admin password" autocomplete="current-password">
-    <div class="login-error" id="loginError"></div>
-    <div class="login-actions">
-      <button class="login-btn admin" onclick="doAdminLogin()"><i class="fas fa-user-shield"></i> Unlock Admin</button>
-      <button class="login-btn guest" onclick="closeAdminLoginModal()"><i class="fas fa-times"></i> Cancel</button>
+  <div class="login-box" role="dialog" aria-modal="true" aria-labelledby="loginTitle" aria-describedby="loginSub">
+    <div class="login-head">
+      <img src="logo.png" alt="MBL, Modern Building Leaders" class="login-logo" onerror="this.src=document.querySelector('.logo-img')?.src||''">
+      <button type="button" class="login-x" onclick="closeAdminLoginModal()" aria-label="Close" title="Close"><i class="fas fa-times" aria-hidden="true"></i></button>
     </div>
-    <p style="font-size:11px;color:rgba(255,255,255,0.4);margin-top:14px;line-height:1.4">Dashboard is open for viewing. Admin can upload Excel, edit HSE team, publish live, and save changes.</p>
+    <form class="login-body" onsubmit="event.preventDefault();doAdminLogin();" novalidate>
+      <h2 id="loginTitle">Admin sign in</h2>
+      <p class="login-sub" id="loginSub">MBL-ASP HSE Statistics Dashboard</p>
+      <label for="loginPass">Password</label>
+      <div class="login-field">
+        <input type="password" id="loginPass" placeholder="Enter the admin password" autocomplete="current-password" autocapitalize="off" spellcheck="false" aria-describedby="loginError loginCaps">
+        <button type="button" class="login-eye" id="loginEye" onclick="toggleLoginPass()" aria-label="Show password" aria-pressed="false" title="Show password"><i class="fas fa-eye" aria-hidden="true"></i></button>
+      </div>
+      <div class="login-msg"><div class="login-error" id="loginError" role="alert"></div><div class="login-caps" id="loginCaps" hidden>Caps Lock is on.</div></div>
+      <div class="login-actions">
+        <button type="button" class="login-btn" onclick="closeAdminLoginModal()">Cancel</button>
+        <button type="submit" class="login-btn admin" id="loginSubmit">Sign in</button>
+      </div>
+      <p class="login-note">You can view the dashboard without signing in. Admins can upload Excel files, edit the HSE team, save changes and publish live.</p>
+    </form>
   </div>
 </div>
 
@@ -15450,20 +15473,57 @@ function startWelcomeThenLogin(){
     }, fadeMs);
   }, holdMs);
 }
+var mblLoginOpener = null;
+function toggleLoginPass(show){
+  const inp = document.getElementById('loginPass'), eye = document.getElementById('loginEye');
+  if(!inp || !eye) return;
+  if(typeof show !== 'boolean') show = inp.type === 'password';
+  inp.type = show ? 'text' : 'password';
+  const t = show ? 'Hide password' : 'Show password';
+  eye.setAttribute('aria-label', t); eye.title = t; eye.setAttribute('aria-pressed', String(show));
+  eye.firstElementChild.className = 'fas ' + (show ? 'fa-eye-slash' : 'fa-eye');
+}
+function mblLoginError(msg){
+  const err = document.getElementById('loginError'), inp = document.getElementById('loginPass');
+  if(err) err.textContent = msg || '';
+  if(inp){ if(msg) inp.setAttribute('aria-invalid', 'true'); else inp.removeAttribute('aria-invalid'); }
+}
 function openAdminLoginModal(){
   const login = document.getElementById('loginOverlay');
+  mblLoginOpener = document.activeElement;
   if(login){
     login.style.display = '';
     login.classList.add('show');
   }
-  const err = document.getElementById('loginError');
-  if(err) err.textContent = '';
+  mblLoginError('');
+  toggleLoginPass(false);
+  const caps = document.getElementById('loginCaps');
+  if(caps) caps.hidden = true;
   const inp = document.getElementById('loginPass');
   if(inp){ inp.value = ''; setTimeout(function(){ inp.focus(); }, 100); }
 }
 function closeAdminLoginModal(){
   const login = document.getElementById('loginOverlay');
+  const wasOpen = login && login.classList.contains('show');
   if(login){ login.classList.remove('show'); login.style.display='none'; }
+  const inp = document.getElementById('loginPass');
+  if(inp) inp.value = '';
+  toggleLoginPass(false);
+  if(wasOpen && mblLoginOpener && mblLoginOpener.focus) try{ mblLoginOpener.focus(); }catch(e){}
+  mblLoginOpener = null;
+}
+/* Esc closes the window, Tab stays inside it, Caps Lock is pointed out */
+function mblLoginKeys(e){
+  const login = document.getElementById('loginOverlay');
+  if(!login || !login.classList.contains('show')) return;
+  if(e.key === 'Escape'){ e.preventDefault(); closeAdminLoginModal(); return; }
+  if(e.key === 'Tab'){
+    const f = Array.from(login.querySelectorAll('button,input')).filter(function(x){ return !x.disabled; });
+    const first = f[0], last = f[f.length - 1], at = document.activeElement;
+    if(!login.contains(at)){ e.preventDefault(); first.focus(); }
+    else if(e.shiftKey && at === first){ e.preventDefault(); last.focus(); }
+    else if(!e.shiftKey && at === last){ e.preventDefault(); first.focus(); }
+  }
 }
 
 async function doAdminLogin(){
@@ -15472,14 +15532,15 @@ async function doAdminLogin(){
   // Phone keyboards and password managers often add a stray space; the server
   // trims too, but sending a clean value keeps the check predictable.
   const pass = raw.replace(/[\u200B-\u200D\uFEFF]/g, '').trim() || raw;
-  const err = document.getElementById('loginError');
-  const btn = document.querySelector('#loginOverlay .login-btn.admin');
-  if(err) err.textContent = '';
+  const btn = document.getElementById('loginSubmit');
+  if(btn && btn.disabled) return;
+  mblLoginError('');
   if(!pass){
-    if(err) err.textContent = 'Please enter the admin password';
+    mblLoginError('Enter the admin password.');
+    if(input) input.focus();
     return;
   }
-  if(btn){ btn.disabled = true; btn.setAttribute('aria-busy', 'true'); }
+  if(btn){ btn.disabled = true; btn.setAttribute('aria-busy', 'true'); btn.textContent = 'Signing in…'; }
   try{
     const res = await fetch('/api/login', {
       method: 'POST',
@@ -15495,7 +15556,7 @@ async function doAdminLogin(){
     try{ json = text ? JSON.parse(text) : {}; }catch(e){ json = null; }
 
     if(json === null){
-      if(err) err.textContent = 'The login service is not responding correctly. Make sure package.json and the api folder were uploaded with the site, then redeploy and hard-refresh this page.';
+      mblLoginError('The login service is not responding correctly. Make sure package.json and the api folder were uploaded with the site, then redeploy and hard-refresh this page.');
       return;
     }
 
@@ -15511,20 +15572,22 @@ async function doAdminLogin(){
 
     mblSetAdminToken(null);
     if(res.status === 404){
-      if(err) err.textContent = 'Login service not found. Make sure the api folder was uploaded with the site, then redeploy.';
+      mblLoginError('Login service not found. Make sure the api folder was uploaded with the site, then redeploy.');
     } else if(res.status === 403){
-      if(err) err.textContent = 'This address is not allowed to sign in. Add it to ALLOWED_ORIGINS in your hosting settings.';
+      mblLoginError('This address is not allowed to sign in. Add it to ALLOWED_ORIGINS in your hosting settings.');
     } else if(res.status === 503 || json.code === 'not_configured'){
-      if(err) err.textContent = json.error || 'Admin login is not set up on the server yet. Add the ADMIN_PASSWORD setting in your hosting dashboard and redeploy.';
+      mblLoginError(json.error || 'Admin login is not set up on the server yet. Add the ADMIN_PASSWORD setting in your hosting dashboard and redeploy.');
     } else if(res.status >= 500){
-      if(err) err.textContent = 'The login service is not responding correctly. Please redeploy the site (package.json must be included), then hard-refresh this page.';
+      mblLoginError('The login service is not responding correctly. Please redeploy the site (package.json must be included), then hard-refresh this page.');
     } else {
-      if(err) err.textContent = json.error || 'Incorrect password';
+      mblLoginError(json.error || 'Incorrect password. Please try again.');
     }
   }catch(e){
-    if(err) err.textContent = 'Could not reach the login service. Check your connection.';
+    mblLoginError('Could not reach the login service. Check your connection.');
   }finally{
-    if(btn){ btn.disabled = false; btn.removeAttribute('aria-busy'); }
+    if(btn){ btn.disabled = false; btn.removeAttribute('aria-busy'); btn.textContent = 'Sign in'; }
+    const box = document.getElementById('loginOverlay');
+    if(input && box && box.classList.contains('show')) input.focus();
   }
 }
 
@@ -15576,8 +15639,8 @@ function doLogout(){
 function enterApp(admin){
   isAdmin = !!admin;
   try{ window.isAdmin = isAdmin; }catch(e){}
-  const login = document.getElementById('loginOverlay');
-  if(login){ login.classList.remove('show'); login.style.display='none'; }
+  // The welcome screen ends by entering as viewer: a sign-in window opened meanwhile must stay open
+  if(isAdmin) closeAdminLoginModal();
   document.body.classList.toggle('viewer-mode', !isAdmin);
 
   const pill = document.getElementById('rolePill');
@@ -15610,7 +15673,12 @@ function enterApp(admin){
 
 document.addEventListener('DOMContentLoaded', function(){
   const inp = document.getElementById('loginPass');
-  if(inp) inp.addEventListener('keydown', function(e){ if(e.key==='Enter') doAdminLogin(); });
+  if(inp){
+    const caps = function(e){ const c = document.getElementById('loginCaps'); if(c && e.getModifierState) c.hidden = !e.getModifierState('CapsLock'); };
+    inp.addEventListener('keydown', caps); inp.addEventListener('keyup', caps);
+    inp.addEventListener('input', function(){ mblLoginError(''); });
+  }
+  document.addEventListener('keydown', mblLoginKeys, true);
   startWelcomeThenLogin();
 });
 
