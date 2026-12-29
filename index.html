@@ -2674,6 +2674,7 @@ body .glass-card,body .kpi-card{transition:border-color .2s ease,background-colo
      greyorange Enterprise Grey Orange  dark grey sidebar, light grey page, white cards, orange
      dashgreen  Dash Green       deep-green frame, cream cards, fresh-green charts
      olivedash  Olive Dash       olive-slate sidebar, pale mist page, white cards, gold accents
+     dashteal   Dash Teal        teal-to-orange header, teal gradient sidebar and tiles, white cards
    Every colour in the dashboard comes from the tokens below.
    ===================================================================== */
 
@@ -2803,8 +2804,39 @@ body[data-theme="olivedash"] .hse-kpi:first-child{
   --t-kpi-bg:#cfa12c; --t-kpi-label:#24322f; --t-kpi-value:#24322f; --t-kpi-sub:#33433f;
   --t-kpi-icon-bg:#465c59; --t-kpi-icon-fg:#ffffff; --t-kpi-rule:#465c59;
 }
-body[data-theme="command"] .admin-badge{background:rgba(244,123,37,0.18) !important;color:#ff9a52 !important;}
-body[data-theme="olivedash"] .admin-badge{background:rgba(207,161,44,0.22) !important;color:#5f4808 !important;}
+
+/* Dash Teal: solid tokens (also used by the PDF exports), gradients painted on top below */
+body[data-theme="dashteal"]{
+  --t-canvas:#e9f0f0; --t-surface:#ffffff; --t-surface-2:#f3f8f7; --t-surface-3:#e0ecea;
+  --t-border:rgba(10,74,77,0.12); --t-border-strong:rgba(10,74,77,0.24);
+  --t-text:#12302f; --t-text-2:#4c6463; --t-text-3:#667d7c;
+  --t-accent:#0f766e; --t-accent-rgb:15,118,110; --t-on-accent:#ffffff; --t-accent-soft:rgba(15,118,110,0.10);
+  --t-chart-1:#0f766e; --t-chart-2:#f07a24;
+  --t-side-bg:#0a4a4d; --t-side-border:transparent; --t-side-text:#ffffff; --t-side-text-2:rgba(255,255,255,0.82);
+  --t-side-hover:rgba(255,255,255,0.09); --t-side-active-bg:#f5903f; --t-side-active-text:#0a2a2b; --t-side-active-bar:#f07a24;
+  --t-head-bg:#0f6b67; --t-head-border:transparent; --t-head-text:#ffffff; --t-head-text-2:rgba(255,255,255,0.86);
+  --t-head-btn-bg:#ffffff; --t-head-btn-border:#ffffff; --t-head-btn-text:#0a4a4d;
+  --t-card-border:rgba(10,74,77,0.08); --t-card-shadow:0 1px 3px rgba(10,74,77,0.07);
+  --t-radius:14px; --t-radius-sm:9px;
+  --t-title-font:'Inter','Segoe UI',system-ui,sans-serif; --t-title-weight:650; --t-title-size:14px; --t-title-color:#0a4a4d;
+  --t-nav-font:'Inter','Segoe UI',system-ui,sans-serif;
+  --t-kpi-bg:linear-gradient(135deg,#0a4a4d 0%,#117a72 100%); --t-kpi-border:transparent; --t-kpi-label:#ffffff; --t-kpi-label-weight:600; --t-kpi-label-size:12.5px;
+  --t-kpi-value:#ffffff; --t-kpi-value-weight:700; --t-kpi-sub:rgba(255,255,255,0.84); --t-kpi-icon-bg:#f5903f; --t-kpi-icon-fg:#0a2a2b;
+  --t-kpi-rule:#f5903f;
+  --t-th-bg:#0c5a5b; --t-th-text:#ffffff; --t-row-alt:#f6faf9; --t-row-hover:#fdf1e7;
+  --t-input-bg:#ffffff; --t-input-border:rgba(10,74,77,0.24);
+  --t-pos:#1f8a5b; --t-neg:#c8323a; --t-warn:#b26a08; --t-info:#0f766e;
+  --t-sb-thumb:rgba(10,74,77,0.40);
+  --t-overlay:rgba(6,40,42,0.50);
+}
+body[data-theme="dashteal"]{--surface-rgb:255,255,255;}
+/* The first tile of a row is orange, the rest are teal */
+body[data-theme="dashteal"] .kpi-grid > .kpi-card:first-child,
+body[data-theme="dashteal"] .kpi-grid:not(:has(> .kpi-card:first-child)) > :nth-child(1 of .kpi-card:not(.kpi-elongated)),
+body[data-theme="dashteal"] .hse-kpi:first-child{
+  --t-kpi-bg:linear-gradient(135deg,#f9a559 0%,#ee7a26 100%); --t-kpi-label:#0a2a2b; --t-kpi-value:#0a2a2b; --t-kpi-sub:#1c3a3a;
+  --t-kpi-icon-bg:#0a4a4d; --t-kpi-icon-fg:#ffffff; --t-kpi-rule:#0a4a4d;
+}
 
 /* Old variables now come from the theme tokens, so every older rule follows the theme */
 body[data-theme]{
@@ -2962,6 +2994,72 @@ body[data-theme] .guest-badge{
   color:var(--t-head-text-2) !important;box-shadow:none !important;
 }
 body[data-theme] .data-freshness::before{background:var(--t-pos) !important;box-shadow:none !important;}
+
+/* Role badge. Admin is a filled badge that blinks, so it is clear an admin is signed in. */
+body[data-theme]{--rb-bg:var(--t-head-text);--rb-fg:var(--t-head-bg);}
+body[data-theme="command"]{--rb-bg:#f47b25;--rb-fg:#17181a;}
+body[data-theme="dashteal"]{--rb-bg:#f5903f;--rb-fg:#0a2a2b;}
+body[data-theme] .header .role-pill{border:0 !important;padding:0 !important;background:none !important;}
+body[data-theme] .header .role-pill > span{
+  display:inline-flex;align-items:center;gap:6px;box-sizing:border-box;border-radius:999px !important;padding:4px 11px !important;
+  font-size:11.5px !important;line-height:16px;font-weight:600 !important;letter-spacing:0 !important;white-space:nowrap;
+}
+body[data-theme] .header .role-pill > span i{font-size:10.5px;color:inherit !important;}
+body[data-theme] .header .role-pill > .admin-badge{
+  background:var(--rb-bg) !important;color:var(--rb-fg) !important;border:1px solid var(--rb-bg);font-weight:700 !important;
+}
+/* !important cannot be used inside keyframes, so the blink swaps two layers instead of the badge's own colours */
+body[data-theme] .header .role-pill > .admin-badge{position:relative;}
+body[data-theme] .header .role-pill > .admin-badge::after{
+  content:attr(data-label);position:absolute;inset:-1px;display:flex;align-items:center;justify-content:center;border-radius:999px;
+  background:var(--t-head-bg);color:var(--t-head-text);border:1px solid var(--rb-bg);
+  opacity:0;animation:mblAdminBlink 1.4s linear infinite !important;
+}
+@keyframes mblAdminBlink{0%,50%{opacity:0}56%,94%{opacity:1}100%{opacity:0}}
+
+/* Dash Teal: gradients */
+body[data-theme="dashteal"] .header{background:linear-gradient(100deg,#0a4a4d 0%,#0f766e 48%,#d9925a 74%,#f07a24 100%) border-box !important;}
+@media (max-width:1024px){body[data-theme="dashteal"] .header{background:linear-gradient(100deg,#0a4a4d 0%,#0f766e 66%,#d9925a 86%,#f07a24 100%) border-box !important;}}
+/* Solid pills stay readable on any part of the gradient */
+body[data-theme="dashteal"] .header .guest-badge,
+body[data-theme="dashteal"] .header .data-freshness{background:#0a4a4d !important;border-color:rgba(255,255,255,0.38) !important;color:#ffffff !important;}
+body[data-theme="dashteal"] .header .data-freshness::before{background:#7be0b4 !important;}
+body[data-theme="dashteal"] .kpi-card,body[data-theme="dashteal"] .hse-kpi,body[data-theme="dashteal"] .kpi-safe-face{background-origin:border-box !important;}
+body[data-theme="dashteal"] .sidebar{background:linear-gradient(180deg,#0a4a4d 0%,#0f6b67 100%) border-box !important;}
+body[data-theme="dashteal"] .nav-item.active{background:linear-gradient(90deg,#f9a559,#f0822f) !important;box-shadow:none !important;}
+body[data-theme="dashteal"] .login-head{background:linear-gradient(115deg,#0a4a4d 0%,#0f766e 64%,#d9925a 88%,#f07a24 100%);}
+body[data-theme="dashteal"] .header .header-btn.btn-accent,
+body[data-theme="dashteal"] .header .header-btn.btn-save{background:#0a4a4d !important;border-color:#0a4a4d !important;color:#ffffff !important;}
+body[data-theme="dashteal"] .header .header-btn:hover{border-color:#0a4a4d !important;}
+body[data-theme="dashteal"] .density-toggle button{color:#4c6463 !important;}
+body[data-theme="dashteal"] .density-toggle button.active{color:#ffffff !important;}
+
+/* ---------- Notification window ---------- */
+.mbl-notif{
+  position:fixed;z-index:9000;width:min(380px,calc(100vw - 24px));max-height:min(560px,calc(100vh - 96px));
+  display:flex;flex-direction:column;overflow:hidden;box-sizing:border-box;
+  background:var(--t-surface);color:var(--t-text);border:1px solid var(--t-border-strong);border-radius:var(--t-radius);
+  box-shadow:0 12px 32px rgba(0,0,0,0.18);font-family:var(--t-nav-font);
+}
+.mbl-notif-head{display:flex;align-items:center;gap:10px;padding:12px 12px 12px 16px;background:var(--t-th-bg);color:var(--t-th-text);border-bottom:2px solid var(--t-kpi-rule);}
+.mbl-notif-head h3{margin:0;font-size:14.5px;font-weight:700;color:inherit;}
+.mbl-notif-count{font-size:12px;opacity:.86;margin-right:auto;}
+.mbl-notif-x{width:32px;height:32px;border:0;border-radius:8px;background:transparent;color:inherit;font-size:15px;cursor:pointer;}
+.mbl-notif-x:hover{background:rgba(127,127,127,0.28);}
+.mbl-notif-list{overflow:auto;overscroll-behavior:contain;}
+.mbl-notif-item{display:grid;grid-template-columns:34px minmax(0,1fr) auto;gap:12px;align-items:center;padding:13px 16px;}
+.mbl-notif-item + .mbl-notif-item{border-top:1px solid var(--t-border);}
+.mbl-notif-ic{width:34px;height:34px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:14px;
+  color:var(--n);background:color-mix(in srgb,var(--n) 14%,transparent);}
+.mbl-notif-item.danger{--n:var(--t-neg);} .mbl-notif-item.warn{--n:var(--t-warn);} .mbl-notif-item.info{--n:var(--t-info);}
+.mbl-notif-title{font-size:13.5px;font-weight:650;color:var(--t-text);line-height:1.35;}
+.mbl-notif-msg{font-size:12.5px;color:var(--t-text-2);line-height:1.45;margin-top:2px;overflow-wrap:anywhere;}
+.mbl-notif-open{padding:7px 14px;border-radius:var(--t-radius-sm);border:1px solid var(--t-accent);background:var(--t-accent);color:var(--t-on-accent);font:600 12.5px/1.2 var(--t-nav-font);cursor:pointer;}
+.mbl-notif-open:hover{filter:brightness(1.08);}
+.mbl-notif-x:focus-visible,.mbl-notif-open:focus-visible{outline:2px solid var(--t-accent);outline-offset:2px;}
+.mbl-notif-empty{display:flex;align-items:center;gap:10px;padding:22px 16px;font-size:13.5px;color:var(--t-text-2);}
+.mbl-notif-empty i{color:var(--t-pos);font-size:18px;}
+@media (max-width:520px){.mbl-notif-open{min-height:40px;}.mbl-notif-x{width:40px;height:40px;}}
 
 /* ---------- Cards ---------- */
 body[data-theme] .glass-card,
@@ -3509,7 +3607,11 @@ window.MBL_THEMES = [
   {key:'olivedash', name:'Olive Dash', light:true,
    preview:{side:'#465c59', canvas:'#e2eded', card:'#fdfcfa', a:'#cfa12c', b:'#465c59'},
    palette:['#34504c','#c99a1f','#2f9c95','#8fb0ac','#e0bf66','#2b3b39','#6b8783','#a67c12','#bed0ce','#1f6f73','#ecd79c','#58756f','#7fc0ba','#836009','#a3bcb8'],
-   pos:'#2f8a5b', neg:'#c8443c', warn:'#cfa12c', muted:'#6f807d', surface:'#fdfcfa', text:'#24322f', text2:'#556663', grid:'rgba(70,92,89,0.12)'}
+   pos:'#2f8a5b', neg:'#c8443c', warn:'#cfa12c', muted:'#6f807d', surface:'#fdfcfa', text:'#24322f', text2:'#556663', grid:'rgba(70,92,89,0.12)'},
+  {key:'dashteal', name:'Dash Teal', light:true,
+   preview:{side:'#0a4a4d', sideFill:'linear-gradient(180deg,#0a4a4d,#0f766e 55%,#f07a24)', canvas:'#e9f0f0', card:'#ffffff', a:'#f07a24', b:'#0f766e'},
+   palette:['#0f766e','#f07a24','#3aa99f','#f9b27a','#0a4a4d','#c2560f','#86cdc5','#e39a3b','#1d8f9a','#fcd0ab','#5b7f7e','#a8470c','#0c5f73','#f4bd85','#b5ddd8'],
+   pos:'#1f8a5b', neg:'#c8323a', warn:'#e39a3b', muted:'#667d7c', surface:'#ffffff', text:'#12302f', text2:'#4c6463', grid:'rgba(10,74,77,0.10)'}
 ];
 window.MBL_DEFAULT_THEME = 'corporate';
 window.mblNormTheme = function(k){
@@ -11340,7 +11442,7 @@ function hseResetOriginal(){
     sw.setAttribute('aria-label', t.name + ' theme');
     sw.innerHTML =
       '<span class="ts-preview" style="background:' + p.canvas + '">' +
-        '<span class="ts-side" style="background:' + p.side + '"></span>' +
+        '<span class="ts-side" style="background:' + (p.sideFill || p.side) + '"></span>' +
         '<span class="ts-cards">' +
           '<span class="ts-card" style="background:' + p.card + '"><i style="background:' + p.a + ';height:70%"></i><i style="background:' + p.b + ';height:45%"></i><i style="background:' + p.a + ';height:90%"></i></span>' +
           '<span class="ts-card" style="background:' + p.card + '"><i style="background:' + p.b + ';height:55%"></i><i style="background:' + p.a + ';height:80%"></i><i style="background:' + p.b + ';height:35%"></i></span>' +
@@ -13175,53 +13277,67 @@ function mblRenderNotificationBell(){
   btn.title = unread ? (unread + ' unread notification(s)') : 'Notifications — all read';
 }
 
+function mblCloseNotifPanel(){
+  var p = document.getElementById('mblNotifPanel');
+  if(p) p.remove();
+  var b = document.getElementById('mblNotifBtn');
+  if(b) b.setAttribute('aria-expanded', 'false');
+  document.removeEventListener('click', mblNotifOutside, true);
+  document.removeEventListener('keydown', mblNotifKey, true);
+  window.removeEventListener('resize', mblCloseNotifPanel);
+}
+function mblNotifOutside(ev){
+  var p = document.getElementById('mblNotifPanel');
+  var b = document.getElementById('mblNotifBtn');
+  if(p && (p.contains(ev.target) || (b && b.contains(ev.target)))) return;
+  mblCloseNotifPanel();
+}
+function mblNotifKey(ev){
+  if(ev.key !== 'Escape') return;
+  mblCloseNotifPanel();
+  var b = document.getElementById('mblNotifBtn');
+  if(b) b.focus();
+}
 function mblToggleNotifPanel(){
-  var existing = document.getElementById('mblNotifPanel');
-  if(existing){
-    existing.remove();
-    return;
-  }
+  if(document.getElementById('mblNotifPanel')){ mblCloseNotifPanel(); return; }
   var notes = mblCollectNotifications();
   // Opening the panel = mark current notifications as read
   mblMarkNotificationsRead(notes);
   mblRenderNotificationBell();
 
+  var ICONS = { danger:'fa-exclamation-triangle', warn:'fa-clock', info:'fa-info' };
   var panel = document.createElement('div');
   panel.id = 'mblNotifPanel';
-  panel.style.cssText = 'position:fixed;top:64px;right:16px;z-index:9000;width:min(360px,94vw);max-height:70vh;overflow:auto;background:rgba(0,25,20,0.97);border:1px solid rgba(255,255,255,0.15);border-radius:14px;padding:12px;box-shadow:0 16px 40px rgba(0,0,0,0.45)';
-  var h = '<div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px">'
-    + '<div style="font-weight:700;color:#fff"><i class="fas fa-bell" style="color:#4dd0e1"></i> Notifications</div>'
-    + '<button type="button" class="header-btn" style="padding:4px 10px;font-size:11px" onclick="document.getElementById(\'mblNotifPanel\').remove()">Close</button>'
-    + '</div>';
-  if(!notes.length){
-    h += '<div style="color:var(--text-muted);font-size:13px;padding:12px">All clear — no alerts right now.</div>';
-  } else {
-    h += '<div style="font-size:11px;color:rgba(255,255,255,0.45);margin-bottom:8px">Marked as read · badge clears when you open this panel</div>';
-  }
+  panel.className = 'mbl-notif';
+  panel.setAttribute('role', 'dialog');
+  panel.setAttribute('aria-label', 'Notifications');
+  var h = '<div class="mbl-notif-head"><i class="fas fa-bell" aria-hidden="true"></i><h3>Notifications</h3>'
+    + '<span class="mbl-notif-count">' + (notes.length ? notes.length + ' open' : '') + '</span>'
+    + '<button type="button" class="mbl-notif-x" onclick="mblCloseNotifPanel()" aria-label="Close notifications" title="Close"><i class="fas fa-times" aria-hidden="true"></i></button></div>';
+  h += '<div class="mbl-notif-list">';
+  if(!notes.length) h += '<div class="mbl-notif-empty"><i class="fas fa-check-circle" aria-hidden="true"></i>All clear. No alerts right now.</div>';
   notes.forEach(function(n){
-    var col = n.type === 'danger' ? '#ef5350' : (n.type === 'warn' ? '#ffa726' : '#4dd0e1');
-    h += '<div style="padding:10px;border-radius:10px;margin-bottom:8px;background:rgba(255,255,255,0.04);border-left:3px solid ' + col + '">';
-    h += '<div style="font-weight:600;font-size:13px;color:#fff">' + n.title + '</div>';
-    h += '<div style="font-size:12px;color:rgba(255,255,255,0.7);margin:4px 0 8px">' + n.msg + '</div>';
-    if(n.action){
-      h += '<button class="header-btn" style="padding:4px 10px;font-size:11px" onclick="document.getElementById(\'mblNotifPanel\').remove();' + n.action + '">Open</button>';
-    }
-    h += '</div>';
+    var type = ICONS[n.type] ? n.type : 'info';
+    h += '<div class="mbl-notif-item ' + type + '"><span class="mbl-notif-ic"><i class="fas ' + ICONS[type] + '" aria-hidden="true"></i></span>'
+      + '<div><div class="mbl-notif-title">' + n.title + '</div><div class="mbl-notif-msg">' + n.msg + '</div></div>'
+      + (n.action ? '<button type="button" class="mbl-notif-open" onclick="mblCloseNotifPanel();' + n.action + '">Open</button>' : '')
+      + '</div>';
   });
-  panel.innerHTML = h;
+  panel.innerHTML = h + '</div>';
   document.body.appendChild(panel);
-  // Click outside to close
-  setTimeout(function(){
-    function outside(ev){
-      var p = document.getElementById('mblNotifPanel');
-      var b = document.getElementById('mblNotifBtn');
-      if(!p){ document.removeEventListener('click', outside, true); return; }
-      if(p.contains(ev.target) || (b && b.contains(ev.target))) return;
-      p.remove();
-      document.removeEventListener('click', outside, true);
-    }
-    document.addEventListener('click', outside, true);
-  }, 30);
+
+  // Sits right under the bell, kept inside the screen
+  var btn = document.getElementById('mblNotifBtn');
+  var r = btn ? btn.getBoundingClientRect() : { left: innerWidth - 60, right: innerWidth - 16, bottom: 56 };
+  var hd = document.querySelector('.header');
+  var below = Math.max(r.bottom, hd ? hd.getBoundingClientRect().bottom : 0);
+  var w = panel.offsetWidth, vw = document.documentElement.clientWidth;
+  panel.style.top = Math.max(12, Math.round(below + 8)) + 'px';
+  panel.style.left = Math.round(Math.min(Math.max(12, r.left + r.width / 2 - w / 2 || 12), vw - w - 12)) + 'px';
+  if(btn) btn.setAttribute('aria-expanded', 'true');
+  document.addEventListener('click', mblNotifOutside, true);
+  document.addEventListener('keydown', mblNotifKey, true);
+  window.addEventListener('resize', mblCloseNotifPanel);
 }
 
 // Roles
@@ -15694,7 +15810,7 @@ function doLogout(){
   document.body.classList.add('viewer-mode');
   closeAdminLoginModal();
   const pill = document.getElementById('rolePill');
-  if(pill) pill.innerHTML = '<span class="guest-badge">VIEW ONLY</span>';
+  if(pill) pill.innerHTML = mblRoleBadge(false);
   // Re-apply admin-only visibility
   document.querySelectorAll('.admin-only').forEach(function(el){ el.style.display = 'none'; });
   var adminBtn = document.getElementById('adminLoginBtn');
@@ -15703,6 +15819,12 @@ function doLogout(){
   if(logoutBtn) logoutBtn.style.display = 'none';
   if(typeof showToast==='function') showToast('Switched to view-only mode','info');
   if(typeof buildSidebar === 'function') buildSidebar();
+}
+
+function mblRoleBadge(admin){
+  return admin
+    ? '<span class="admin-badge" data-label="Admin" title="You are signed in as admin">Admin</span>'
+    : '<span class="guest-badge" title="You can view everything. Sign in as admin to make changes."><i class="fas fa-eye" aria-hidden="true"></i>View only</span>';
 }
 
 function enterApp(admin){
@@ -15714,9 +15836,7 @@ function enterApp(admin){
 
   const pill = document.getElementById('rolePill');
   if(pill){
-    pill.innerHTML = isAdmin
-      ? '<span class="admin-badge">ADMIN</span>'
-      : '<span class="guest-badge">VIEW ONLY</span>';
+    pill.innerHTML = mblRoleBadge(isAdmin);
   }
   const fresh = document.getElementById('dataFreshness');
   if(fresh){
