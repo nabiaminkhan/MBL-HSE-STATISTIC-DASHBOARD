@@ -38,7 +38,6 @@ export const EMAIL_THEMES = {
   greyorange: { band: '3b3b3b', rule: 'f39c1f', sub: 'f7c27a', th: '3b3b3b', thText: 'ffffff', title: 'c9761a', canvas: 'ececec', card: 'ffffff', neg: 'd9534f' },
   dashgreen:  { band: '0c3123', rule: '8fdc6e', sub: 'c5ec9f', th: '1f5a42', thText: 'ffffff', title: '1f5a42', canvas: '123f30', card: 'f4f3e4', neg: 'c9403b' },
   olivedash:  { band: '465c59', rule: 'cfa12c', sub: 'e2eded', th: '465c59', thText: 'ffffff', title: '465c59', canvas: 'e2eded', card: 'fdfcfa', neg: 'c8443c' },
-  lemonblack: { band: '15170d', rule: 'e6e440', sub: 'eef0a0', th: '1c1f12', thText: 'ffffff', title: '4b5a14', canvas: 'f3f5e2', card: 'ffffff', neg: 'c8323a' },
 };
 export const DEFAULT_THEME = 'corporate';
 export function emailTheme(key) {
