@@ -68,8 +68,13 @@ function db(){
 function get(k){ return db().then(function(d){ return new Promise(function(ok){ var q = d.transaction('kv').objectStore('kv').get(k); q.onsuccess = function(){ ok(q.result); }; q.onerror = function(){ ok(null); }; }); }).catch(function(){ return null; }); }
 function put(o){ return db().then(function(d){ return new Promise(function(ok){ var t = d.transaction('kv', 'readwrite'), s = t.objectStore('kv'); Object.keys(o).forEach(function(k){ s.put(o[k], k); }); t.oncomplete = t.onerror = t.onabort = ok; }); }).catch(function(){}); }
 
+// The app follows the theme the admin publishes, unless this phone has its own choice
+var THEMES = [['corporate', 'Corporate Blue'], ['command', 'Command Center'], ['greyorange', 'Enterprise Grey Orange'], ['dashgreen', 'Dash Green'], ['olivedash', 'Olive Dash']];
+function picked(){ var k = ''; try{ k = localStorage.getItem('MBL_APP_PICK') || ''; }catch(e){} return THEMES.some(function(t){ return t[0] === k; }) ? k : ''; }
+function themeName(k){ return (THEMES.filter(function(t){ return t[0] === k; })[0] || THEMES[0])[1]; }
 function setTheme(k){
-  if(['corporate', 'command', 'greyorange', 'dashgreen', 'olivedash'].indexOf(k) < 0) k = 'corporate';
+  k = picked() || k;
+  if(!THEMES.some(function(t){ return t[0] === k; })) k = 'corporate';
   document.body.setAttribute('data-theme', k);
   try{ localStorage.setItem('MBL_APP_THEME', k); }catch(e){}
   $('meta[name=theme-color]').content = getComputedStyle(document.body).getPropertyValue('--top').trim();
@@ -559,12 +564,19 @@ function pageGallery(){
   var g = D.goodPracticeGallery || []; if(!g.length) return empty('image', 'No good practices published yet', 'Photos appear here after the admin publishes them.');
   return g.map(function(x){ return (x.pictures || []).map(function(p){ var s = PH.gp && PH.gp[p.id]; return '<section class="card" style="margin-top:14px">' + (s ? '<button data-pic aria-label="Open photo" style="display:block;width:100%"><img alt="' + esc(x.title) + '" src="' + esc(s) + '" style="display:block;width:100%;aspect-ratio:4/3;object-fit:cover"></button>' : '') + '<div class="pad"><h2 class="ct">' + esc(x.title) + '</h2>' + (txt(p.note) ? '<p style="margin-top:5px">' + esc(p.note) + '</p>' : '') + '<p class="cs" style="margin-top:7px">' + esc([dShow(dk(p.date)), txt(p.recordedBy) && 'recorded by ' + p.recordedBy].filter(Boolean).join(', ')) + '</p></div></section>'; }).join(''); }).join('');
 }
+function themeCard(){
+  var me = picked(), opt = function(k, show, t1, t2){
+    return '<button class="row th" role="radio" aria-checked="' + (k === me) + '" data-act="theme" data-k="' + k + '"><span class="sw" data-sw="' + show + '"><i></i><i></i><i></i></span><span class="g"><span class="t1">' + t1 + '</span>' + (t2 ? '<br><span class="t2">' + t2 + '</span>' : '') + '</span>' + (k === me ? ic('check') : '') + '</button>';
+  };
+  return '<div class="card" role="radiogroup" aria-label="Theme">' + opt('', THEMES.some(function(t){ return t[0] === D.theme; }) ? D.theme : 'corporate', 'Same as the dashboard', 'Now ' + themeName(D.theme)) + THEMES.map(function(t){ return opt(t[0], t[0], t[1], ''); }).join('') + '</div><p class="hint">Changes this phone only. The dashboard and other phones stay as they are.</p>';
+}
 function pageMore(){
   var d = META.updatedAt && new Date(META.updatedAt);
-  return '<section class="sec"><h2>Performance</h2><div class="card">' + row('#/officers', 'trophy', 'Most active officers', 'Ranked by recorded activity') + row('#/companies', 'building-2', 'Company scorecards', 'Good activity against violations') + row('#/gallery', 'image', 'Good practice photos', pl((D.goodPracticeGallery || []).length, 'entry', 'entries')) + '</div></section>'
+  return '<section class="sec"><h2>Theme</h2><div id="themes">' + themeCard() + '</div></section>'
+    + '<section class="sec"><h2>Performance</h2><div class="card">' + row('#/officers', 'trophy', 'Most active officers', 'Ranked by recorded activity') + row('#/companies', 'building-2', 'Company scorecards', 'Good activity against violations') + row('#/gallery', 'image', 'Good practice photos', pl((D.goodPracticeGallery || []).length, 'entry', 'entries')) + '</div></section>'
     + '<section class="sec"><h2>Team</h2><div class="card">' + row('#/roster', 'calendar-days', 'Duty roster', 'Who is in charge of each building') + row('#/org', 'network', 'Organization chart', '') + '</div></section>'
     + '<section class="sec"><h2>Data</h2><div class="card"><button class="row" data-act="refresh"><span class="ico">' + ic('refresh-cw') + '</span><span class="g"><span class="t1">Check for new data</span><br><span class="t2">' + (d ? 'Published ' + dShow(iso(d)) + ' at ' + pad(d.getHours()) + ':' + pad(d.getMinutes()) : '') + '</span></span></button>'
-    + '<a class="row" href="/"><span class="ico">' + ic('monitor') + '</span><span class="g"><span class="t1">Open the full dashboard</span><br><span class="t2">Admin login, uploads and exports</span></span>' + ic('chevron-right') + '</a></div><p class="hint">The app and the dashboard use the same published data and the same theme.</p></section>';
+    + '<a class="row" href="/"><span class="ico">' + ic('monitor') + '</span><span class="g"><span class="t1">Open the full dashboard</span><br><span class="t2">Admin login, uploads and exports</span></span>' + ic('chevron-right') + '</a></div><p class="hint">The app and the dashboard use the same published data.</p></section>';
 }
 function pageFind(q){
   return '<div class="find" style="padding-top:14px"><label>' + ic('search') + '<input id="fq" type="search" enterkeyhint="search" autocomplete="off" placeholder="Name, ID, permit, plate or company" aria-label="Search everything" value="' + esc(q.q || '') + '"></label></div><div id="res">' + findRes(q.q || '') + '</div>';
@@ -696,6 +708,7 @@ document.addEventListener('click', function(e){
     case 'close': closeSheet(); break;
     case 'apply': var s = sheetQ(); closeSheet(); setQ(s); window.scrollTo(0, 0); break;
     case 'clear': closeSheet(); setQ({v: 'list'}); window.scrollTo(0, 0); break;
+    case 'theme': try{ if(b.dataset.k) localStorage.setItem('MBL_APP_PICK', b.dataset.k); else localStorage.removeItem('MBL_APP_PICK'); }catch(x){} setTheme(D.theme); $('#themes').innerHTML = themeCard(); $('#themes [aria-checked=true]').focus({preventScroll: true}); break;
     case 'refresh': note('Checking for new data'); refresh(true); break;
     case 'retry': drawLoad(); refresh(); break;
   }
