@@ -1,6 +1,6 @@
 import zlib from 'node:zlib';
 import { applyCors } from './_lib/security.js';
-import { readLive, isPaused, PAUSED_MESSAGE } from './_lib/live-blob.js';
+import { readLive, storageKind, errorReply } from './_lib/storage.js';
 
 const BLOB_NAME = 'mbl-hse-live-data.json';
 const INCIDENT_PHOTOS_BLOB = 'mbl-hse-incident-photos.json';
@@ -35,7 +35,7 @@ export default async function handler(req, res) {
   }
 
   try {
-    if (!process.env.BLOB_READ_WRITE_TOKEN) {
+    if (!storageKind()) {
       return res.status(200).json({
         ok: false,
         mode: 'local',
@@ -67,7 +67,7 @@ export default async function handler(req, res) {
     });
   } catch (err) {
     console.error('data api error', err);
-    if (isPaused(err)) return res.status(503).json({ ok: false, code: 'storage_paused', error: PAUSED_MESSAGE });
-    return res.status(500).json({ ok: false, error: String((err && err.message) || err) });
+    const { status, body } = errorReply(err);
+    return res.status(status).json(body);
   }
 }

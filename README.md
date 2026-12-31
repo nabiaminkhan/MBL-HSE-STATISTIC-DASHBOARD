@@ -35,9 +35,9 @@ for **Production, Preview and Development**:
 
 | Name | Value | Required? |
 |---|---|---|
-| `ADMIN_PASSWORD` | `MBL@HSE2026` (or any password you prefer) — no quotes, no spaces | **Yes** |
+| `ADMIN_PASSWORD` | A strong password only you know — no quotes, no spaces. Never write it in this file | **Yes** |
 | `AUTH_TOKEN_SECRET` | Any long random text, e.g. 40 mixed characters | Recommended |
-| `BLOB_READ_WRITE_TOKEN` | Created automatically when you connect Vercel Blob storage | **Yes** |
+| `KV_REST_API_URL` and `KV_REST_API_TOKEN` | Created automatically when you connect Upstash Redis storage | **Yes** |
 | `ALLOWED_ORIGINS` | Only if another website must call this one, e.g. `https://hse.mbl-asp.com` | Optional |
 
 Notes:
@@ -59,9 +59,9 @@ Notes:
    sub-folder).
 2. In Vercel click **Add New → Project**, import that repository, and choose
    Framework Preset **Other**. Leave build and output settings empty.
-3. Before or right after the first deploy, open **Storage → Create → Blob** and
-   connect the Blob store to this project. Vercel then adds
-   `BLOB_READ_WRITE_TOKEN` for you.
+3. Before or right after the first deploy, open **Storage → Create Database →
+   Upstash → Redis**, pick the Free plan and connect it to this project. Vercel
+   then adds the storage settings for you.
 4. Add `ADMIN_PASSWORD` and `AUTH_TOKEN_SECRET` as described above.
 5. Click **Deployments → Redeploy** so the new settings take effect.
 6. Open the site, click the lock / admin button, enter the password, upload your
@@ -167,7 +167,7 @@ automatically, but it is still worth re-saving the value cleanly.
 Variables → Add New**.
 
 - Name: `ADMIN_PASSWORD` (exactly this, all capitals, underscore in the middle)
-- Value: `MBL@HSE2026` — typed with no quotes, no spaces before or after
+- Value: your own password — typed with no quotes, no spaces before or after
 - Environments: tick **Production, Preview and Development** (a very common
   mistake is ticking only Preview, so the live site has nothing)
 
@@ -177,7 +177,7 @@ Saving the variable alone changes nothing on the running site. After redeploying
 re-run the self-check from step 1 and confirm `"configured": true`.
 
 **Step 4 — check what you are typing.** The password is case-sensitive and
-symbols matter: `MBL@HSE2026` has capital M-B-L, the `@` sign, capital H-S-E and
+symbols matter: your own password has capital M-B-L, the `@` sign, capital H-S-E and
 the year 2026. Common slips are a lowercase letter, the digit `0` instead of the
 letter `O`, a phone keyboard adding a space, or an Arabic-layout keyboard
 producing a different `@`. Type it by hand once rather than pasting. Leading and
@@ -249,11 +249,12 @@ published version, so it politely refuses instead of pretending it worked.
 
 1. Sign in to Vercel and open your project.
 2. Click the **Storage** tab at the top.
-3. Click **Create** (or **Create Database**) and choose **Blob**.
+3. Click **Create** (or **Create Database**) and choose **Upstash**, then **Redis**.
+   Pick the **Free** plan and do not add a payment card.
 4. Give it any name, e.g. `mbl-hse-data`, and confirm.
 5. When asked which project to connect it to, choose this project and connect it.
-   Vercel now creates the `BLOB_READ_WRITE_TOKEN` setting for you — you never
-   type it yourself, and you should not edit or delete it.
+   Vercel now creates the storage settings for you — you never type them
+   yourself, and you should not edit or delete them.
 6. Go to the **Deployments** tab, open the newest deployment, and choose
    **Redeploy**. This is what lets the site see the new setting.
 7. Wait for "Ready", open the site, hard-refresh (Ctrl+F5 / Cmd+Shift+R),
@@ -282,7 +283,7 @@ offline tool — the data simply stays on the device where you entered it.
 ## 12. Storage limits (honest)
 
 - **Vercel request body limit (~4.5 MB)** is handled by gzip + chunked publish. You cannot raise that platform limit from this project.
-- **Vercel Blob free tier** is about **1 GB storage** (not 10 GB). Paid Blob plans offer more. Connecting Blob once is enough; size is managed by hosting plan, not by a number inside this app.
+- **Upstash Redis free plan** allows about 250 MB, 500,000 operations and 10 GB of traffic a month. The dashboard shares one copy between viewers for ten minutes to stay well inside that. When Redis is connected it is used instead of Vercel Blob; Blob is used only when Redis is not connected.
 - Browser **localStorage** is typically 5–10 MB. Large photo sets use IndexedDB where possible. If the browser reports storage full, remove old photos or publish less image data at once.
 
 ## 13. Login still failing?
@@ -293,8 +294,8 @@ Almost always environment variables or cache — follow section 7 in order (self
 
 Admin → **Violations → Email alerts** sends one email (with the Excel sheet and
 logo) to the chosen recipients when a worker reaches 3 violations. Settings and
-the list of workers already emailed are kept in Vercel Blob storage, so the
-shared Blob store (section 10) must be connected.
+the list of workers already emailed are kept in the shared storage, so it
+must be connected (section 10).
 
 The server picks the sending method in this order; set only one of them:
 

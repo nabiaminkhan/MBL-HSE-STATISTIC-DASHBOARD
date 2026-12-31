@@ -1,55 +1,25 @@
-import { put, del, list } from '@vercel/blob';
 import zlib from 'zlib';
 import { applyCors, verifyToken, readToken, getAdminPassword } from './_lib/security.js';
-import { packLive, isPaused, PAUSED_MESSAGE } from './_lib/live-blob.js';
+import { storageKind, writeLive as store, stagePart, readStaged, dropStaged, errorReply } from './_lib/storage.js';
 import { readState, runAlerts, violationRowsOf, themeOf } from './_lib/violation-alerts.js';
 
 const BLOB_NAME = 'mbl-hse-live-data.json';
 // Incident photos are kept in their own file so viewers only download them when
 // they change, instead of with every refresh of the main snapshot.
 const INCIDENT_PHOTOS_BLOB = 'mbl-hse-incident-photos.json';
-const PART_PREFIX = 'mbl-hse-upload/';
 
 /**
  * Vercel caps a single serverless request body at ~4.5 MB, which is what made
  * the old "one giant JSON POST" publish silently fail as soon as the Excel data
  * or photos grew. The client now gzips the payload, base64-encodes it and sends
  * it in ordered chunks; each chunk is well under the platform limit. Parts are
- * staged in Blob storage and assembled here on the final chunk.
+ * staged in shared storage and assembled here on the final chunk.
  */
 export const config = {
   api: {
     bodyParser: { sizeLimit: '4mb' },
   },
 };
-
-function partName(uploadId, index) {
-  return `${PART_PREFIX}${uploadId}/${String(index).padStart(5, '0')}.part`;
-}
-
-async function cleanupParts(uploadId) {
-  try {
-    const { blobs } = await list({ prefix: `${PART_PREFIX}${uploadId}/`, limit: 1000 });
-    await Promise.all((blobs || []).map((b) => del(b.url).catch(() => null)));
-  } catch (_e) {
-    /* best effort */
-  }
-}
-
-async function readAllParts(uploadId, total) {
-  const { blobs } = await list({ prefix: `${PART_PREFIX}${uploadId}/`, limit: 1000 });
-  const byName = new Map((blobs || []).map((b) => [b.pathname, b]));
-  const out = [];
-  for (let i = 0; i < total; i++) {
-    const name = partName(uploadId, i);
-    const meta = byName.get(name);
-    if (!meta) throw new Error(`Missing upload part ${i + 1} of ${total}`);
-    const r = await fetch(`${meta.url}?t=${Date.now()}`, { cache: 'no-store' });
-    if (!r.ok) throw new Error(`Could not read upload part ${i + 1}`);
-    out.push(await r.text());
-  }
-  return out.join('');
-}
 
 function decodePayload(base64, encoding) {
   const raw = Buffer.from(base64, 'base64');
@@ -84,13 +54,8 @@ async function writeLive(payloadObj, blobName = BLOB_NAME) {
     updatedAt: new Date().toISOString(),
     publishedBy: 'admin',
   };
-  const blob = await put(blobName, packLive(payload), {
-    access: 'public',
-    addRandomSuffix: false,
-    contentType: 'application/gzip',
-    allowOverwrite: true,
-  });
-  return { url: blob.url, updatedAt: payload.updatedAt };
+  await store(blobName, payload);
+  return { updatedAt: payload.updatedAt };
 }
 
 export default async function handler(req, res) {
@@ -109,12 +74,12 @@ export default async function handler(req, res) {
   if (!verifyToken(readToken(req))) {
     return res.status(401).json({ ok: false, error: 'Session expired. Please unlock admin again.' });
   }
-  if (!process.env.BLOB_READ_WRITE_TOKEN) {
+  if (!storageKind()) {
     return res.status(503).json({
       ok: false,
       code: 'no_storage',
       error:
-        'Shared storage is not connected yet, so there is nowhere to publish the data. In Vercel open Storage \u2192 Create \u2192 Blob, connect the store to this project, then redeploy and publish again.',
+        'Shared storage is not connected yet, so there is nowhere to publish the data. In Vercel open Storage \u2192 Create Database \u2192 Upstash \u2192 Redis, connect it to this project, then redeploy and publish again.',
     });
   }
 
@@ -150,25 +115,20 @@ export default async function handler(req, res) {
         return res.status(200).json({ ok: true, ...result, alerts });
       }
 
-      await put(partName(uploadId, index), body.chunk, {
-        access: 'public',
-        addRandomSuffix: false,
-        contentType: 'text/plain',
-        allowOverwrite: true,
-      });
+      await stagePart(uploadId, index, body.chunk);
 
       if (index < total - 1) {
         return res.status(200).json({ ok: true, received: index + 1, total });
       }
 
       try {
-        const base64 = await readAllParts(uploadId, total);
+        const base64 = await readStaged(uploadId, total);
         const obj = decodePayload(base64, encoding);
         const result = await writeLive(obj, blobName);
         const alerts = await alertsAfterPublish(obj, blobName);
         return res.status(200).json({ ok: true, ...result, alerts });
       } finally {
-        await cleanupParts(uploadId);
+        await dropStaged(uploadId, total);
       }
     }
 
@@ -177,7 +137,7 @@ export default async function handler(req, res) {
     return res.status(200).json({ ok: true, ...result });
   } catch (err) {
     console.error('publish api error', err);
-    if (isPaused(err)) return res.status(503).json({ ok: false, code: 'storage_paused', error: PAUSED_MESSAGE });
-    return res.status(500).json({ ok: false, error: String((err && err.message) || err) });
+    const { status, body: reply } = errorReply(err);
+    return res.status(status).json(reply);
   }
 }

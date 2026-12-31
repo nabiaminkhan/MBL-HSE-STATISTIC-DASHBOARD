@@ -1,5 +1,4 @@
-import { put, list, del } from '@vercel/blob';
-import { readLive } from './live-blob.js';
+import { readLive, readSettings, writeSettings } from './storage.js';
 // nodemailer and exceljs are loaded only when an email is built, so a publish
 // with nobody due an email does not pay for them.
 import { MBL_LOGO_PNG_BASE64, MBL_LOGO_SIZE } from './mbl-logo.js';
@@ -10,8 +9,7 @@ import { MBL_LOGO_PNG_BASE64, MBL_LOGO_SIZE } from './mbl-logo.js';
  * A worker is a repeat violator once three or more violations are recorded
  * against the same Receiver ID. Each such worker is emailed once; the list of
  * workers already emailed, the recipients and the sending mode are kept in a
- * small settings file in Blob storage. That file is written under a random
- * name, so its address cannot be guessed and the recipients stay private.
+ * small settings record in the shared storage (see storage.js).
  *
  * Email is sent over SMTP. The mailbox comes from environment variables:
  *   SMTP_HOST, SMTP_PORT (default 587), SMTP_USER, SMTP_PASS,
@@ -144,19 +142,15 @@ export function pendingPeople(groups, state) {
   });
 }
 
-/* ---------------- settings in Blob storage ---------------- */
+/* ---------------- settings in shared storage ---------------- */
 
 function emptyState() {
   return { recipients: [], mode: 'immediate', notifyAgain: false, notified: {}, history: [] };
 }
 
 export async function readState() {
-  const { blobs } = await list({ prefix: STATE_PREFIX, limit: 100 });
-  const newest = (blobs || []).sort((a, b) => new Date(b.uploadedAt) - new Date(a.uploadedAt))[0];
-  if (!newest) return emptyState();
-  const r = await fetch(`${newest.url}${newest.url.includes('?') ? '&' : '?'}t=${Date.now()}`, { cache: 'no-store' });
-  if (!r.ok) throw new Error('Could not read the email alert settings');
-  const s = await r.json();
+  const s = await readSettings(STATE_PREFIX);
+  if (!s) return emptyState();
   const st = { ...emptyState(), ...s };
   if (!MODES.includes(st.mode)) st.mode = 'immediate';
   if (!st.notified || typeof st.notified !== 'object') st.notified = {};
@@ -166,17 +160,7 @@ export async function readState() {
 }
 
 export async function writeState(state) {
-  const body = JSON.stringify({ ...state, history: state.history.slice(0, 40), updatedAt: new Date().toISOString() });
-  const blob = await put(`${STATE_PREFIX}${Date.now()}.json`, body, {
-    access: 'public',
-    addRandomSuffix: true,
-    contentType: 'application/json',
-  });
-  // Keep only the file just written.
-  try {
-    const { blobs } = await list({ prefix: STATE_PREFIX, limit: 100 });
-    await Promise.all((blobs || []).filter((b) => b.url !== blob.url).map((b) => del(b.url).catch(() => null)));
-  } catch (_e) { /* an old copy left behind is harmless: the newest one is read */ }
+  await writeSettings(STATE_PREFIX, { ...state, history: state.history.slice(0, 40), updatedAt: new Date().toISOString() });
 }
 
 /** Violation rows and the theme from the last published dashboard data. */

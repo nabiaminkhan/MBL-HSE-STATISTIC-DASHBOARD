@@ -1,3 +1,4 @@
+import { storageKind, errorReply } from './_lib/storage.js';
 import { applyCors, verifyToken, readToken } from './_lib/security.js';
 import {
   MODES,
@@ -58,7 +59,7 @@ export default async function handler(req, res) {
   // Weekly run from Vercel Cron (no browser, no Origin header).
   if (req.method === 'GET' && req.query && req.query.cron) {
     if (!cronAllowed(req)) return res.status(401).json({ ok: false, error: 'Not allowed' });
-    if (!process.env.BLOB_READ_WRITE_TOKEN) return res.status(200).json({ ok: true, skipped: 'no-storage' });
+    if (!storageKind()) return res.status(200).json({ ok: true, skipped: 'no-storage' });
     try {
       const state = await readState();
       if (state.mode === 'manual') return res.status(200).json({ ok: true, skipped: 'manual-mode' });
@@ -67,7 +68,8 @@ export default async function handler(req, res) {
       return res.status(200).json({ ok: true, ...result });
     } catch (err) {
       console.error('alerts cron error', err);
-      return res.status(500).json({ ok: false, error: String((err && err.message) || err) });
+      const { status, body: reply } = errorReply(err);
+    return res.status(status).json(reply);
     }
   }
 
@@ -75,7 +77,7 @@ export default async function handler(req, res) {
   if (!verifyToken(readToken(req))) {
     return res.status(401).json({ ok: false, error: 'Session expired. Please unlock admin again.' });
   }
-  if (!process.env.BLOB_READ_WRITE_TOKEN) {
+  if (!storageKind()) {
     return res.status(503).json({ ok: false, error: 'Shared storage is not connected, so alert settings cannot be kept.' });
   }
 
@@ -169,6 +171,7 @@ export default async function handler(req, res) {
     return res.status(400).json({ ok: false, error: 'Unknown action' });
   } catch (err) {
     console.error('alerts api error', err);
-    return res.status(500).json({ ok: false, error: String((err && err.message) || err) });
+    const { status, body: reply } = errorReply(err);
+    return res.status(status).json(reply);
   }
 }

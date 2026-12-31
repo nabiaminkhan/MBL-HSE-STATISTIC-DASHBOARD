@@ -12687,10 +12687,10 @@ async function mblPublishLive(){
     console.error(err);
     var msg = (err && err.message) ? String(err.message) : String(err);
     if(err && err.code === 'no_storage'){
-      showToast('Saved on this device only. Shared storage is not connected yet — in Vercel open Storage → Blob, connect it, set BLOB_READ_WRITE_TOKEN, redeploy, then click Save & Publish again.', 'error');
+      showToast('Saved on this device only. Shared storage is not connected yet — in Vercel open Storage, add Upstash Redis, connect it to this project, redeploy, then click Save & Publish again.', 'error');
       return;
     }
-    if(err && err.code === 'storage_paused'){
+    if(err && /^storage_/.test(err.code || '')){
       showToast('Saved on this device only, not published. ' + msg + ' Your data is safe here: click Save & Publish again once storage is active.', 'error');
       return;
     }

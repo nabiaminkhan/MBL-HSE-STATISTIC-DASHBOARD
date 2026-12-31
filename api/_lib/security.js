@@ -1,4 +1,5 @@
 import crypto from 'node:crypto';
+import { storageKind } from './storage.js';
 
 /**
  * Shared security helpers for the MBL HSE API routes.
@@ -56,7 +57,7 @@ export function describeAdminPasswordConfig() {
     hadSurroundingQuotes: present && /^(["']).*\1$/s.test(String(raw).trim()),
     hadInvisibleCharacters: present && /[\u200B-\u200D\uFEFF]/.test(String(raw)),
     tokenSecretConfigured: !!normaliseSecret(process.env.AUTH_TOKEN_SECRET),
-    blobStorageConfigured: !!process.env.BLOB_READ_WRITE_TOKEN,
+    storage: storageKind(),
   };
 }
 
