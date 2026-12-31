@@ -711,7 +711,7 @@ document.addEventListener('input', function(e){
 document.addEventListener('keydown', function(e){ if(e.key === 'Enter' && e.target.type === 'search') e.target.blur(); });
 function scrub(e){
   var s = e.target.closest && e.target.closest('[data-trend]'); if(!s) return;
-  var t = trends[s.dataset.trend], b = s.getBoundingClientRect(), n = t.list.length - 1, i = Math.max(0, Math.min(n, Math.round((e.clientX - b.left) / b.width * n))), x = i / Math.max(n, 1) * 340, id = s.dataset.trend;
+  var t = trends[s.dataset.trend], b = s.getBoundingClientRect(), px = e.clientX / window.innerWidth * document.documentElement.getBoundingClientRect().width, n = t.list.length - 1, i = Math.max(0, Math.min(n, Math.round((px - b.left) / b.width * n))), x = i / Math.max(n, 1) * 340, id = s.dataset.trend;
   $('#' + id + 'd').textContent = dShow(t.list[i][0]); $('#' + id + 'v').textContent = fmt(t.list[i][1]) + ' ' + t.unit;
   var l = $('#' + id + 'x'); l.setAttribute('x1', x); l.setAttribute('x2', x);
 }

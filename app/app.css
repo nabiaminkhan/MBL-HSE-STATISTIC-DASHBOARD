@@ -23,7 +23,7 @@ body[data-theme="olivedash"]{--top:#465c59;--top2:#384b48;--top-t:#fff;--top-t2:
 
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html{-webkit-text-size-adjust:100%;background:var(--canvas)}
-body{margin:0;min-height:100dvh;background:var(--canvas);color:var(--t);font:400 15px/1.45 Barlow,system-ui,'Segoe UI',Roboto,sans-serif;font-variant-numeric:tabular-nums;overflow-x:hidden}
+body{--k:1;zoom:var(--k);margin:0;min-height:calc(100dvh / var(--k));background:var(--canvas);color:var(--t);font:400 15px/1.45 Barlow,system-ui,'Segoe UI',Roboto,sans-serif;font-variant-numeric:tabular-nums;overflow-x:hidden}
 h1,h2,h3,p{margin:0}
 button,input,select{font:inherit;color:inherit}
 button{background:none;border:0;padding:0;text-align:inherit;cursor:pointer}
@@ -56,13 +56,14 @@ main{outline:0;padding:0 14px calc(84px + env(safe-area-inset-bottom));max-width
 #tabs a[aria-current]::before{content:"";position:absolute;top:-1px;width:36px;height:3px;background:var(--a);border-radius:0 0 3px 3px}
 
 /* home hero */
-.hero{background:var(--top);color:var(--top-t);margin:0 -14px;padding:6px 16px 0}
+.hero,.under{--side:max(16px,calc(50vw / var(--k) - 344px));margin:0 calc(50% - 50vw / var(--k))}
+.hero{background:var(--top);color:var(--top-t);padding:6px var(--side) 0}
 .hero .lab{font-size:15px;font-weight:500;color:var(--top-t2)}
-.hero .big{font-family:BarlowNum;font-weight:700;font-size:clamp(46px,15vw,62px);line-height:1;letter-spacing:-.015em;margin:4px 0 6px}
+.hero .big{font-family:BarlowNum;font-weight:700;font-size:clamp(46px,calc(15vw / var(--k)),62px);line-height:1;letter-spacing:-.015em;margin:4px 0 6px}
 .hero .sub{color:var(--top-t2);font-size:14px}
 .hero .sub b{color:var(--top-t);font-weight:600}
-.spark{display:block;width:calc(100% + 32px);height:64px;margin:12px -16px 0}
-.plots{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;margin:0 -16px;padding:12px 16px 14px;background:var(--top2)}
+.spark{display:block;width:calc(100% + 2 * var(--side));height:64px;margin:12px calc(-1 * var(--side)) 0}
+.plots{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;margin:0 calc(-1 * var(--side));padding:12px var(--side) 14px;background:var(--top2)}
 .plots::-webkit-scrollbar{display:none}
 .plots button{height:38px;padding:0 14px;border-radius:19px;border:1px solid var(--top-t2);color:var(--top-t);font-weight:500;white-space:nowrap;flex:none}
 .plots button[aria-pressed=true]{background:var(--top-a);border-color:var(--top-a);color:var(--top-on-a);font-weight:600}
@@ -148,8 +149,8 @@ a.hb:active{background:var(--card2)}
 .line{display:block;width:100%;height:170px;margin-top:10px;touch-action:pan-y}
 .rd{display:flex;justify-content:space-between;align-items:baseline;margin-top:8px;font-size:14px;color:var(--t2)}
 .rd b{font-family:BarlowNum;font-weight:600;font-size:24px;color:var(--t)}
-.under{background:var(--top);color:var(--top-t2);margin:0 -14px;position:relative}
-.under>div{display:flex;padding:0 14px}
+.under{background:var(--top);color:var(--top-t2);position:relative}
+.under>div{display:flex;padding:0 14px;max-width:720px;margin:0 auto}
 .under a{flex:1;height:46px;display:grid;place-items:center;font-weight:500;font-size:16px;position:relative}
 .under a[aria-current]{color:var(--top-t);font-weight:600}
 .under a[aria-current]::after{content:"";position:absolute;left:12%;right:12%;bottom:0;height:3px;border-radius:3px 3px 0 0;background:var(--top-a)}
@@ -208,7 +209,7 @@ a.hb:active{background:var(--card2)}
 .org{padding-left:14px;border-left:2px solid var(--line);margin-left:19px}
 
 /* sheet */
-dialog{border:0;padding:0;margin:auto auto 0;width:100%;max-width:720px;max-height:86dvh;background:var(--card);color:var(--t);border-radius:18px 18px 0 0;overflow:auto;overscroll-behavior:contain}
+dialog{border:0;padding:0;margin:auto auto 0;width:100%;max-width:720px;max-height:calc(86dvh / var(--k));background:var(--card);color:var(--t);border-radius:18px 18px 0 0;overflow:auto;overscroll-behavior:contain}
 dialog::backdrop{background:rgba(0,0,0,.5)}
 dialog[open]{animation:up .2s cubic-bezier(.2,.8,.2,1)}
 @keyframes up{from{transform:translateY(40px);opacity:.4}}
@@ -219,9 +220,9 @@ dialog[open]{animation:up .2s cubic-bezier(.2,.8,.2,1)}
 .db select{display:block;width:100%;height:48px;margin-top:5px;border:1px solid var(--line);border-radius:10px;background:var(--card2);color:var(--t);padding:0 10px;font-size:16px}
 .opt{display:flex;align-items:center;justify-content:space-between;width:100%;min-height:52px;border-top:1px solid var(--line);font-weight:500;font-size:16px}
 .opt[aria-pressed=true]{color:var(--ink);font-weight:600}
-dialog.pic{margin:0;width:100vw;max-width:none;height:100dvh;max-height:none;background:#000;border-radius:0;animation:none!important}
+dialog.pic{margin:0;width:calc(100vw / var(--k));max-width:none;height:calc(100dvh / var(--k));max-height:none;background:#000;border-radius:0;animation:none!important}
 dialog.pic .dh{background:#000;color:#fff}
-dialog.pic img{display:block;width:100%;height:calc(100dvh - 60px);object-fit:contain}
+dialog.pic img{display:block;width:100%;height:calc(100dvh / var(--k) - 60px);object-fit:contain}
 
 /* first load, notes */
 .sk{background:var(--card);border-radius:var(--r);margin-top:14px;opacity:.65}
@@ -231,6 +232,8 @@ dialog.pic img{display:block;width:100%;height:calc(100dvh - 60px);object-fit:co
 .off{display:flex;gap:10px;align-items:center;margin:12px 0 0;padding:11px 14px;background:var(--card);border-radius:var(--r);font-size:14.5px}
 #note{position:fixed;left:14px;right:14px;bottom:calc(76px + env(safe-area-inset-bottom));margin:auto;max-width:460px;background:var(--t);color:var(--card);border-radius:10px;padding:12px 16px;font-weight:500;opacity:0;transform:translateY(8px);pointer-events:none;transition:opacity .16s,transform .16s;z-index:30}
 #note.on{opacity:1;transform:none}
-@media(min-width:560px){.figs{grid-template-columns:repeat(3,1fr)}.figs>:last-child:nth-child(odd){grid-column:auto}}
-@media(max-width:345px){.brand span{display:none}.figs .v{font-size:26px}}
+.mid .figs{grid-template-columns:repeat(3,1fr)}.mid .figs>:last-child:nth-child(n){grid-column:auto}.mid .figs>:last-child:nth-child(3n+2){grid-column:span 2}.mid .figs>:last-child:nth-child(3n+1){grid-column:1/-1}
+
+.mid .figs:has(>:last-child:nth-child(4)){grid-template-columns:repeat(4,1fr)}.mid .figs>:last-child:nth-child(4){grid-column:auto}
+.tiny .brand span{display:none}.tiny .figs .v{font-size:26px}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}

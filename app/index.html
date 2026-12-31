@@ -14,6 +14,23 @@
 <link rel="stylesheet" href="/app/app.css">
 </head>
 <body data-theme="corporate">
+<script>
+/* Fill the screen. With Chrome's "Desktop site" on, a phone lays pages out about
+   980 wide and shrinks them; --k enlarges the app back to the phone's real width. */
+function mblFit(){
+  var v = window.visualViewport, w = document.documentElement.clientWidth, real = w, b = document.body;
+  if(navigator.maxTouchPoints > 0){
+    if(screen.width >= 240) real = Math.min(real, screen.width);
+    if(v && v.width * v.scale >= 240) real = Math.min(real, v.width * v.scale);
+  }
+  var k = w / real > 1.08 ? w / real : 1, e = w / k;
+  b.style.setProperty('--k', k.toFixed(4));
+  b.classList.toggle('mid', e >= 560); b.classList.toggle('tiny', e <= 345);
+}
+mblFit();
+window.addEventListener('resize', mblFit); window.addEventListener('load', mblFit);
+if(window.visualViewport) window.visualViewport.addEventListener('resize', mblFit);
+</script>
 <script>try{var t=localStorage.getItem('MBL_APP_THEME');if(t)document.body.setAttribute('data-theme',t)}catch(e){}</script>
 <header id="top"></header>
 <main id="view" tabindex="-1"></main>
