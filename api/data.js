@@ -1,8 +1,24 @@
+import zlib from 'node:zlib';
 import { list } from '@vercel/blob';
 import { applyCors } from './_lib/security.js';
 
 const BLOB_NAME = 'mbl-hse-live-data.json';
 const INCIDENT_PHOTOS_BLOB = 'mbl-hse-incident-photos.json';
+
+/**
+ * Vercel refuses function responses above ~4.5 MB. The published lists compress
+ * about ten times, so send them gzipped to every browser that accepts it.
+ */
+function sendJson(req, res, obj) {
+  const text = JSON.stringify(obj);
+  const accepts = String((req.headers && req.headers['accept-encoding']) || '');
+  if (text.length < 100000 || !/\bgzip\b/i.test(accepts)) return res.status(200).json(obj);
+  res.statusCode = 200;
+  res.setHeader('Content-Type', 'application/json; charset=utf-8');
+  res.setHeader('Content-Encoding', 'gzip');
+  res.setHeader('Vary', 'Origin, Accept-Encoding');
+  return res.end(zlib.gzipSync(text));
+}
 
 /**
  * GET /api/data -> the latest published dashboard snapshot (public, read-only).
@@ -50,7 +66,7 @@ export default async function handler(req, res) {
     if (photosOnly && data.stamp && data.stamp === req.query.have) {
       return res.status(200).json({ ok: true, unchanged: true, stamp: data.stamp });
     }
-    return res.status(200).json({
+    return sendJson(req, res, {
       ok: true,
       mode: 'remote',
       updatedAt: data.updatedAt || match.uploadedAt || null,

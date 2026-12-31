@@ -3823,7 +3823,7 @@ function mblDecodeStore(obj){
       }
       rows[r] = obj2;
     }
-    res[k] = { rows: rows, total_rows: (e.t !== undefined ? e.t : n) };
+    res[k] = { rows: rows, headers: e.h, total_rows: (e.t !== undefined ? e.t : n) };
   });
   return res;
 }
@@ -3839,6 +3839,8 @@ function loadAppDataFromStorage(){
       if(APP_DATA[k] && parsed[k] && Array.isArray(parsed[k].rows)){
         APP_DATA[k].rows = parsed[k].rows;
         APP_DATA[k].total_rows = parsed[k].total_rows;
+        // these two lists take their columns from the imported tracker
+        if((k === 'training' || k === 'induction') && Array.isArray(parsed[k].headers) && parsed[k].headers.length) APP_DATA[k].headers = parsed[k].headers;
       }
     });
   } catch(e){ console.warn('Load saved data failed:', e); }
@@ -4085,7 +4087,10 @@ function navigateToCore(key){
     currentSubKey = cat.sub[0];
     renderCategory(cat);
     document.getElementById('headerTitle').textContent = cat.label;
-    document.getElementById('headerSubtitle').textContent = FILE_MAP[cat.sub[0]] || '';
+    mblTiSources();
+    document.getElementById('headerSubtitle').textContent = cat.key === 'training'
+      ? [FILE_MAP.induction, FILE_MAP.training].filter((x, i, a) => x && a.indexOf(x) === i).join(' · ')
+      : (FILE_MAP[cat.sub[0]] || '');
   }
   try{
     var _sb = document.getElementById('sidebar');
@@ -4637,7 +4642,7 @@ function renderCategory(cat){
   if(tiPage){
     html += '<label class="mbl-ti-reclabel" for="mblTiRecSel">Records</label><select id="mblTiRecSel" class="filter-select" onchange="mblTiShowRecords(this.value)">'
       + '<option value="induction"' + (currentSubKey === 'induction' ? ' selected' : '') + '>Induction log (' + ((APP_DATA.induction && APP_DATA.induction.rows || []).length).toLocaleString() + ')</option>'
-      + '<option value="training"' + (currentSubKey === 'training' ? ' selected' : '') + '>Training tracker (' + ((APP_DATA.training && APP_DATA.training.rows || []).length).toLocaleString() + ')</option></select>';
+      + '<option value="training"' + (currentSubKey === 'training' ? ' selected' : '') + '>Training register (' + ((APP_DATA.training && APP_DATA.training.rows || []).length).toLocaleString() + ')</option></select>';
   }
   html += '<button class="header-btn" onclick="showExportFormatChoice(\'dashboard\')"><i class="fas fa-file-export"></i> Export</button></div></div>';
   /* Incident photo frames live after charts (see renderIncPhotoFrames) — not inside Data Explorer */
@@ -4718,42 +4723,90 @@ function mblTiDate(v){
   const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(v == null ? '' : v));
   return m ? new Date(+m[1], +m[2] - 1, +m[3]) : null;
 }
+/* The new trackers already carry clean names; older lists still need the
+   spelling variants merged. */
+function mblTiHas(d, col){ return ((d && d.headers) || []).indexOf(col) > -1; }
+/* Name the tracker the live records came from (viewers did not import it themselves) */
+function mblTiSources(){
+  const old = /TRAINING_&_INDUCTION_MERGED/i;
+  if(mblTiHas(APP_DATA.induction, 'Trade Group') && old.test(FILE_MAP.induction || '')) FILE_MAP.induction = 'Induction_Log_MBL_ASP_All_Plots_2026.xlsx';
+  if(mblTiHas(APP_DATA.training, 'Training Hours') && old.test(FILE_MAP.training || '')) FILE_MAP.training = 'MBL_HSE_Training_Register.xlsx';
+}
+function mblTiCompanyOf(d){
+  const clean = mblTiHas(d, 'Trade Group') || mblTiHas(d, 'Training Hours');
+  return r => {
+    const v = String(r['Company'] == null ? '' : r['Company']).replace(/\s+/g, ' ').trim();
+    return clean ? (/^(n\/?a|-+)?$/i.test(v) ? '' : v) : mblTiCompany(v);
+  };
+}
+function mblTiCount(rows, get){
+  const m = {};
+  rows.forEach(r => { const k = String(get(r) == null ? '' : get(r)).trim(); if(k && k !== '-' && k !== 'N/A') m[k] = (m[k] || 0) + 1; });
+  return m;
+}
+/* Different people, counted by ID / Iqama. An entry without an ID counts as one person. */
+function mblTiPeople(rows){
+  const seen = {};
+  let n = 0;
+  rows.forEach(r => {
+    const id = String(r['ID/Iqama'] == null ? '' : r['ID/Iqama']).trim().toLowerCase();
+    if(!id || /^(n\/?a|-+)$/.test(id)){ n++; return; }
+    if(!seen[id]){ seen[id] = 1; n++; }
+  });
+  return n;
+}
+function mblTiHours(d, rows){
+  if(!mblTiHas(d, 'Training Hours')) return rows.length * 2;
+  return rows.reduce((t, r) => t + (parseFloat(r['Training Hours']) || 0), 0);
+}
 /* Training & Induction page: one panel for Induction, one for Training.
    Each panel has its own KPI cards and charts (no tab switch). */
 function mblTiPanelKPIs(sk, color){
-  const rows = (APP_DATA[sk] && APP_DATA[sk].rows) || [];
+  const d = APP_DATA[sk] || {rows: []};
+  const rows = d.rows || [];
   const sub = (t) => '<div class="kpi-sub" style="color:var(--text-muted);font-size:11.5px;margin-top:4px;line-height:1.35">' + t + '</div>';
   const card = (label, value, icon, note) => kpiCard(label, value, color, icon).replace(/<\/div>$/, sub(note) + '</div>');
-  const comps = {};
-  rows.forEach(r => { const c = mblTiCompany(r['Company']); if(c) comps[c] = 1; });
+  const num = (n) => n.toLocaleString();
+  const comps = Object.keys(mblTiCount(rows, mblTiCompanyOf(d))).length;
+  const now = new Date();
+  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  const mStart = new Date(today.getFullYear(), today.getMonth(), 1);
+  const pmStart = new Date(today.getFullYear(), today.getMonth() - 1, 1);
+  const wkStart = new Date(today.getFullYear(), today.getMonth(), today.getDate() - 6);
+  const mon = (dt) => dt.toLocaleString('en-GB', {month: 'short', year: 'numeric'});
+  const day = (dt) => dt.toLocaleString('en-GB', {day: 'numeric', month: 'short'});
+  const inMonth = [], inPrev = [], inWeek = [];
+  rows.forEach(r => {
+    const dt = mblTiDate(r['Date']);
+    if(!dt || dt > today) return;
+    if(dt >= mStart) inMonth.push(r);
+    else if(dt >= pmStart) inPrev.push(r);
+    if(dt >= wkStart) inWeek.push(r);
+  });
   let html = '';
   if(sk === 'induction'){
-    const now = new Date();
-    const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-    const mStart = new Date(today.getFullYear(), today.getMonth(), 1);
-    const pmStart = new Date(today.getFullYear(), today.getMonth() - 1, 1);
-    const wkStart = new Date(today.getTime() - 6 * 86400000);
-    let month = 0, prevMonth = 0, week = 0;
-    rows.forEach(r => {
-      const dt = mblTiDate(r['Date']);
-      if(!dt) return;
-      if(dt >= mStart && dt <= today) month++;
-      else if(dt >= pmStart && dt < mStart) prevMonth++;
-      if(dt >= wkStart && dt <= today) week++;
-    });
-    const mon = (dt) => dt.toLocaleString('en-GB', {month: 'short', year: 'numeric'});
-    const day = (dt) => dt.toLocaleString('en-GB', {day: 'numeric', month: 'short'});
-    html += card('People Inducted', rows.length, 'fa-clipboard-check', 'All time, induction log');
-    html += card('This Month', month, 'fa-calendar-alt', 'Inducted in ' + mon(today) + '<br>' + mon(pmStart) + ': ' + prevMonth.toLocaleString());
-    html += card('Last 7 Days', week, 'fa-calendar-week', 'Inducted ' + day(wkStart) + ' – ' + day(today));
-    html += card('Companies', Object.keys(comps).length, 'fa-building', 'Inducted, name variants merged');
+    const people = mblTiPeople(rows);
+    html += card('Total Inductions', rows.length, 'fa-clipboard-check', num(people) + ' different people<br>' + num(rows.length - people) + ' repeat entries');
+    html += card('This Month', inMonth.length, 'fa-calendar-alt', 'Inducted in ' + mon(today) + '<br>' + mon(pmStart) + ': ' + num(inPrev.length));
+    html += card('Last 7 Days', inWeek.length, 'fa-calendar-week', 'Inducted ' + day(wkStart) + ' – ' + day(today));
+    const nats = Object.keys(countBy(rows, 'Nationality')).length;
+    html += card('Companies', comps, 'fa-building', mblTiHas(d, 'Trade Group')
+      ? num(nats) + ' nationalities<br>' + num(Object.keys(countBy(rows, 'Position')).length) + ' trades' : 'Inducted, name variants merged');
   } else {
-    const trainees = rows.filter(r => String(r['Employee Name'] || '').trim() || String(r['ID/Iqama'] || '').trim()).length;
+    const real = rows.filter(r => String(r['Employee Name'] || '').trim() || String(r['ID/Iqama'] || '').trim());
     const topics = Object.keys(countBy(rows, 'Training Topic')).length;
-    html += card('Trainees', trainees, 'fa-user-graduate', 'Task training tracker');
-    html += card('Training Hours', (trainees * 2).toLocaleString(), 'fa-clock', '2 hours per trainee');
-    html += card('Training Topics', topics, 'fa-book', 'Different courses delivered');
-    html += card('Companies', Object.keys(comps).length, 'fa-building', 'Trained, name variants merged');
+    if(mblTiHas(d, 'Training Hours')){
+      const blds = Object.keys(countBy(rows, 'Building/Area')).length;
+      html += card('Training Hours', mblTiHours(d, rows), 'fa-clock', num(real.length) + ' attendances<br>' + num(mblTiPeople(real)) + ' different people');
+      html += card('This Month', mblTiHours(d, inMonth), 'fa-calendar-alt', 'Hours in ' + mon(today) + '<br>' + mon(pmStart) + ': ' + num(mblTiHours(d, inPrev)));
+      html += card('Training Topics', topics, 'fa-book', 'Different topics delivered');
+      html += card('Companies', comps, 'fa-building', 'Trained in ' + num(blds) + ' building' + (blds === 1 ? '' : 's'));
+    } else {
+      html += card('Trainees', real.length, 'fa-user-graduate', 'Task training tracker');
+      html += card('Training Hours', real.length * 2, 'fa-clock', '2 hours per trainee');
+      html += card('Training Topics', topics, 'fa-book', 'Different courses delivered');
+      html += card('Companies', comps, 'fa-building', 'Trained, name variants merged');
+    }
   }
   return html;
 }
@@ -4763,16 +4816,31 @@ function mblTiPanelHtml(sk, color){
   const isInd = sk === 'induction';
   let h = '<section class="mbl-ti-panel animate-in" id="mblTiPanel_' + sk + '">';
   h += '<div class="mbl-ti-head"><div class="mbl-ti-title"><i class="fas ' + (isInd ? 'fa-clipboard-check' : 'fa-graduation-cap') + '"></i> ' + (isInd ? 'Induction' : 'Training') + '</div>';
-  h += '<div class="mbl-ti-meta">' + (isInd ? 'Induction log' : 'Task training tracker') + ' · ' + n.toLocaleString() + ' records</div>';
+  h += '<div class="mbl-ti-meta">' + (isInd ? 'Induction log' : (mblTiHas(d, 'Training Hours') ? 'Training register' : 'Task training tracker')) + ' · ' + n.toLocaleString() + ' records</div>';
   h += '<button class="header-btn mbl-ti-rec" onclick="mblTiShowRecords(\'' + sk + '\')"><i class="fas fa-table"></i> View records</button></div>';
   h += '<div class="kpi-grid mbl-ti-kpis" id="kpiGrid_' + sk + '">' + mblTiPanelKPIs(sk, color) + '</div>';
   h += '<div class="chart-grid mbl-ti-charts">';
   if(isInd){
     h += chartCard('cc_ind_company', 'Induction by Company', 'fa-chart-pie');
-    h += chartCard('cc_ind_project', 'By Project', 'fa-chart-bar');
-    h += chartCard('cc_ind_month', 'By Month', 'fa-calendar');
+    if(mblTiHas(d, 'Trade Group')){
+      h += chartCard('cc_ind_month', 'By Month', 'fa-calendar');
+      h += chartCard('cc_ind_week', 'By Week, last 12 weeks', 'fa-calendar-week');
+      h += chartCard('cc_ind_group', 'By Trade Group', 'fa-helmet-safety');
+      h += chartCard('cc_ind_trade', 'Top 10 Trades', 'fa-chart-bar');
+      h += chartCard('cc_ind_nat', 'Top 10 Nationalities', 'fa-flag');
+    } else {
+      h += chartCard('cc_ind_project', 'By Project', 'fa-chart-bar');
+      h += chartCard('cc_ind_month', 'By Month', 'fa-calendar');
+    }
+  } else if(mblTiHas(d, 'Training Hours')){
+    h += chartCard('cc_tr_month', 'Training Hours by Month', 'fa-calendar');
+    h += chartCard('cc_tr_week', 'Hours by KPI Week, last 12 weeks', 'fa-calendar-week');
+    h += chartCard('cc_tr_area', 'Hours by Building', 'fa-chart-pie');
+    h += chartCard('cc_tr_topic', 'Top 10 Training Topics', 'fa-chart-bar');
+    h += chartCard('cc_tr_company', 'Top 10 Companies', 'fa-building');
+    h += chartCard('cc_tr_prof', 'Top 10 Professions', 'fa-helmet-safety');
   } else {
-    h += chartCard('cc_tr_topic', 'Training Topics', 'fa-chart-bar');
+    h += chartCard('cc_tr_topic', 'Top 10 Training Topics', 'fa-chart-bar');
     h += chartCard('cc_tr_area', 'By Area', 'fa-chart-pie');
     h += chartCard('cc_tr_company', 'Trainees by Company', 'fa-building');
   }
@@ -5939,32 +6007,88 @@ function buildIncDetailCharts(d){
   makeChart('cc_inc_sev','bar',{labels:sevLabels,datasets:[{label:'Count',data:sevLabels.map(l=>sev[l]),backgroundColor:sevLabels.map((_,i)=>PALETTE[i%PALETTE.length]+'cc'),borderWidth:1,borderRadius:6}]},{plugins:{legend:{display:false}}});
 }
 
+/* Shared chart helpers for the Training & Induction page */
+function mblTiTop(map, n){ return Object.keys(map).sort((a, b) => map[b] - map[a] || a.localeCompare(b)).slice(0, n || 10); }
+function mblTiRank(id, map, label, n){
+  if(!document.getElementById(id)) return;
+  const L = mblTiTop(map, n);
+  makeChart(id, 'bar', {labels: L, datasets: [{label: label, data: L.map(l => map[l]), backgroundColor: L.map((_, i) => PALETTE[i % PALETTE.length] + 'cc'), borderWidth: 1, borderRadius: 6}]},
+    {indexAxis: 'y', plugins: {legend: {display: false}}, scales: {x: {beginAtZero: true, ticks: {precision: 0, maxTicksLimit: 6, font: {size: 10}}, grid: {}}, y: {grid: {}, ticks: {autoSkip: false, font: {size: 10}, callback: function(v){ const t = String(this.getLabelForValue(v)); const n = this.chart.width < 340 ? 17 : 26; return t.length > n ? t.slice(0, n - 1).trim() + '…' : t; }}}}});
+}
+function mblTiMonthName(k){ const p = k.split('-'); return IMP_MONTHS[+p[1] - 1] + ' ' + p[0]; }
+/* Every month from the first to the last one that has records */
+function mblTiMonths(rows){
+  const ks = rows.map(r => String(r['Date'] || '').substring(0, 7)).filter(k => /^\d{4}-(0[1-9]|1[0-2])$/.test(k)).sort();
+  if(!ks.length) return [];
+  const out = [], end = ks[ks.length - 1];
+  let y = +ks[0].slice(0, 4), m = +ks[0].slice(5);
+  for(let i = 0; i < 240; i++){
+    const k = y + '-' + impPad(m); out.push(k);
+    if(k === end) break;
+    if(++m > 12){ m = 1; y++; }
+  }
+  return out;
+}
+/* The last 12 weeks up to the newest record. firstDay: 1 = Monday, 6 = Saturday */
+function mblTiWeeks(rows, firstDay){
+  const start = dt => new Date(dt.getFullYear(), dt.getMonth(), dt.getDate() - ((dt.getDay() - firstDay + 7) % 7));
+  let last = null;
+  rows.forEach(r => { const dt = mblTiDate(r['Date']); if(dt && (!last || dt > last)) last = dt; });
+  if(!last) return {keys: [], at: () => ''};
+  const s0 = start(last), keys = [];
+  for(let i = 11; i >= 0; i--) keys.push(mblLocalISO(new Date(s0.getFullYear(), s0.getMonth(), s0.getDate() - 7 * i)));
+  return {keys: keys, at: v => { const dt = mblTiDate(v); return dt ? mblLocalISO(start(dt)) : ''; }};
+}
+function mblTiDay(k){ return +k.slice(8) + ' ' + IMP_MONTHS[+k.slice(5, 7) - 1]; }
+
 function buildIndDetailCharts(d){
-  const comp = {};
-  (d.rows||[]).forEach(r => { const c = mblTiCompany(r['Company']) || 'Not Specified'; comp[c] = (comp[c]||0) + 1; });
-  const compLabels = Object.keys(comp).sort((a,b)=>comp[b]-comp[a]).slice(0,10);
+  const rows = d.rows || [], co = mblTiCompanyOf(d);
+  const comp = mblTiCount(rows, r => co(r) || 'Not Specified');
+  const compLabels = mblTiTop(comp, 10);
   makeChart('cc_ind_company','pie',{labels:compLabels,datasets:[{data:compLabels.map(l=>comp[l]),backgroundColor:compLabels.map((_,i)=>PALETTE[i%PALETTE.length]+'99'),borderColor:'rgba(255,255,255,0.1)',borderWidth:2}]});
-  const proj = {};
-  (d.rows||[]).forEach(r => { const k = String(r['Project']||'').trim().toUpperCase(); if(k && k !== 'N/A') proj[k] = (proj[k]||0) + 1; });
-  const projLabels = Object.keys(proj).sort((a,b)=>proj[b]-proj[a]);
-  makeChart('cc_ind_project','bar',{labels:projLabels,datasets:[{label:'Count',data:projLabels.map(l=>proj[l]),backgroundColor:projLabels.map((_,i)=>PALETTE[i%PALETTE.length]+'cc'),borderWidth:1,borderRadius:6}]},{plugins:{legend:{display:false}}});
-  const monthMap = {};
-  d.rows.forEach(r => { const dt = (r['Date']||'').toString().substring(0,7); if(/^\d{4}-\d{2}$/.test(dt)) monthMap[dt]=(monthMap[dt]||0)+1; });
-  const monthLabels = Object.keys(monthMap).sort();
-  makeChart('cc_ind_month','line',{labels:monthLabels,datasets:[{label:'Inductions',data:monthLabels.map(l=>monthMap[l]),borderColor:'#00acc1',backgroundColor:'rgba(142,68,173,0.1)',fill:true,tension:0.3,borderWidth:2}]},{plugins:{legend:{display:false}}});
+  if(document.getElementById('cc_ind_project')){
+    const proj = {};
+    rows.forEach(r => { const k = String(r['Project']||'').trim().toUpperCase(); if(k && k !== 'N/A') proj[k] = (proj[k]||0) + 1; });
+    const projLabels = Object.keys(proj).sort((a,b)=>proj[b]-proj[a]);
+    makeChart('cc_ind_project','bar',{labels:projLabels,datasets:[{label:'Count',data:projLabels.map(l=>proj[l]),backgroundColor:projLabels.map((_,i)=>PALETTE[i%PALETTE.length]+'cc'),borderWidth:1,borderRadius:6}]},{plugins:{legend:{display:false}}});
+  }
+  const byMonth = mblTiCount(rows, r => String(r['Date'] || '').substring(0, 7));
+  const months = mblTiMonths(rows);
+  makeChart('cc_ind_month','line',{labels:months.map(mblTiMonthName),datasets:[{label:'Inductions',data:months.map(k=>byMonth[k]||0),borderColor:'#00acc1',backgroundColor:'rgba(142,68,173,0.1)',fill:true,tension:0.3,borderWidth:2}]},{plugins:{legend:{display:false}}});
+  if(!document.getElementById('cc_ind_week')) return;
+  const wk = mblTiWeeks(rows, 1), byWeek = mblTiCount(rows, r => wk.at(r['Date']));
+  makeChart('cc_ind_week','bar',{labels:wk.keys.map(mblTiDay),datasets:[{label:'Inductions',data:wk.keys.map(k=>byWeek[k]||0),backgroundColor:PALETTE[0]+'cc',borderWidth:1,borderRadius:6}]},
+    {plugins:{legend:{display:false},tooltip:{callbacks:{title:it=>'Week starting ' + it[0].label}}},scales:{x:{ticks:{autoSkip:false,maxRotation:60,font:{size:10}},grid:{}},y:{beginAtZero:true,ticks:{precision:0,font:{size:10}},grid:{}}}});
+  mblTiRank('cc_ind_group', mblTiCount(rows, r => r['Trade Group']), 'Inductions', 10);
+  mblTiRank('cc_ind_trade', mblTiCount(rows, r => r['Position']), 'Inductions', 10);
+  mblTiRank('cc_ind_nat', mblTiCount(rows, r => r['Nationality']), 'Inductions', 10);
 }
 
 function buildTrainDetailCharts(d){
-  const tc = {};
-  (d.rows||[]).forEach(r => { const c = mblTiCompany(r['Company']); if(c) tc[c] = (tc[c]||0) + 1; });
-  const tcl = Object.keys(tc).sort((a,b)=>tc[b]-tc[a]).slice(0,10);
-  if(document.getElementById('cc_tr_company')) makeChart('cc_tr_company','bar',{labels:tcl,datasets:[{label:'Trainees',data:tcl.map(l=>tc[l]),backgroundColor:tcl.map((_,i)=>PALETTE[i%PALETTE.length]+'cc'),borderWidth:1,borderRadius:6}]},{indexAxis:'y',plugins:{legend:{display:false}}});
-  const topic = countBy(d.rows,'Training Topic');
-  const topicLabels = Object.keys(topic).sort((a,b)=>topic[b]-topic[a]);
-  makeChart('cc_tr_topic','bar',{labels:topicLabels,datasets:[{label:'Count',data:topicLabels.map(l=>topic[l]),backgroundColor:topicLabels.map((_,i)=>PALETTE[i%PALETTE.length]+'cc'),borderWidth:1,borderRadius:6}]},{indexAxis:'y',plugins:{legend:{display:false}}});
-  const area = countBy(d.rows, (d.headers||[]).indexOf('Building/Area') > -1 ? 'Building/Area' : 'Area');
-  const areaLabels = Object.keys(area);
-  makeChart('cc_tr_area','doughnut',{labels:areaLabels,datasets:[{data:areaLabels.map(l=>area[l]),backgroundColor:areaLabels.map((_,i)=>PALETTE[i%PALETTE.length]+'99'),borderColor:'rgba(255,255,255,0.1)',borderWidth:2}]});
+  const rows = d.rows || [], hrs = mblTiHas(d, 'Training Hours');
+  mblTiRank('cc_tr_company', mblTiCount(rows, mblTiCompanyOf(d)), hrs ? 'Attendances' : 'Trainees', 10);
+  mblTiRank('cc_tr_topic', mblTiCount(rows, r => r['Training Topic']), hrs ? 'Attendances' : 'Count', 10);
+  const areaCol = mblTiHas(d, 'Building/Area') ? 'Building/Area' : 'Area';
+  const h = r => hrs ? (parseFloat(r['Training Hours']) || 0) : 1;
+  const area = {};
+  rows.forEach(r => { const k = String(r[areaCol] || '').trim(); if(k && k !== 'N/A') area[k] = (area[k] || 0) + h(r); });
+  const areaLabels = mblTiTop(area, 50);
+  // a building keeps its colour in both building charts, also when the list is filtered
+  const all = Object.keys(countBy((APP_DATA.training && APP_DATA.training !== d && APP_DATA.training.rows) || rows, areaCol)).concat(areaLabels).filter((x, i, a) => a.indexOf(x) === i).sort();
+  const tint = l => PALETTE[Math.max(0, all.indexOf(l)) % PALETTE.length];
+  makeChart('cc_tr_area','doughnut',{labels:areaLabels,datasets:[{label:hrs?'Hours':'Count',data:areaLabels.map(l=>area[l]),backgroundColor:areaLabels.map(l=>tint(l)+'99'),borderColor:'rgba(255,255,255,0.1)',borderWidth:2}]});
+  if(!document.getElementById('cc_tr_month')) return;
+  const months = mblTiMonths(rows), cell = {};
+  rows.forEach(r => { const k = String(r['Date'] || '').substring(0, 7) + '|' + String(r[areaCol] || '').trim(); cell[k] = (cell[k] || 0) + h(r); });
+  makeChart('cc_tr_month','bar',{labels:months.map(mblTiMonthName),datasets:areaLabels.map(l=>({label:l,data:months.map(m=>cell[m+'|'+l]||0),backgroundColor:tint(l)+'cc',borderColor:mblChartIsLight()?'#ffffff':'rgba(0,0,0,0.55)',borderWidth:1,stack:'h'}))},
+    {plugins:{legend:{position:'bottom',labels:{boxWidth:10}},tooltip:{mode:'index',callbacks:{footer:it=>'Total: ' + it.reduce((t,x)=>t+x.parsed.y,0).toLocaleString() + ' hours'}}},scales:{x:{stacked:true,ticks:{font:{size:10}},grid:{}},y:{stacked:true,beginAtZero:true,ticks:{precision:0,font:{size:10}},grid:{}}}});
+  // the register counts KPI weeks Saturday to Friday; W1 starts on the first Saturday of the year
+  const wk = mblTiWeeks(rows, 6), byWeek = {};
+  rows.forEach(r => { const k = wk.at(r['Date']); if(k) byWeek[k] = (byWeek[k] || 0) + h(r); });
+  const wkNo = k => { const x = mblTiDate(k); return 'W' + (Math.floor((x - new Date(x.getFullYear(), 0, 1)) / 86400000 / 7 + 0.01) + 1); };
+  makeChart('cc_tr_week','bar',{labels:wk.keys.map(wkNo),datasets:[{label:'Hours',data:wk.keys.map(k=>byWeek[k]||0),backgroundColor:PALETTE[0]+'cc',borderWidth:1,borderRadius:6}]},
+    {plugins:{legend:{display:false},tooltip:{callbacks:{title:it=>it[0].label + ', from ' + mblTiDay(wk.keys[it[0].dataIndex])}}},scales:{x:{ticks:{autoSkip:false,maxRotation:60,font:{size:10}},grid:{}},y:{beginAtZero:true,ticks:{precision:0,font:{size:10}},grid:{}}}});
+  mblTiRank('cc_tr_prof', mblTiCount(rows, r => r['Profession']), 'Attendances', 10);
 }
 
 function buildMpYTDChart(d){
@@ -5990,7 +6114,7 @@ function buildFilters(d, sk){
   const filterable = getFilterableCols(sk);
   filterable.forEach(col => {
     const vals = [...new Set((d.rows||[]).map(r => String(r[col]||'').trim()).filter(v => v && v!=='N/A'))].sort();
-    if(vals.length > 1 && vals.length < 50){
+    if(vals.length > 1 && vals.length < ((sk === 'training' || sk === 'induction') ? 500 : 50)){
       html += '<select class="filter-select" aria-label="Filter by ' + escHtml(col) + '" onchange="onFilterChange(\'' + escJsAttr(col) + '\',this.value,\'' + escJsAttr(sk) + '\')"><option value="">' + escHtml(col) + '</option>';
       vals.forEach(v => { html += '<option value="' + escHtml(v) + '">' + escHtml(v) + '</option>'; });
       html += '</select> ';
@@ -6100,8 +6224,8 @@ function getFilterableCols(sk){
   if(sk==='observations') return ['Type Of Observation','Classification of Hazard','Area/Building','Observation belongs to which company?','Observation Taken By','Job Title'];
   if(sk==='hira') return ['Activity / Phase','Pre-Mitigation\nRating','Post-Mitigation\nRating'];
   if(sk==='incidents') return ['Event Type','Incident Category','Severity','Status','Building / Area','Company','Reported By','Shift'];
-  if(sk==='induction') return ['Company','Project','Nationality'];
-  if(sk==='training') return ['Training Topic','Area','Trainer'];
+  if(sk==='induction') return ['Company','Project','Nationality','Trade Group','Position'];
+  if(sk==='training') return ['Building/Area','Company','Profession','Training Topic','Instructor Name','Area','Trainer'];
   if(sk==='manpower_daily') return [];
   if(sk==='manpower') return [];
   if(sk==='equipment') return ['Category','Equipment Type','Company Name','Compliance Status','Contractor','Brand/Model','Location'];
@@ -6464,7 +6588,7 @@ function openUploadModal(){
   CATEGORIES.forEach(cat => {
     cat.sub.forEach(sk => {
       const d = APP_DATA[sk];
-      if(d) sel.innerHTML += '<option value="'+sk+'">'+(d.label||sk)+'</option>';
+      if(d) sel.innerHTML += '<option value="'+sk+'">'+(sk === 'training' ? 'TRAINING REGISTER' : (d.label||sk))+'</option>';
     });
   });
   if(APP_DATA.clinic && !sel.querySelector('option[value="clinic"]')){
@@ -6518,7 +6642,14 @@ function processUploadedFile(file, catKey){
   reader.onload = function(e){
     try {
       const data = new Uint8Array(e.target.result);
-      const wb = XLSX.read(data, {type:'array', cellDates:false, cellNF:true});
+      const readOpts = {type:'array', cellDates:false, cellNF:true};
+      if(catKey === 'training' || catKey === 'induction'){
+        // the trackers carry large calculation sheets the dashboard does not need
+        const names = XLSX.read(data, {type:'array', bookSheets:true}).SheetNames || [];
+        const keep = names.filter(n => !IMP_TI_SKIP.test(impTxt(n)));
+        if(keep.length) readOpts.sheets = keep;
+      }
+      const wb = XLSX.read(data, readOpts);
       IMP_D1904 = !!(wb.Workbook && wb.Workbook.WBProps && wb.Workbook.WBProps.date1904);
       const appHeaders = (d.headers && d.headers.length ? d.headers : (d.columns || [])).slice();
       if(!appHeaders.length){
@@ -6552,23 +6683,26 @@ function processUploadedFile(file, catKey){
         }
       }
 
-      // Training & Induction workbook: import both sheets in one go
+      // Training register / induction log: each list found in the file updates its own records
       let siblingNote = '';
       if(!newRows.length && (catKey === 'training' || catKey === 'induction')){
-        const main = impTrainingSub(wb, catKey, false);
-        if(main){
-          newRows = main.rows; srcNote = main.sheet;
+        const found = impTiWorkbook(wb);
+        if(found.induction || found.training){
+          // the file decides which list is updated, whichever of the two was selected
+          if(!found[catKey]) catKey = catKey === 'training' ? 'induction' : 'training';
+          const main = found[catKey];
+          newRows = main.rows; srcNote = main.note;
           APP_DATA[catKey].headers = main.headers;
-          if(main.fixed) srcNote += ', ' + main.fixed + ' day/month dates corrected';
           const other = catKey === 'training' ? 'induction' : 'training';
-          const sib = impTrainingSub(wb, other, true);
-          if(sib && sib.sheet !== main.sheet){
+          const sib = found[other];
+          if(sib){
             APP_DATA[other].rows = sib.rows;
             APP_DATA[other].total_rows = sib.rows.length;
             APP_DATA[other].headers = sib.headers;
             if(typeof FILE_MAP !== 'undefined') FILE_MAP[other] = file.name;
-            siblingNote = ' + ' + sib.rows.length.toLocaleString() + ' ' + (APP_DATA[other].label || other) + ' records (' + sib.sheet + (sib.fixed ? ', ' + sib.fixed + ' day/month dates corrected' : '') + ')';
+            siblingNote = ' + ' + sib.rows.length.toLocaleString() + ' ' + (other === 'training' ? 'training' : 'induction') + ' records (' + sib.note + ')';
           }
+          window.mblTiRecords = catKey;
           if(typeof FILE_MAP !== 'undefined') FILE_MAP[catKey] = file.name;
         }
       }
@@ -6609,7 +6743,7 @@ function processUploadedFile(file, catKey){
       if(currentCategory === 'overview' && typeof renderOverview === 'function'){
         renderOverview();
       } else if(currentCategory && currentCategory !== 'overview'){
-        navigateTo(currentCategory);
+        navigateToCore(currentCategory); // direct: a page change in progress must not skip the refresh
       }
       buildSidebar();
       // Publish live so all viewers see the update (admin only)
@@ -6675,7 +6809,7 @@ function impIsTimeHeader(h){ return /\btime\b/i.test(h) && !/date|timestamp/i.te
 // Convert one cell into the value shape the dashboard expects
 function impValue(header, v, catKey){
   if(v === null || v === undefined) return '';
-  const dateMode = (catKey === 'ptw') ? 'date' : 'datetime';
+  const dateMode = (catKey === 'ptw' || catKey === 'training' || catKey === 'induction') ? 'date' : 'datetime';
   if(v instanceof Date){
     if(isNaN(v.getTime())) return '';
     if(impIsTimeHeader(header) || v.getFullYear() < 1900) return impFmtDate(v, 'time');
@@ -6955,7 +7089,7 @@ function impMapRows(aoa, headerIdx, appHeaders, catKey){
       dateKinds.push((typeof rv === 'number' || rv instanceof Date) ? 'cell' : 'text');
     }
   }
-  if(dateHdr){ out._dateHeader = dateHdr; out._dateKinds = dateKinds; }
+  if(dateHdr){ out._dateHeader = dateHdr; out._dateKinds = dateKinds; out._dateMode = (catKey === 'training' || catKey === 'induction') ? 'date' : 'datetime'; }
   return out;
 }
 
@@ -7008,36 +7142,193 @@ function impRepairDayMonth(rows){
     const med = ts[ts.length >> 1], medY = new Date(med).getFullYear();
     if(y !== medY && near(t(y, m, d), ts) > 200 * DAY && near(t(medY, m, d), ts) < 60 * DAY) y = medY;
     if(y !== p.y || m !== p.m || d !== p.d){
-      rows[i][hdr] = impFmtDate(new Date(y, m - 1, d), 'datetime');
+      rows[i][hdr] = impFmtDate(new Date(y, m - 1, d), rows._dateMode || 'datetime');
       fixed++;
     }
   });
   return fixed;
 }
 
-/* Import one Training & Induction dataset from a workbook. The combined
-   workbook holds both ("MBL_ASP_Training_Tracker" + "Induction Log 2026"). */
-function impTrainingSub(wb, sk, strict){
-  const d = APP_DATA[sk];
-  if(!d) return null;
-  let appHeaders = (d.headers && d.headers.length ? d.headers : (d.columns || [])).slice();
-  if(!appHeaders.length) return null;
-  const pick = impPickSheet(wb, sk, appHeaders);
-  if(!pick) return null;
-  if(strict && !(IMP_SHEET_HINT[sk] && IMP_SHEET_HINT[sk].test(pick.name))) return null;
-  if(strict && pick.score < 4) return null;
-  // keep extra columns the log now carries (Nationality) so filters can use them
-  if(sk === 'induction' && appHeaders.indexOf('Nationality') < 0){
-    const hdr = (pick.aoa[pick.headerIdx] || []).map(impAlnum);
-    if(hdr.indexOf('nationality') > -1){
-      const at = appHeaders.indexOf('Company');
-      appHeaders.splice(at > -1 ? at + 1 : appHeaders.length, 0, 'Nationality');
+/* ===== TRAINING REGISTER + INDUCTION LOG IMPORT =====
+   Training register: one sheet per building, title on top, headings on row 3.
+   Every building sheet is read and joined into one list.
+   Induction log: one long sheet plus "Name Groups", where the file keeps its
+   standard names and date corrections. The same rules are applied here so the
+   dashboard shows the same totals as the file.
+   The older combined workbook (both lists in one file) still works. */
+const IMP_TI_SKIP = /^(dash\s*calc|dashboard|lists?|manpower\s*reference|training\s*requirement\s*matrix)$/i;
+const IMP_TI_TRAIN_COLS = ['S/No', 'Date', 'Employee Name', 'ID/Iqama', 'Profession', 'Company', 'Building/Area', 'Training Topic', 'Instructor Name', 'Training Hours'];
+const IMP_TI_IND_COLS = ['S/No', 'Date', 'Employee Name', 'ID/Iqama', 'Company', 'Nationality', 'Position', 'Project', 'Training Topic'];
+
+// Which list is this heading row? '' = neither
+function impTiKind(row){
+  const a = (row || []).map(impAlnum);
+  const has = (...k) => k.some(x => a.indexOf(x) > -1);
+  if(!has('employeename', 'traineename', 'name') || !has('trainingtopic', 'topic')) return '';
+  if(has('instructorname', 'instructor', 'trainer', 'traininghours', 'buildingarea')) return 'training';
+  if(has('trade', 'position', 'nationality', 'project', 'project2')) return 'induction';
+  return '';
+}
+function impTiWorkbook(wb){
+  const lists = {training: [], induction: []};
+  (wb.SheetNames || []).forEach(name => {
+    const ws = wb.Sheets[name];
+    if(!ws || IMP_TI_SKIP.test(impTxt(name))) return;
+    const aoa = impSheetAOA(ws);
+    for(let r = 0; r < Math.min(aoa.length, 15); r++){
+      const kind = impTiKind(aoa[r]);
+      if(kind){ lists[kind].push({name: name, aoa: aoa, headerIdx: r}); return; }
     }
+  });
+  return {
+    training: lists.training.length ? impTiTraining(lists.training) : null,
+    induction: lists.induction.length ? impTiInduction(lists.induction, impTiGroups(wb)) : null
+  };
+}
+function impTiSheetRows(sh, cols, sk){
+  const map = {};
+  const have = cols.filter(h => {
+    const al = [impAlnum(h)].concat(IMP_HEADER_ALIAS[impAlnum(h)] || []);
+    return (sh.aoa[sh.headerIdx] || []).some(c => al.indexOf(impAlnum(c)) > -1);
+  });
+  have.forEach(h => { map[h] = 1; });
+  const all = impMapRows(sh.aoa, sh.headerIdx, have, sk);
+  return {rows: all, have: map};
+}
+// a real entry has a name or an ID (skips blank numbered lines and notes)
+function impTiReal(r){
+  const f = v => { const t = impTxt(v); return t !== '' && !/^(n\/?a|-+)$/i.test(t); };
+  return f(r['Employee Name']) || f(r['ID/Iqama']);
+}
+function impTiTraining(sheets){
+  const have = {}, rows = [];
+  let fixed = 0;
+  const per = [];
+  sheets.forEach(sh => {
+    const got = impTiSheetRows(sh, IMP_TI_TRAIN_COLS, 'training');
+    fixed += impRepairDayMonth(got.rows);
+    Object.keys(got.have).forEach(h => { have[h] = 1; });
+    const keep = got.rows.filter(impTiReal);
+    if(!keep.length) return;
+    if(sheets.length > 1){ have['Building/Area'] = 1; }
+    keep.forEach(r => {
+      // a blank building cell on a building sheet means that building
+      if(sheets.length > 1 && !impTxt(r['Building/Area'])) r['Building/Area'] = impTxt(sh.name);
+      rows.push(r);
+    });
+    per.push(impTxt(sh.name) + (sheets.length > 1 ? ' ' + keep.length.toLocaleString() : ''));
+  });
+  if(!rows.length) return null;
+  const headers = IMP_TI_TRAIN_COLS.filter(h => have[h]);
+  rows.forEach(r => { headers.forEach(h => { if(r[h] === undefined) r[h] = ''; }); });
+  return {rows: rows, headers: headers, note: per.join(', ') + (fixed ? ', ' + fixed + ' day/month dates corrected' : '')};
+}
+// "Name Groups" sheet: spelling -> standard name, trade -> trade group, dates to use
+function impTiGroups(wb){
+  const nm = (wb.SheetNames || []).find(n => /^name\s*groups?$/i.test(impTxt(n)));
+  if(!nm || !wb.Sheets[nm]) return null;
+  const aoa = impSheetAOA(wb.Sheets[nm]);
+  const h = aoa.findIndex(r => (r || []).some(c => /^companyastyped/.test(impAlnum(c))));
+  if(h < 0) return null;
+  const hdr = aoa[h].map(impAlnum);
+  const table = (re) => {
+    const c = hdr.findIndex(x => re.test(x)), m = new Map();
+    if(c > -1) for(let r = h + 1; r < aoa.length; r++){
+      const k = impNorm(aoa[r][c]);
+      if(k && !m.has(k) && !impBlank(aoa[r][c + 1])) m.set(k, aoa[r][c + 1]);
+    }
+    return m;
+  };
+  const g = {
+    company: table(/^companyastyped/), nationality: table(/^nationalityastyped/), trade: table(/^tradeastyped/),
+    tradeGroup: table(/^tradestandard/), dateFix: table(/^sno$/), logStart: null
+  };
+  table(/^setting$/).forEach((v, k) => { if(/^log start/.test(k) && v instanceof Date) g.logStart = v; });
+  return g.company.size ? g : null;
+}
+/* Dates in the log: a typed date is day/month/year. A real date with a day of 12
+   or less may have been swapped by Excel, so the reading nearest to the entry
+   above it is used (never before the log start). Corrections listed on
+   "Name Groups" always win. This is the rule the log's own Dashboard follows. */
+function impTiLogDates(aoa, headerIdx, g){
+  const hdr = (aoa[headerIdx] || []).map(impAlnum);
+  const cD = hdr.indexOf('date'), cS = hdr.indexOf('sno');
+  const day = d => Math.round(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 86400000);
+  const start = g.logStart ? day(g.logStart) : 0;
+  let prev = start;
+  return function(row){
+    const v = row[cD];
+    let d = null;
+    const fix = cS > -1 ? g.dateFix.get(impNorm(row[cS])) : null;
+    if(fix instanceof Date) d = fix;
+    else if(v instanceof Date){
+      d = v;
+      if(v.getDate() <= 12 && prev){
+        const sw = new Date(v.getFullYear(), v.getDate() - 1, v.getMonth() + 1);
+        const far = x => Math.abs(day(x) - prev) + (day(x) < start ? 9999 : 0);
+        if(far(sw) < far(v)) d = sw;
+      }
+    } else {
+      const p = impParseDateParts(v);
+      if(p) d = new Date(p.y, p.m - 1, p.d);
+    }
+    if(!d || isNaN(d.getTime())) return '';
+    if(day(d) >= start) prev = day(d);
+    return impFmtDate(d, 'date');
+  };
+}
+function impTiInduction(sheets, g){
+  // one log per file: take the longest if a copy was left in the workbook
+  const sh = sheets.slice().sort((a, b) => b.aoa.length - a.aoa.length)[0];
+  if(!g){
+    const got = impTiSheetRows(sh, IMP_TI_IND_COLS, 'induction');
+    const fixed = impRepairDayMonth(got.rows);
+    const rows = got.rows.filter(impTiReal);
+    if(!rows.length) return null;
+    return {rows: rows, headers: IMP_TI_IND_COLS.filter(h => got.have[h]), note: sh.name + (fixed ? ', ' + fixed + ' day/month dates corrected' : '')};
   }
-  const rows = impMapRows(pick.aoa, pick.headerIdx, appHeaders, sk);
-  const fixed = impRepairDayMonth(rows);
-  delete rows._dateHeader; delete rows._dateKinds;
-  return rows.length ? {rows: rows, sheet: pick.name, headers: appHeaders, fixed: fixed} : null;
+  const headers = IMP_TI_IND_COLS.slice();
+  headers.splice(headers.indexOf('Position') + 1, 0, 'Trade Group');
+  const col = {};
+  const hdr = (sh.aoa[sh.headerIdx] || []).map(impAlnum);
+  IMP_TI_IND_COLS.forEach(h => {
+    const al = [impAlnum(h)].concat(IMP_HEADER_ALIAS[impAlnum(h)] || []);
+    col[h] = hdr.findIndex(c => al.indexOf(c) > -1);
+  });
+  const dateOf = impTiLogDates(sh.aoa, sh.headerIdx, g);
+  const fresh = {};
+  const std = (m, v, what) => {
+    const t = impTxt(v);
+    if(!t) return '';
+    const hit = m.get(impNorm(t));
+    if(hit === undefined){ if(!/^(n\/?a|-+)$/i.test(t)){ fresh[what + impNorm(t)] = 1; return t; } return ''; }
+    const o = impTxt(hit);
+    return /^not (recorded|grouped)/i.test(o) ? '' : o;
+  };
+  const rows = [];
+  for(let r = sh.headerIdx + 1; r < sh.aoa.length; r++){
+    const row = sh.aoa[r] || [];
+    if(!row.some(c => !impBlank(c))) continue;
+    const at = h => col[h] > -1 ? row[col[h]] : null;
+    const rec = {};
+    rec['S/No'] = impBlank(at('S/No')) ? '' : at('S/No');
+    rec['Date'] = dateOf(row);
+    rec['Employee Name'] = impTxt(at('Employee Name'));
+    rec['ID/Iqama'] = impTxt(at('ID/Iqama'));
+    if(!impTiReal(rec)) continue;
+    // early entries: the trade was written under Nationality and "ASP" under Trade
+    const shifted = impNorm(at('Position')) === 'asp';
+    rec['Company'] = std(g.company, at('Company'), 'c:');
+    rec['Nationality'] = shifted ? '' : std(g.nationality, at('Nationality'), 'n:');
+    rec['Position'] = std(g.trade, shifted ? at('Nationality') : at('Position'), 't:');
+    rec['Trade Group'] = impTxt(g.tradeGroup.get(impNorm(rec['Position'])) || '');
+    rec['Project'] = impTxt(at('Project')).toUpperCase();
+    rec['Training Topic'] = impTxt(at('Training Topic'));
+    rows.push(rec);
+  }
+  if(!rows.length) return null;
+  const n = Object.keys(fresh).length;
+  return {rows: rows, headers: headers, note: sh.name + (n ? ', ' + n + ' new spelling' + (n > 1 ? 's' : '') + ' not on the Name Groups sheet, kept as typed' : '')};
 }
 
 // ===== PTW (PERMIT TO WORK) IMPORT =====
@@ -12894,6 +13185,8 @@ function mblCountGoodPractices(){
 function mblTrainingCompletion(){
   var rows = (APP_DATA.training&&APP_DATA.training.rows)||[];
   if(!rows.length) return { pct: 0, total: 0 };
+  // the training register lists attendance only: there is no completion status to measure
+  if(mblTiHas(APP_DATA.training, 'Training Hours')) return { pct: null, hours: mblTiHours(APP_DATA.training, rows), total: rows.length };
   // heuristic: look for status/attendance columns
   var done = 0;
   rows.forEach(function(r){
@@ -14041,7 +14334,7 @@ function generateManagementPack(){
         ['CAPA Open / Overdue', st.open+' / '+st.overdue],
         ['Incidents / 100k MH', rates.per100k.toFixed(2)],
         ['PTW compliance', ptw.pct+'%'],
-        ['Training completion', train.pct+'%']
+        train.pct === null ? ['Training hours', train.hours.toLocaleString()] : ['Training completion', train.pct+'%']
       ];
       pdf.setFont(undefined,'bold'); pdf.setFontSize(12); pdf.setTextColor(PDF_C.primary[0],PDF_C.primary[1],PDF_C.primary[2]);
       pdf.text('KPI Summary', M, y); y += 8;
@@ -14119,7 +14412,7 @@ function mblEnhanceOverviewHtml(){
   html += '<div class="kpi-card" style="--card-accent:#26a69a"><div class="kpi-label">Leading · Observations</div><div class="kpi-value" style="color:#26a69a">'+leadObs+'</div></div>';
   html += '<div class="kpi-card" style="--card-accent:#66bb6a"><div class="kpi-label">Leading · Good Practices</div><div class="kpi-value" style="color:#66bb6a">'+leadGP+'</div></div>';
   html += '<div class="kpi-card" style="--card-accent:#ff8a65"><div class="kpi-label">Leading · Drills</div><div class="kpi-value" style="color:#ff8a65">'+leadDrills+'</div></div>';
-  html += '<div class="kpi-card" style="--card-accent:#42a5f5"><div class="kpi-label">Leading · Training %</div><div class="kpi-value" style="color:#42a5f5">'+train.pct+'%</div></div>';
+  html += '<div class="kpi-card" style="--card-accent:#42a5f5"><div class="kpi-label">Leading · '+(train.pct === null ? 'Training Hours' : 'Training %')+'</div><div class="kpi-value" style="color:#42a5f5">'+(train.pct === null ? train.hours.toLocaleString() : train.pct+'%')+'</div></div>';
   html += '<div class="kpi-card" style="--card-accent:#7e57c2"><div class="kpi-label">Leading · PTW Compliance</div><div class="kpi-value" style="color:#7e57c2">'+ptw.pct+'%</div></div>';
   html += '</div></div>';
   // Rates
