@@ -68,16 +68,25 @@ function db(){
 function get(k){ return db().then(function(d){ return new Promise(function(ok){ var q = d.transaction('kv').objectStore('kv').get(k); q.onsuccess = function(){ ok(q.result); }; q.onerror = function(){ ok(null); }; }); }).catch(function(){ return null; }); }
 function put(o){ return db().then(function(d){ return new Promise(function(ok){ var t = d.transaction('kv', 'readwrite'), s = t.objectStore('kv'); Object.keys(o).forEach(function(k){ s.put(o[k], k); }); t.oncomplete = t.onerror = t.onabort = ok; }); }).catch(function(){}); }
 
-// The app follows the theme the admin publishes, unless this phone has its own choice
+// The app follows the theme the admin publishes. A theme picked on this phone
+// holds only until the published theme changes, so the dashboard always wins.
 var THEMES = [['corporate', 'Corporate Blue'], ['command', 'Command Center'], ['greyorange', 'Enterprise Grey Orange'], ['dashgreen', 'Dash Green'], ['olivedash', 'Olive Dash']];
-function picked(){ var k = ''; try{ k = localStorage.getItem('MBL_APP_PICK') || ''; }catch(e){} return THEMES.some(function(t){ return t[0] === k; }) ? k : ''; }
+function known(k){ return THEMES.some(function(t){ return t[0] === k; }) ? k : 'corporate'; }
+function picked(pub){
+  var p = []; try{ p = (localStorage.getItem('MBL_APP_PICK') || '').split('@'); }catch(e){}
+  if(p.length !== 2) return '';
+  if(p[1] !== known(pub)){ pick(''); return ''; }
+  return known(p[0]);
+}
+function pick(k, pub){ try{ if(k) localStorage.setItem('MBL_APP_PICK', k + '@' + known(pub)); else localStorage.removeItem('MBL_APP_PICK'); }catch(e){} }
 function themeName(k){ return (THEMES.filter(function(t){ return t[0] === k; })[0] || THEMES[0])[1]; }
 function setTheme(k){
-  k = picked() || k;
-  if(!THEMES.some(function(t){ return t[0] === k; })) k = 'corporate';
+  var was = document.body.getAttribute('data-theme');
+  k = picked(k) || known(k);
   document.body.setAttribute('data-theme', k);
   try{ localStorage.setItem('MBL_APP_THEME', k); }catch(e){}
   $('meta[name=theme-color]').content = getComputedStyle(document.body).getPropertyValue('--top').trim();
+  if(was !== k) try{ history.replaceState(history.state, '', location.href); }catch(e){} // lets the Android app recolour the bars around the page
 }
 function adopt(core, photos, meta){
   D = core; PH = photos || {}; META = meta || {}; cache = {}; blobs = {};
@@ -95,11 +104,23 @@ function readBody(res){
     });
   })();
 }
-function refresh(force){
+// Small check for something new, made on opening, on coming back and every minute
+var asked = 0;
+function check(){
+  if(busy || Date.now() - asked < 2000) return Promise.resolve();
+  asked = Date.now();
+  return fetch('/api/data?part=stamp', {cache: 'no-store'}).then(function(r){ if(!r.ok) throw new Error('http ' + r.status); return r.json(); }).then(function(j){
+    if(!j.ok || !j.updatedAt) throw new Error('no stamp');
+    if(META.updatedAt && j.updatedAt <= META.updatedAt){ META.checkedAt = Date.now(); if(offline){ offline = false; draw(true); } return; }
+    if(D && j.theme && j.theme !== D.theme){ D.theme = j.theme; setTheme(j.theme); if($('#themes')) $('#themes').innerHTML = themeCard(); }
+    return refresh(false, j.updatedAt);
+  }).catch(function(){ return refresh(); });
+}
+function refresh(force, want){
   if(busy) return Promise.resolve();
   busy = true;
-  var had = META.updatedAt;
-  return fetch('/api/data' + (force ? '?t=' + Date.now() : (had ? '?v=' + encodeURIComponent(had) : '')), {cache: 'no-store'})
+  var had = META.updatedAt, v = want || had;
+  return fetch('/api/data' + (force ? '?t=' + Date.now() : (v ? '?v=' + encodeURIComponent(v) : '')), {cache: 'no-store'})
     .then(function(r){ if(!r.ok) throw new Error('http ' + r.status); return readBody(r); })
     .then(function(t){
       var j = JSON.parse(t);
@@ -565,10 +586,10 @@ function pageGallery(){
   return g.map(function(x){ return (x.pictures || []).map(function(p){ var s = PH.gp && PH.gp[p.id]; return '<section class="card" style="margin-top:14px">' + (s ? '<button data-pic aria-label="Open photo" style="display:block;width:100%"><img alt="' + esc(x.title) + '" src="' + esc(s) + '" style="display:block;width:100%;aspect-ratio:4/3;object-fit:cover"></button>' : '') + '<div class="pad"><h2 class="ct">' + esc(x.title) + '</h2>' + (txt(p.note) ? '<p style="margin-top:5px">' + esc(p.note) + '</p>' : '') + '<p class="cs" style="margin-top:7px">' + esc([dShow(dk(p.date)), txt(p.recordedBy) && 'recorded by ' + p.recordedBy].filter(Boolean).join(', ')) + '</p></div></section>'; }).join(''); }).join('');
 }
 function themeCard(){
-  var me = picked(), opt = function(k, show, t1, t2){
+  var me = picked(D.theme), opt = function(k, show, t1, t2){
     return '<button class="row th" role="radio" aria-checked="' + (k === me) + '" data-act="theme" data-k="' + k + '"><span class="sw" data-sw="' + show + '"><i></i><i></i><i></i></span><span class="g"><span class="t1">' + t1 + '</span>' + (t2 ? '<br><span class="t2">' + t2 + '</span>' : '') + '</span>' + (k === me ? ic('check') : '') + '</button>';
   };
-  return '<div class="card" role="radiogroup" aria-label="Theme">' + opt('', THEMES.some(function(t){ return t[0] === D.theme; }) ? D.theme : 'corporate', 'Same as the dashboard', 'Now ' + themeName(D.theme)) + THEMES.map(function(t){ return opt(t[0], t[0], t[1], ''); }).join('') + '</div><p class="hint">Changes this phone only. The dashboard and other phones stay as they are.</p>';
+  return '<div class="card" role="radiogroup" aria-label="Theme">' + opt('', known(D.theme), 'Same as the dashboard', 'Now ' + themeName(D.theme)) + THEMES.map(function(t){ return opt(t[0], t[0], t[1], ''); }).join('') + '</div><p class="hint">The app follows the dashboard. A theme you pick here is for this phone only, until the dashboard theme is changed.</p>';
 }
 function pageMore(){
   var d = META.updatedAt && new Date(META.updatedAt);
@@ -708,7 +729,7 @@ document.addEventListener('click', function(e){
     case 'close': closeSheet(); break;
     case 'apply': var s = sheetQ(); closeSheet(); setQ(s); window.scrollTo(0, 0); break;
     case 'clear': closeSheet(); setQ({v: 'list'}); window.scrollTo(0, 0); break;
-    case 'theme': try{ if(b.dataset.k) localStorage.setItem('MBL_APP_PICK', b.dataset.k); else localStorage.removeItem('MBL_APP_PICK'); }catch(x){} setTheme(D.theme); $('#themes').innerHTML = themeCard(); $('#themes [aria-checked=true]').focus({preventScroll: true}); break;
+    case 'theme': pick(b.dataset.k, D.theme); setTheme(D.theme); $('#themes').innerHTML = themeCard(); $('#themes [aria-checked=true]').focus({preventScroll: true}); break;
     case 'refresh': note('Checking for new data'); refresh(true); break;
     case 'retry': drawLoad(); refresh(); break;
   }
@@ -729,8 +750,9 @@ function scrub(e){
   var l = $('#' + id + 'x'); l.setAttribute('x1', x); l.setAttribute('x2', x);
 }
 document.addEventListener('pointermove', scrub); document.addEventListener('pointerdown', scrub);
-window.addEventListener('online', function(){ refresh(); });
-document.addEventListener('visibilitychange', function(){ if(!document.hidden && D && Date.now() - (META.checkedAt || 0) > 6e5) refresh(); });
+window.addEventListener('online', function(){ if(D) check(); else refresh(); });
+document.addEventListener('visibilitychange', function(){ if(!document.hidden && D) check(); });
+setInterval(function(){ if(!document.hidden && D) check(); }, 60000);
 
 /* ---------- start ---------- */
 window.MBL_APP = {calc: function(){ return {performers: performers(), scorecards: scorecards(), repeats: repeats(), rows: rowsOf, equipState: equipState, hours: hours, people: people, periods: periods, filtered: filtered}; }};
@@ -738,7 +760,7 @@ depth = (history.state && history.state.d) || 0;
 draw();
 get('core').then(function(c){
   if(!c || !c.appData) return refresh();
-  return Promise.all([get('photos'), get('meta')]).then(function(x){ adopt(c, x[0], x[1]); draw(); return refresh(); });
+  return Promise.all([get('photos'), get('meta')]).then(function(x){ adopt(c, x[0], x[1]); draw(); return check(); });
 });
 if('serviceWorker' in navigator) navigator.serviceWorker.register('/app/sw.js', {scope: '/app/'}).catch(function(){});
 })();

@@ -4,6 +4,7 @@ import { readLive, storageKind, errorReply } from './_lib/storage.js';
 
 const BLOB_NAME = 'mbl-hse-live-data.json';
 const INCIDENT_PHOTOS_BLOB = 'mbl-hse-incident-photos.json';
+const STAMP_BLOB = 'mbl-hse-live-stamp.json';
 
 /**
  * Vercel refuses function responses above ~4.5 MB. The published lists compress
@@ -24,6 +25,7 @@ function sendJson(req, res, obj) {
  * GET /api/data -> the latest published dashboard snapshot (public, read-only).
  * GET /api/data?part=incidentPhotos&have=<stamp> -> the published incident
  * photos, or just { unchanged: true } when the caller already has that version.
+ * GET /api/data?part=stamp -> only when the snapshot was published and its theme.
  */
 export default async function handler(req, res) {
   if (!applyCors(req, res, 'GET')) return;
@@ -43,6 +45,15 @@ export default async function handler(req, res) {
       });
     }
 
+    if (req.query && req.query.part === 'stamp') {
+      let stamp = await readLive(STAMP_BLOB);
+      // Published before stamps were kept: read the snapshot, and less often.
+      const kept = !!stamp;
+      if (!kept) stamp = await readLive(BLOB_NAME);
+      res.setHeader('Vercel-CDN-Cache-Control', `max-age=${kept ? 30 : 120}`);
+      return res.status(200).json({ ok: !!stamp, updatedAt: (stamp && stamp.updatedAt) || null, theme: (stamp && stamp.theme) || null });
+    }
+
     const photosOnly = !!req.query && req.query.part === 'incidentPhotos';
     const blobName = photosOnly ? INCIDENT_PHOTOS_BLOB : BLOB_NAME;
     const data = await readLive(blobName);
@@ -55,7 +66,9 @@ export default async function handler(req, res) {
     }
     // Let Vercel's network answer repeat visits for ten minutes instead of
     // reading storage each time. Requests carrying `t` always read afresh.
-    if (!req.query || !req.query.t) res.setHeader('Vercel-CDN-Cache-Control', 'max-age=600');
+    // An answer older than the version asked for (`v`) is not kept.
+    const behind = !photosOnly && req.query && req.query.v && String(data.updatedAt || '') < String(req.query.v);
+    if (!behind && (!req.query || !req.query.t)) res.setHeader('Vercel-CDN-Cache-Control', 'max-age=600');
     if (photosOnly && data.stamp && data.stamp === req.query.have) {
       return res.status(200).json({ ok: true, unchanged: true, stamp: data.stamp });
     }

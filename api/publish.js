@@ -7,6 +7,9 @@ const BLOB_NAME = 'mbl-hse-live-data.json';
 // Incident photos are kept in their own file so viewers only download them when
 // they change, instead of with every refresh of the main snapshot.
 const INCIDENT_PHOTOS_BLOB = 'mbl-hse-incident-photos.json';
+// When the snapshot was published and its theme: what the phone app checks every
+// minute, so it only downloads the snapshot itself when there is a new one.
+const STAMP_BLOB = 'mbl-hse-live-stamp.json';
 
 /**
  * Vercel caps a single serverless request body at ~4.5 MB, which is what made
@@ -55,6 +58,10 @@ async function writeLive(payloadObj, blobName = BLOB_NAME) {
     publishedBy: 'admin',
   };
   await store(blobName, payload);
+  if (blobName === BLOB_NAME) {
+    await store(STAMP_BLOB, { updatedAt: payload.updatedAt, theme: payload.theme || null })
+      .catch((err) => console.error('publish stamp', err));
+  }
   return { updatedAt: payload.updatedAt };
 }
 
