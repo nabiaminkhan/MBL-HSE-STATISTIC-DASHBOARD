@@ -1,6 +1,6 @@
 import zlib from 'node:zlib';
-import { list } from '@vercel/blob';
 import { applyCors } from './_lib/security.js';
+import { readLive, isPaused, PAUSED_MESSAGE } from './_lib/live-blob.js';
 
 const BLOB_NAME = 'mbl-hse-live-data.json';
 const INCIDENT_PHOTOS_BLOB = 'mbl-hse-incident-photos.json';
@@ -45,35 +45,29 @@ export default async function handler(req, res) {
 
     const photosOnly = !!req.query && req.query.part === 'incidentPhotos';
     const blobName = photosOnly ? INCIDENT_PHOTOS_BLOB : BLOB_NAME;
-    const { blobs } = await list({ prefix: blobName, limit: 5 });
-    const match = (blobs || []).find((b) => b.pathname === blobName) || (blobs || [])[0];
-
-    if (!match || !match.url) {
+    const data = await readLive(blobName);
+    if (!data) {
       return res.status(200).json({
         ok: false,
         mode: 'empty',
         message: 'No published data yet. Admin must click Publish once.',
       });
     }
-
-    const r = await fetch(`${match.url}${match.url.includes('?') ? '&' : '?'}t=${Date.now()}`, {
-      cache: 'no-store',
-    });
-    if (!r.ok) {
-      return res.status(502).json({ ok: false, error: 'Failed to read published data' });
-    }
-    const data = await r.json();
+    // Let Vercel's network answer repeat visits for ten minutes instead of
+    // reading storage each time. Requests carrying `t` always read afresh.
+    if (!req.query || !req.query.t) res.setHeader('Vercel-CDN-Cache-Control', 'max-age=600');
     if (photosOnly && data.stamp && data.stamp === req.query.have) {
       return res.status(200).json({ ok: true, unchanged: true, stamp: data.stamp });
     }
     return sendJson(req, res, {
       ok: true,
       mode: 'remote',
-      updatedAt: data.updatedAt || match.uploadedAt || null,
+      updatedAt: data.updatedAt || null,
       data,
     });
   } catch (err) {
     console.error('data api error', err);
+    if (isPaused(err)) return res.status(503).json({ ok: false, code: 'storage_paused', error: PAUSED_MESSAGE });
     return res.status(500).json({ ok: false, error: String((err && err.message) || err) });
   }
 }

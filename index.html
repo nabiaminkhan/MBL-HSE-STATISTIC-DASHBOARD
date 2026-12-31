@@ -12667,17 +12667,18 @@ async function mblPublishLive(){
 
     var encoded = await mblEncodePayload(JSON.stringify(payload));
     var json = await mblSendPublishChunks(encoded, token);
+    try{ if(json.updatedAt) localStorage.setItem('MBL_LIVE_STAMP_V1', json.updatedAt); }catch(e){}
     try{ mblVAAfterPublish(json.alerts); }catch(e){}
     var fresh = document.getElementById('dataFreshness');
     if(fresh) fresh.textContent = 'Live · ' + new Date(json.updatedAt || Date.now()).toLocaleString();
     if(incPhotoError) showToast('Data is live, but the incident photos were not published: ' + (incPhotoError.message || incPhotoError) + '. Click Save & Publish to try again.', 'error');
-    else showToast('Published live! All viewers will see this data (refresh or wait up to 3 minutes).', 'success');
+    else showToast('Published live! All viewers will see this data (it can take up to 15 minutes to reach them).', 'success');
     try{
       // Confirm the public /api/data endpoint can read what we just wrote
       setTimeout(function(){
         fetch('/api/data?t=' + Date.now(), { cache: 'no-store' }).then(function(r){ return r.json(); }).then(function(j){
           if(!j || !j.ok){
-            showToast('Publish reached the server, but shared storage is not readable yet. Check Vercel Blob is connected and BLOB_READ_WRITE_TOKEN is set for Production.', 'error');
+            showToast('Published, but viewers cannot read it yet. ' + ((j && j.error) || 'Storage did not answer.'), 'error');
           }
         }).catch(function(){});
       }, 800);
@@ -12689,8 +12690,12 @@ async function mblPublishLive(){
       showToast('Saved on this device only. Shared storage is not connected yet — in Vercel open Storage → Blob, connect it, set BLOB_READ_WRITE_TOKEN, redeploy, then click Save & Publish again.', 'error');
       return;
     }
+    if(err && err.code === 'storage_paused'){
+      showToast('Saved on this device only, not published. ' + msg + ' Your data is safe here: click Save & Publish again once storage is active.', 'error');
+      return;
+    }
     if(/blob|BLOB|storage not configured|no_storage|Missing environment/i.test(msg)){
-      showToast('Saved on this device only. Connect Vercel Blob storage and redeploy so viewers can see updates. Details: ' + msg, 'error');
+      showToast('Saved on this device only, not published. Vercel storage reported: ' + msg, 'error');
       return;
     }
     if(err && err.status === 401){
@@ -12712,12 +12717,18 @@ async function mblPublishLive(){
 
 async function mblLoadLiveData(){
   try{
-    var res = await fetch('/api/data?t=' + Date.now(), { cache: 'no-store' });
+    // Shared for ten minutes between viewers; this browser's own last publish is always asked for by its stamp.
+    var known = '';
+    try{ known = localStorage.getItem('MBL_LIVE_STAMP_V1') || ''; }catch(e){}
+    var res = await fetch('/api/data' + (known ? '?v=' + encodeURIComponent(known) : ''), { cache: 'no-store' });
     if(!res.ok) return false;
     var json = await res.json();
     if(!json || !json.ok || !json.data) return false;
 
     var d = json.data;
+    // An older copy must never replace what this browser already published or received
+    if(known && d.updatedAt && d.updatedAt < known) return false;
+    try{ if(d.updatedAt) localStorage.setItem('MBL_LIVE_STAMP_V1', d.updatedAt); }catch(e){}
     // Apply APP_DATA
     if(d.appData && typeof d.appData === 'object'){
       Object.keys(d.appData).forEach(function(k){
@@ -12870,11 +12881,11 @@ async function mblLoadLiveData(){
   document.addEventListener('DOMContentLoaded', tryHook);
 })();
 
-// Auto-refresh live data every 3 minutes for open tabs (viewers see updates without full reload)
+// Auto-refresh live data every 5 minutes for open tabs (viewers see updates without full reload)
 setInterval(function(){
   if(document.hidden) return;
   mblLoadLiveData(); // re-renders itself only when updatedAt changes
-}, 180000);
+}, 300000);
 
 /* ===== AUTH + WELCOME ===== */
 /* No password lives in this file. Admin unlock is verified by /api/login using

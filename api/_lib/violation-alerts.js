@@ -1,4 +1,5 @@
 import { put, list, del } from '@vercel/blob';
+import { readLive } from './live-blob.js';
 // nodemailer and exceljs are loaded only when an email is built, so a publish
 // with nobody due an email does not pay for them.
 import { MBL_LOGO_PNG_BASE64, MBL_LOGO_SIZE } from './mbl-logo.js';
@@ -180,12 +181,8 @@ export async function writeState(state) {
 
 /** Violation rows and the theme from the last published dashboard data. */
 export async function publishedData() {
-  const { blobs } = await list({ prefix: LIVE_BLOB, limit: 5 });
-  const match = (blobs || []).find((b) => b.pathname === LIVE_BLOB);
-  if (!match) return { rows: [], theme: DEFAULT_THEME };
-  const r = await fetch(`${match.url}${match.url.includes('?') ? '&' : '?'}t=${Date.now()}`, { cache: 'no-store' });
-  if (!r.ok) throw new Error('Could not read the published dashboard data');
-  const data = await r.json();
+  const data = await readLive(LIVE_BLOB);
+  if (!data) return { rows: [], theme: DEFAULT_THEME };
   return { rows: violationRowsOf(data), theme: themeOf(data) };
 }
 

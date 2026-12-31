@@ -1,6 +1,7 @@
 import { put, del, list } from '@vercel/blob';
 import zlib from 'zlib';
 import { applyCors, verifyToken, readToken, getAdminPassword } from './_lib/security.js';
+import { packLive, isPaused, PAUSED_MESSAGE } from './_lib/live-blob.js';
 import { readState, runAlerts, violationRowsOf, themeOf } from './_lib/violation-alerts.js';
 
 const BLOB_NAME = 'mbl-hse-live-data.json';
@@ -83,10 +84,10 @@ async function writeLive(payloadObj, blobName = BLOB_NAME) {
     updatedAt: new Date().toISOString(),
     publishedBy: 'admin',
   };
-  const blob = await put(blobName, JSON.stringify(payload), {
+  const blob = await put(blobName, packLive(payload), {
     access: 'public',
     addRandomSuffix: false,
-    contentType: 'application/json',
+    contentType: 'application/gzip',
     allowOverwrite: true,
   });
   return { url: blob.url, updatedAt: payload.updatedAt };
@@ -176,6 +177,7 @@ export default async function handler(req, res) {
     return res.status(200).json({ ok: true, ...result });
   } catch (err) {
     console.error('publish api error', err);
+    if (isPaused(err)) return res.status(503).json({ ok: false, code: 'storage_paused', error: PAUSED_MESSAGE });
     return res.status(500).json({ ok: false, error: String((err && err.message) || err) });
   }
 }
