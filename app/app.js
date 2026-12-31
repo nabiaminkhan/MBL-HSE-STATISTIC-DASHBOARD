@@ -515,7 +515,7 @@ function pageCompanies(){
 /* team */
 var person = function(m, href, src, sub){ return '<a class="row" href="' + href + '">' + face(src, m.Name, m) + '<span class="g"><span class="t1">' + esc(nm(m.Name)) + '</span><br><span class="t2">' + esc(sub.map(txt).filter(Boolean).join(', ')) + '</span></span>' + ic('chevron-right') + '</a>'; };
 function pageTeam(q){
-  var t = D.hseTeam || [], mbl = function(m){ return isMbl(m.Company); }, g = q.g || '';
+  var t = D.hseTeam || [], mbl = function(m){ return /^\s*MBL\s*$/i.test(m.Company || ''); }, g = q.g || '';
   var n = t.filter(mbl).length;
   return '<div class="segw"><div class="seg">' + [['', 'Everyone ' + t.length], ['mbl', 'MBL ' + n], ['sub', 'Others ' + (t.length - n)]].map(function(x){ return '<a data-swap href="#/team' + (x[0] ? '?g=' + x[0] : '') + '"' + (g === x[0] ? ' aria-current="true"' : '') + '>' + x[1] + '</a>'; }).join('') + '</div></div>'
     + '<div class="find"><label>' + ic('search') + '<input id="tq" type="search" autocomplete="off" enterkeyhint="search" placeholder="Name, company or building" aria-label="Search the HSE team" value="' + esc(q.q || '') + '"></label></div><div id="res">' + teamList(q) + '</div>'
@@ -523,7 +523,7 @@ function pageTeam(q){
 }
 function teamList(q){
   var s = (q.q || '').toLowerCase().trim(), l = [];
-  (D.hseTeam || []).forEach(function(m, i){ var b = isMbl(m.Company); if(q.g === 'mbl' && !b || q.g === 'sub' && b) return; if(s && [m.Name, m.Company, m['Area / Location'], m.Shift, m['Iqama No.'], m.WhatsApp].join(' ').toLowerCase().indexOf(s) < 0) return; l.push([m, i]); });
+  (D.hseTeam || []).forEach(function(m, i){ var b = /^\s*MBL\s*$/i.test(m.Company || ''); if(q.g === 'mbl' && !b || q.g === 'sub' && b) return; if(s && [m.Name, m.Company, m['Area / Location'], m.Shift, m['Iqama No.'], m.WhatsApp].join(' ').toLowerCase().indexOf(s) < 0) return; l.push([m, i]); });
   l.sort(function(a, b){ return String(a[0].Name).localeCompare(String(b[0].Name)); });
   return l.length ? '<div class="card">' + l.map(function(x){ return person(x[0], '#/team/' + x[1], PH.hse && PH.hse[x[0].photoKey], [x[0].Company, x[0]['Area / Location'], x[0].Shift && x[0].Shift + ' shift']); }).join('') + '</div>' : empty('users', 'Nobody matches', 'Try a shorter name or another building.');
 }
