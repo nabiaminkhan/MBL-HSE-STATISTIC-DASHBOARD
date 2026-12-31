@@ -52,7 +52,23 @@ function redisConfig() {
     const name = Object.keys(env).find((k) => k.endsWith(`_${u}`) && env[k] && env[k.slice(0, -u.length) + t]);
     if (name) return { url: env[name], token: env[name.slice(0, -u.length) + t] };
   }
+  // Only the connection address was added: Upstash accepts its password as the REST token.
+  for (const value of Object.values(env)) {
+    const m = /^rediss?:\/\/[^:@/]*:([^@/]+)@([a-z0-9.-]+\.upstash\.io)(?::\d+)?/i.exec(value || '');
+    if (m) return { url: `https://${m[2]}`, token: decodeURIComponent(m[1]) };
+  }
   return null;
+}
+
+/** For the self check: which kind of storage settings this deployment received. Never a name or value. */
+export function describeStorage() {
+  const values = Object.values(process.env).filter(Boolean);
+  return {
+    environment: process.env.VERCEL_ENV || null,
+    upstashFound: !!redisConfig(),
+    otherRedisFound: !redisConfig() && values.some((v) => /^rediss?:\/\//i.test(v)),
+    blobFound: !!process.env.BLOB_READ_WRITE_TOKEN,
+  };
 }
 
 /** 'redis', 'blob' or null when nothing is connected. */
