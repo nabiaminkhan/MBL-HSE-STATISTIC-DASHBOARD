@@ -177,11 +177,7 @@ Saving the variable alone changes nothing on the running site. After redeploying
 re-run the self-check from step 1 and confirm `"configured": true`.
 
 **Step 4 — check what you are typing.** The password is case-sensitive and
-symbols matter: your own password has capital M-B-L, the `@` sign, capital H-S-E and
-the year 2026. Common slips are a lowercase letter, the digit `0` instead of the
-letter `O`, a phone keyboard adding a space, or an Arabic-layout keyboard
-producing a different `@`. Type it by hand once rather than pasting. Leading and
-trailing spaces are now ignored automatically.
+symbols matter.
 
 **Step 5 — make sure you are on the deployed site.** Opening `index.html`
 directly from your computer, or from a file-sharing preview, means there is no
