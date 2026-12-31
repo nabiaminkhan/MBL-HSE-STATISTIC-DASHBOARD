@@ -314,10 +314,17 @@ function periods(rows){
 
 /* ---------- drawn pieces ---------- */
 function figs(list){
-  return '<div class="card figs">' + list.map(function(x){
+  return '<div class="figs">' + list.map(function(x){
     var a = x[3] ? 'a href="' + esc(x[3]) + '"' : 'div';
-    return '<' + a + '><span class="k">' + (x[5] ? ic(x[5]) : '') + esc(x[0]) + '</span><span class="v' + (x[4] ? ' txt' : '') + '">' + esc(x[1]) + '</span>' + (x[2] ? '<span class="s">' + esc(x[2]) + '</span>' : '') + '</' + a.split(' ')[0] + '>';
+    return '<' + a + '>' + (x[5] ? '<span class="ico">' + ic(x[5]) + '</span>' : '') + '<span class="v' + (x[4] ? ' txt"' : '" data-n="' + esc(x[0]) + '"') + '>' + esc(x[1]) + '</span><span class="k">' + esc(x[0]) + '</span>' + (x[2] ? '<span class="s">' + esc(x[2]) + '</span>' : '') + (x[6] || '') + '</' + a.split(' ')[0] + '>';
   }).join('') + '</div>';
+}
+function mini(rows, c, sum){ // last 6 months as small bars, this month last
+  var t = today(), p = t.split('-'), m = {}, ks = [], v, max;
+  rows.forEach(function(r){ var k = dk(r[c]); if(k && k <= t) (m[k.slice(0, 7)] = m[k.slice(0, 7)] || []).push(r); });
+  for(var i = 5; i >= 0; i--) ks.push(iso(new Date(+p[0], +p[1] - 1 - i, 1)).slice(0, 7));
+  v = ks.map(function(k){ return m[k] ? (sum ? sum(m[k]) : m[k].length) : 0; }); max = Math.max.apply(null, v);
+  return max ? '<span class="tr" role="img" aria-label="Last 6 months: ' + ks.map(function(k, i){ return mShow(k) + ' ' + fmt(v[i]); }).join(', ') + '">' + v.map(function(n, i){ return '<i' + (i === 5 ? ' class="now"' : '') + ' style="height:' + (n / max * 100).toFixed(0) + '%"></i>'; }).join('') + '</span>' : '';
 }
 var open = {};
 function tally(k, x, rows){ // a record logged against two buildings counts under both
@@ -371,7 +378,9 @@ function trend(id, title, list, unit){ // list: [key, value]; drag to read a day
     + '<div class="lg" style="border:0;padding:4px 0 0"><span class="muted">' + dShow(list[0][0], 1) + '</span><span class="muted" style="text-align:right">' + dShow(last[0], 1) + '</span></div><p class="cs">Slide your finger along the chart to read a day.</p></section>';
 }
 var trends = {};
-var row = function(href, icon, t1, t2, n, tone, tag){ return '<a class="row" href="' + esc(href) + '">' + (icon ? '<span class="ico ' + (tone || '') + '">' + ic(icon) + '</span>' : '') + '<span class="g"><span class="t1">' + esc(t1) + '</span>' + (t2 ? '<br><span class="t2">' + esc(t2) + '</span>' : '') + '</span>' + (n == null ? '' : '<span class="n">' + esc(n) + '</span>') + (tag || '') + ic('chevron-right') + '</a>'; };
+var row = function(href, icon, t1, t2, n, tone, tag){ return '<a class="row" href="' + esc(href) + '">' + (icon ? '<span class="ico ' + (tone || '') + '">' + ic(icon) + '</span>' : '') + '<span class="g"><span class="t1">' + esc(t1) + '</span>' + (t2 ? '<br><span class="t2">' + esc(t2) + '</span>' : '') + '</span>' + (n == null ? '' : '<span class="n" data-n="' + esc(t1) + '">' + esc(n) + '</span>') + (tag || '') + ic('chevron-right') + '</a>'; };
+// alert card: the count leads, a coloured edge shows the kind
+var alertCard = function(href, icon, t1, t2, tone){ return row(href, icon, t1, t2, null, tone).replace('class="row"', 'class="row t-' + tone + '"').replace(/<span class="t1">([\d,]+) /, '<span class="t1"><b class="q" data-n="' + icon + '">$1</b> '); };
 var init = function(n){ var p = String(n || '').trim().split(/\s+/); return esc(((p[0] || '')[0] || '') + ((p.length > 1 ? p[p.length - 1] : '')[0] || '')).toUpperCase(); };
 function face(src, name, m){
   if(!src) return '<span class="av" aria-hidden="true">' + init(name) + '</span>';
@@ -397,25 +406,25 @@ function pageHome(){
   var ks = Object.keys(byM).sort(), mx = Math.max.apply(null, ks.map(function(k){ return byM[k]; })) || 1;
   var pts = ks.map(function(k, i){ return (i / Math.max(ks.length - 1, 1) * 360).toFixed(1) + ' ' + (60 - byM[k] / mx * 54).toFixed(1); });
   var inc = f('incidents'), openInc = inc.filter(function(r){ return !/closed|complete/i.test(String(r['Status'] || '')); }), lti = inc.filter(function(r){ return /^y/i.test(String(r['LTI?'] || '')); }).length;
-  var h = '<div class="hero"><div class="lab">' + (plot ? esc(plot) + ' safe manhours' : 'Safe manhours') + '</div><div class="big">' + Math.round(mh).toLocaleString('en-US') + '</div><div class="sub">'
+  var h = '<div class="hero"><div class="lab">' + (plot ? esc(plot) + ' safe manhours' : 'Safe manhours') + '</div><div class="big" data-n="hero">' + Math.round(mh).toLocaleString('en-US') + '</div><div class="sub">'
     + (last ? '<b>' + fmt(num(plot ? last[plot + ' MP'] : last['Total MP'])) + '</b> on site ' + dShow(dk(last['Date'])) + ', the last day recorded' : 'No manpower recorded yet') + '</div>'
-    + (pts.length > 1 ? '<svg class="spark" viewBox="0 0 360 64" preserveAspectRatio="none" role="img" aria-label="Manhours each month from ' + mShow(ks[0], 1) + ' to ' + mShow(ks[ks.length - 1], 1) + '"><path d="M0 64L' + pts.join('L') + 'L360 64Z" fill="var(--top2)"/><path d="M' + pts.join('L') + '" fill="none" stroke="var(--top-a)" stroke-width="2.4" vector-effect="non-scaling-stroke" stroke-linejoin="round"/></svg>' : '<div style="height:14px"></div>')
+    + (pts.length > 1 ? '<svg class="spark" viewBox="0 0 360 64" preserveAspectRatio="none" role="img" aria-label="Manhours each month from ' + mShow(ks[0], 1) + ' to ' + mShow(ks[ks.length - 1], 1) + '"><defs><linearGradient id="sg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="var(--top-a)" stop-opacity=".42"/><stop offset="1" stop-color="var(--top-a)" stop-opacity="0"/></linearGradient></defs><path d="M0 64L' + pts.join('L') + 'L360 64Z" fill="url(#sg)"/><path class="ln" d="M' + pts.join('L') + '" vector-effect="non-scaling-stroke"/></svg>' : '<div style="height:14px"></div>')
     + '<div class="plots" role="group" aria-label="Building">' + [''].concat(PLOTS).map(function(p){ return '<button data-plot="' + p + '" aria-pressed="' + (p === plot) + '">' + (p || 'All buildings') + '</button>'; }).join('') + '</div></div>';
   if(offline) h += '<div class="off">' + ic('wifi-off') + '<span>No connection. Showing the copy saved on this phone.</span></div>';
 
   var att = [], eq = count(rowsOf('equipment'), equipState), ptwO = f('ptw').filter(function(r){ return r['Status'] === 'Open'; }), three = repeats().filter(function(x){ return x.n >= 3; }).length, late = drillsLate(f('drills')).length;
-  if(openInc.length) att.push(row(hr('incidents', {st: 'Open'}), 'siren', pl(openInc.length, 'open incident'), ageNote(openInc), null, 'neg'));
-  if(!plot && eq.Expired) att.push(row(L('equipment', {st: 'Expired'}), 'truck', pl(eq.Expired, 'equipment item') + ' expired', eq.Expiring ? pl(eq.Expiring, 'more item expires', 'more items expire') + ' within 30 days' : 'Certificate, licence or insurance', null, 'neg'));
-  if(!plot && three) att.push(row('#/repeat', 'octagon-alert', pl(three, 'worker') + ' with 3 or more violations', 'Repeat violators by ID number', null, 'neg'));
-  if(late) att.push(row(hr('drills'), 'list-checks', pl(late, 'drill') + ' past the planned date', 'Not marked completed', null, 'warn'));
-  if(ptwO.length) att.push(row(hr('ptw', {st: 'Open'}), 'file-check', pl(ptwO.length, 'permit') + ' not closed', oldestOpen(ptwO), null, 'warn'));
-  h += '<section class="sec"><h2>Needs attention</h2><div class="card">' + (att.join('') || '<div class="row"><span class="ico pos">' + ic('circle-check') + '</span><span class="g"><span class="t1">Nothing open right now</span></span></div>') + '</div></section>';
+  if(openInc.length) att.push(alertCard(hr('incidents', {st: 'Open'}), 'siren', pl(openInc.length, 'open incident'), ageNote(openInc), 'neg'));
+  if(!plot && eq.Expired) att.push(alertCard(L('equipment', {st: 'Expired'}), 'truck', pl(eq.Expired, 'equipment item') + ' expired', eq.Expiring ? pl(eq.Expiring, 'more item expires', 'more items expire') + ' within 30 days' : 'Certificate, licence or insurance', 'haz'));
+  if(!plot && three) att.push(alertCard('#/repeat', 'octagon-alert', pl(three, 'worker') + ' with 3 or more violations', 'Repeat violators by ID number', 'neg'));
+  if(late) att.push(alertCard(hr('drills'), 'list-checks', pl(late, 'drill') + ' past the planned date', 'Not marked completed', 'warn'));
+  if(ptwO.length) att.push(alertCard(hr('ptw', {st: 'Open'}), 'file-check', pl(ptwO.length, 'permit') + ' not closed', oldestOpen(ptwO), 'warn'));
+  h += '<section class="sec"><h2>Needs attention</h2><div class="al">' + (att.join('') || '<div class="row t-pos"><span class="ico pos">' + ic('circle-check') + '</span><span class="g"><span class="t1">Nothing open right now</span></span></div>') + '</div></section>';
 
   var ob = f('observations'), vi = f('violations'), pt = f('ptw'), tr = f('training'), dr = f('drills'), cl = rowsOf('clinic').filter(function(r){ return atPlot(r['Location / Area'], plot); });
-  var list = [['Observations', fmt(ob.length), monthNote(ob, 'Timestamp'), hr('observations'), 0, 'eye'], ['Violations', fmt(vi.length), monthNote(vi, 'ISSUING DATE'), hr('violations'), 0, 'octagon-alert'], ['Incidents', fmt(inc.length), lti ? pl(lti, 'lost-time injury', 'lost-time injuries') : 'No lost-time injuries', hr('incidents'), 0, 'siren'], ['Permits to work', fmt(pt.length), monthNote(pt, 'Request Date'), hr('ptw'), 0, 'file-check'], ['Training hours', fmt(hours(tr)), pl(tr.length, 'attendance'), hr('training'), 0, 'graduation-cap']];
-  if(!plot) list.push(['Inductions', fmt(rowsOf('induction').length), fmt(periods(rowsOf('induction')).m.length) + ' in ' + mShow(today().slice(0, 7)), base('induction'), 0, 'user-check']);
-  list.push(['Drills and campaigns', fmt(dr.length), fmt(count(dr, col('Status'))['Completed'] || 0) + ' completed', hr('drills'), 0, 'list-checks'], ['Clinic visits', fmt(cl.length), 'Totals only', '#/clinic', 0, 'stethoscope']);
-  h += '<section class="sec"><h2>' + (plot ? esc(plot) + ' in figures' : 'The project in figures') + '</h2>' + figs(list) + (plot ? '<p class="hint">Inductions, equipment and repeat violators are recorded for the whole project, so they show under All buildings.</p>' : '') + '</section>';
+  var list = [['Observations', fmt(ob.length), monthNote(ob, 'Timestamp'), hr('observations'), 0, 'eye', mini(ob, 'Timestamp')], ['Violations', fmt(vi.length), monthNote(vi, 'ISSUING DATE'), hr('violations'), 0, 'octagon-alert', mini(vi, 'ISSUING DATE')], ['Incidents', fmt(inc.length), lti ? pl(lti, 'lost-time injury', 'lost-time injuries') : 'No lost-time injuries', hr('incidents'), 0, 'siren', mini(inc, 'Event Date')], ['Permits to work', fmt(pt.length), monthNote(pt, 'Request Date'), hr('ptw'), 0, 'file-check', mini(pt, 'Request Date')], ['Training hours', fmt(hours(tr)), pl(tr.length, 'attendance'), hr('training'), 0, 'graduation-cap', mini(tr, 'Date', hours)]];
+  if(!plot) list.push(['Inductions', fmt(rowsOf('induction').length), fmt(periods(rowsOf('induction')).m.length) + ' in ' + mShow(today().slice(0, 7)), base('induction'), 0, 'user-check', mini(rowsOf('induction'), 'Date')]);
+  list.push(['Drills and campaigns', fmt(dr.length), fmt(count(dr, col('Status'))['Completed'] || 0) + ' completed', hr('drills'), 0, 'list-checks', mini(dr, 'Planned Date')], ['Clinic visits', fmt(cl.length), 'Totals only', '#/clinic', 0, 'stethoscope', mini(cl, 'Date')]);
+  h += '<section class="sec"><h2>' + (plot ? esc(plot) + ' in figures' : 'The project in figures') + '</h2>' + figs(list) + '<p class="hint">Small bars show the last 6 months. The highlighted one is ' + mShow(today().slice(0, 7), 1) + ' so far.</p>' + (plot ? '<p class="hint">Inductions, equipment and repeat violators are recorded for the whole project, so they show under All buildings.</p>' : '') + '</section>';
   h += '<section class="sec">' + months('Observations by month', ob, 'Timestamp').replace('card ch"', 'card ch" style="margin-top:0"') + '</section>';
   var li = inc.map(function(r){ return rowsOf('incidents').indexOf(r); }).sort(byDate('incidents')).slice(0, 3);
   if(li.length) h += '<section class="sec"><div class="sh"><span role="heading" aria-level="2">Latest incidents</span><a href="' + esc(hr('incidents', {})) .replace(/#\/r\/incidents$/, '#/r/incidents?v=list') + '">See all</a></div><div class="card">' + li.map(function(i){ return rec('incidents', i); }).join('') + '</div></section>';
@@ -427,7 +436,7 @@ function stampLine(){ if(!META.updatedAt) return ''; var d = new Date(META.updat
 function byDate(k){ var c = REG[k].date, R = rowsOf(k); return function(a, b){ var x = dk(R[a][c]), y = dk(R[b][c]); return x < y ? 1 : x > y ? -1 : b - a; }; }
 function officer(x, i){
   var m = (D.hseTeam || []).filter(function(t){ return String(t.Name || '').replace(/\s+/g, ' ').trim() === x.name; })[0], idx = (D.hseTeam || []).indexOf(m);
-  return '<a class="row" href="#/team/' + idx + '"><span class="rk">' + (i + 1) + '</span>' + face(m && PH.hse && PH.hse[m.photoKey], x.name, m) + '<span class="g"><span class="t1">' + esc(nm(x.name)) + '</span><br><span class="t2">' + pl(x.o, 'observation') + '</span></span><span class="n">' + fmt(x.score) + '</span></a>';
+  return '<a class="row" href="#/team/' + idx + '"><span class="rk">' + (i + 1) + '</span>' + face(m && PH.hse && PH.hse[m.photoKey], x.name, m) + '<span class="g"><span class="t1">' + esc(nm(x.name)) + '</span><br><span class="t2">' + pl(x.o, 'observation') + '</span></span><span class="n" data-n="' + esc(x.name) + '">' + fmt(x.score) + '</span></a>';
 }
 function pageOfficers(){ var p = performers(); return '<p class="hint" style="margin:14px 2px">MBL officers ranked by recorded activity: observations, good practices, violations issued, incidents reported and drills.</p>' + (p.length ? '<div class="card">' + p.map(officer).join('') + '</div>' : empty('trophy', 'No officer activity yet', 'Scores appear once officers have records.')); }
 
@@ -635,9 +644,9 @@ function route(c){
 }
 var cap = function(s){ return s.charAt(0).toUpperCase() + s.slice(1); };
 function chrome(title, isTab){
-  $('#top').innerHTML = '<div class="bar' + (title && !isTab ? ' sub' : '') + '">' + (title ? (isTab ? '' : '<button class="ib" data-act="back" aria-label="Back">' + ic('chevron-left') + '</button>') + '<h1>' + esc(title) + '</h1>' : '<h1 class="brand"><img class="mark" src="/app/mark.png" alt="MBL" width="105" height="30"><span>HSE statistics</span></h1>')
+  $('#top').innerHTML = '<div class="bar' + (title && !isTab ? ' sub' : '') + '">' + (title ? (isTab ? '' : '<button class="ib" data-act="back" aria-label="Back">' + ic('chevron-left') + '</button>') + '<h1>' + esc(title) + '</h1>' : '<h1 class="brand"><img class="mark" src="/app/mark-wide.png" alt="MBL" width="103" height="27"><span>HSE statistics</span></h1>')
     + (cur.path === '/find' ? '' : '<a class="ib" href="#/find" aria-label="Search everything">' + ic('search') + '</a>') + '</div>';
-  $('#tabs').innerHTML = '<div>' + TABS.map(function(t){ return '<a href="' + t[0] + '"' + (t[3].test(cur.path) ? ' aria-current="page"' : '') + '>' + ic(t[2]) + t[1] + '</a>'; }).join('') + '</div>';
+  $('#tabs').innerHTML = '<div>' + TABS.map(function(t){ return '<a href="' + t[0] + '"' + (t[3].test(cur.path) ? ' aria-current="page"' : '') + '>' + '<span>' + ic(t[2]) + '</span>' + t[1] + '</a>'; }).join('') + '</div>';
   document.title = (title ? title + ', ' : '') + 'MBL HSE';
 }
 function draw(keep){
@@ -647,10 +656,52 @@ function draw(keep){
   var act = document.activeElement, fid = keep && act && act.id, y = window.scrollY, out = route(cur); if(typeof out === 'function') out = out();
   if(keep && fid && /^(q|tq|fq)$/.test(fid)) return; // never redraw under someone typing
   chrome(out[0], out[3]);
-  $('#view').innerHTML = out[1];
+  var v = $('#view'), fresh = cur.path !== lastPath && !quiet; lastPath = cur.path; quiet = false;
+  clearTimeout(enterT); v.classList.remove('enter');
+  v.innerHTML = out[1];
+  if(fresh && !calm()){ v.classList.add('enter'); enterT = setTimeout(function(){ v.classList.remove('enter'); }, 2000); }
+  gear(v);
   if(out[2] === 'incidents') drawInc(+cur.path.split('/')[3]);
   watch();
   if(keep) window.scrollTo(0, y);
+}
+var lastPath = '', quiet = false, enterT;
+function calm(){ return window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches; }
+
+/* numbers gear up: from zero the first time they are seen, from the old value when new data or another building comes in */
+var shown = {}, live = [], gearOn = 0, gearSee = null;
+function gear(root){
+  var seen = {}, wait = [], H = document.documentElement.clientHeight;
+  if(gearSee) gearSee.disconnect();
+  if(calm() || !('IntersectionObserver' in window)) return;
+  live = [];
+  Array.prototype.forEach.call(root.querySelectorAll('[data-n]'), function(e){
+    var full = e.textContent, m = /^([\d,]+(?:\.(\d+))?)(%?)$/.exec(full); if(!m) return;
+    var k = cur.path + '|' + e.dataset.n, to = parseFloat(m[1].replace(/,/g, '')); seen[k] = (seen[k] || 0) + 1; k += '|' + seen[k];
+    var x = {e: e, k: k, a: shown[k] || 0, b: to, d: (m[2] || '').length, s: m[3], full: full, ms: e.className === 'big' ? 2100 : 1500};
+    if(x.a === to) return;
+    var top = e.getBoundingClientRect().top;
+    if(top < H) startGear(x, Math.min(live.length, 6) * 70); else { e.gear = x; wait.push(e); }
+  });
+  if(!wait.length) return;
+  gearSee = new IntersectionObserver(function(l, ob){ l.forEach(function(i){ if(i.isIntersecting && i.target.gear){ startGear(i.target.gear, 0); i.target.gear = null; ob.unobserve(i.target); } }); }, {rootMargin: '0px 0px 60px 0px'});
+  wait.forEach(function(e){ gearSee.observe(e); });
+}
+function startGear(x, late){
+  if(x.e.className !== 'big' && x.e.className !== 'v') x.e.style.minWidth = (x.full.replace(/\D/g, '').length + (x.full.split(',').length - 1) * .45) + 'ch'; // words beside it stay put
+  x.t = performance.now() + late; put1(x, x.a); live.push(x);
+  if(!gearOn) gearOn = requestAnimationFrame(turn);
+}
+function put1(x, v){ shown[x.k] = v; x.e.textContent = v === x.b ? x.full : v.toLocaleString('en-US', {minimumFractionDigits: x.d, maximumFractionDigits: x.d}) + x.s; }
+function turn(now){
+  live = live.filter(function(x){
+    if(!x.e.isConnected) return false;
+    var p = Math.max(0, Math.min(1, (now - x.t) / x.ms)), f = Math.pow(10, x.d), q = 1 - Math.pow(1 - Math.pow(p, 1.7), 3.4); // pulls away, then settles
+    put1(x, p === 1 ? x.b : Math.round((x.a + (x.b - x.a) * q) * f) / f);
+    if(p === 1) x.e.style.minWidth = '';
+    return p < 1;
+  });
+  gearOn = live.length ? requestAnimationFrame(turn) : 0;
 }
 function watch(){
   var e = $('#end'); if(!e || !('IntersectionObserver' in window)) return;
@@ -670,7 +721,7 @@ function navigate(){
   closeSheet(true);
   var c = parse(), key = c.path + qs(c.q), back = isBack, st = history.state; isBack = false;
   if(back) depth = (st && st.d) || 0; else { if(step) depth++; history.replaceState({d: depth}, ''); }
-  step = clicked = false;
+  step = clicked = false; quiet = back;
   draw();
   var s = back && pos[key];
   if(s){ while($('#recs') && LIST.n < s.n && LIST.n < LIST.idx.length) more(); window.scrollTo(0, s.y); } else window.scrollTo(0, 0);
