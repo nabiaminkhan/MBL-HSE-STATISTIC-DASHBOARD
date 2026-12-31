@@ -517,6 +517,16 @@ body.viewer-mode .gp-card-btns{display:none!important;}
 }
 .hse-filters input:focus,.hse-filters select:focus{border-color:var(--accent-cyan);box-shadow:0 0 12px rgba(var(--accent-rgb),0.2);outline:none}
 .hse-filters select option{background:#003d33;color:#fff}
+/* Phones: two number boxes and two filters per row, so nothing is cut off */
+@media (max-width:700px){
+  .chart-grid,.charts-grid{grid-template-columns:minmax(0,1fr) !important}
+  .chart-grid > *,.charts-grid > *{grid-column:1/-1 !important;min-width:0}
+  .hse-kpi-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+  .hse-kpi-grid .hse-kpi:first-child{grid-column:1/-1}
+  .hse-filters{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+  .hse-filters input{grid-column:1/-1}
+  .hse-filters input,.hse-filters select{min-width:0;width:100%}
+}
 
 #hse-filterChips{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 14px}
 .hse-chip{font-size:10px;font-weight:700;padding:4px 10px;border-radius:99px;display:inline-flex;align-items:center;gap:4px;cursor:pointer}
