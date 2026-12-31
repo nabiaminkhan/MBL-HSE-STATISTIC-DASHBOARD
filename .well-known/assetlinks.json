@@ -1,0 +1,14 @@
+[
+  {
+    "relation": [
+      "delegate_permission/common.handle_all_urls"
+    ],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "app.vercel.mbl_hse_statistic_dashboard.twa",
+      "sha256_cert_fingerprints": [
+        "E6:89:D4:AF:B6:BC:6C:30:E8:83:1C:4B:63:EC:A5:7C:A6:EB:F0:94:FA:4A:18:85:91:9F:F3:58:2B:A2:A1:63"
+      ]
+    }
+  }
+]
