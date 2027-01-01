@@ -3996,6 +3996,7 @@ window.mblThemeMeta = function(k){
           <div class="header-subtitle" id="headerSubtitle">MBL HSE Management System</div>
         </div>
       </div>
+      <button type="button" class="mx-search" onclick="mblSearch()" title="Search everything (Ctrl K)" aria-label="Search everything"><i class="fas fa-search" aria-hidden="true"></i><span>Search<em> everything</em></span><kbd>Ctrl K</kbd></button>
       <div class="header-right">
 
         <span id="rolePill" class="role-pill"></span>
@@ -4006,6 +4007,7 @@ window.mblThemeMeta = function(k){
         <button class="header-btn admin-only" onclick="mblTriggerImportBackup()" title="Import backup to sync data (admin only)" style="background:rgba(0,188,212,0.12);border-color:rgba(0,188,212,0.3);color:#4dd0e1"><i class="fas fa-upload"></i> <span class="btn-txt">Import</span></button>
         <button class="header-btn" onclick="showPeriodExportPicker('weekly')" title="Select week(s) to export (Sat–Fri)" style="background:rgba(102,187,106,0.15);border-color:rgba(102,187,106,0.35);color:#a5d6a7"><i class="fas fa-calendar-week"></i> <span class="btn-txt">Weekly Report</span></button>
         <button class="header-btn" onclick="showPeriodExportPicker('monthly')" title="Select month(s) to export" style="background:rgba(171,71,188,0.15);border-color:rgba(171,71,188,0.35);color:#ce93d8"><i class="fas fa-calendar-alt"></i> <span class="btn-txt">Monthly Report</span></button>
+        <button class="header-btn" id="mblTvBtn" onclick="mblMeeting()" title="Meeting mode: full screen with large numbers" aria-label="Meeting mode"><i class="fas fa-tv"></i> <span class="btn-txt">Meeting</span></button>
         <button class="header-btn btn-accent" onclick="showExportFormatChoice('dashboard')"><i class="fas fa-file-export"></i> <span class="btn-txt">Export</span></button>
 
         <button class="header-btn" id="adminLoginBtn" onclick="openAdminLoginModal()" title="Admin login" style="background:rgba(0,188,212,0.18);border-color:rgba(0,188,212,0.4);color:#4dd0e1"><i class="fas fa-user-shield"></i> <span class="btn-txt">Admin Login</span></button>
@@ -4253,6 +4255,7 @@ FILE_MAP["drills"] = "HSE_Drills_and_Campaigns_Tracker_FY2026.xlsx";
 <script>
 // ===== DASHBOARD JS =====
 // ===== STATE =====
+CATEGORIES.unshift({"key": "building_view", "label": "BUILDING VIEW", "icon": "fa-city", "color": "#26a69a", "sub": ["building_view"]});
 let currentCategory = 'overview';
 let currentSubKey = null;
 let currentFilters = {};
@@ -4291,6 +4294,8 @@ function buildSidebar(){
       totalRows = 0;
     } else if(cat.key === "hse_records"){
       totalRows = (typeof window.mblRecordsCount === "function") ? window.mblRecordsCount() : 0;
+    } else if(cat.key === "building_view"){
+      totalRows = MBL_MH_BLD.length;
     } else if(cat.key === "org_chart"){
       totalRows = (typeof window.mblOrgCount === "function") ? window.mblOrgCount() : 0;
     } else if(cat.key === "hse_overtime"){
@@ -4394,6 +4399,11 @@ function navigateToCore(key){
     document.getElementById('headerTitle').textContent = 'HSE TEAM RECORDS';
     document.getElementById('headerSubtitle').textContent = 'Team details · Rental overtime · Weekly roster · PTW calendar · Export PDF, Word, Excel & PowerPoint';
     if(typeof renderHseRecordsPage === 'function') renderHseRecordsPage();
+  } else if(key === 'building_view'){
+    Object.values(charts).forEach(c => c.destroy && c.destroy()); charts = {};
+    document.getElementById('headerTitle').textContent = 'BUILDING VIEW';
+    document.getElementById('headerSubtitle').textContent = 'All registers';
+    if(typeof renderBuildingViewPage === 'function') renderBuildingViewPage();
   } else if(key === 'org_chart'){
     Object.values(charts).forEach(c => c.destroy && c.destroy()); charts = {};
     document.getElementById('headerTitle').textContent = 'ORGANIZATION CHART';
@@ -4757,12 +4767,13 @@ function renderHeatmap(id, rowLabels, colLabels, matrix, unitLabel){
       var alpha = v === 0 ? 0 : (0.12 + ratio * 0.78);
       var bg = v === 0 ? 'var(--heat-empty)' : 'rgba(var(--accent-rgb),' + alpha.toFixed(3) + ')';
       var strong = ratio > 0.55 ? ' heat-strong' : '';
-      h += '<div class="heat-cell' + strong + '" style="background:' + bg + ';" title="' + escHtml(rl) + ' &middot; ' + escHtml(cl) + ': ' + v + ' ' + escHtml(unitLabel||'') + '">' + (v ? v : '') + '</div>';
+      h += '<div class="heat-cell' + strong + '" style="background:' + bg + ';" title="' + escHtml(rl) + ' &middot; ' + escHtml(cl) + ': ' + v + ' ' + escHtml(unitLabel||'') + '"' + (v ? ' data-r="' + escHtml(rl) + '" data-c="' + escHtml(cl) + '" role="button" tabindex="0"' : '') + '>' + (v ? v : '') + '</div>';
     });
   });
   h += '</div>';
   h += '<div class="heat-legend"><span>Low</span><span class="heat-legend-bar"></span><span>High (' + max + ')</span></div>';
   host.innerHTML = h;
+  if(window.mblHeatWire) mblHeatWire(host);
 }
 
 
@@ -4882,7 +4893,7 @@ function mblApplyChartTheme(){
     Chart.defaults.font.family = "'Inter','Segoe UI',system-ui,sans-serif";
     var tt = Chart.defaults.plugins.tooltip;
     tt.backgroundColor = meta.light ? '#ffffff' : '#141414';
-    tt.titleColor = meta.text; tt.bodyColor = meta.text2;
+    tt.titleColor = meta.text; tt.bodyColor = meta.text2; tt.footerColor = meta.text2; tt.footerFont = {size:11, weight:"500"};
     tt.borderColor = meta.light ? 'rgba(15,23,42,0.12)' : 'rgba(255,255,255,0.14)'; tt.borderWidth = 1;
     tt.cornerRadius = 8; tt.padding = 10;
     if(!window.__mblChartThemePlugin){
@@ -4969,7 +4980,9 @@ function makeChart(id, type, data, options){
       if(_prev) _prev.destroy();
     }
   }catch(e){}
+  if(window.mblDrillTip) mblDrillTip(id, mergedOpts);
   const ch = new Chart(ctx, {type, data, options: mergedOpts});
+  if(window.mblDrillWire) mblDrillWire(ch);
   charts[id] = ch;
   return ch;
 }
@@ -14611,6 +14624,8 @@ function buildClinicCharts(rows){
   bar('cc_clinic_company', clinicCountBy('Company'));
   bar('cc_clinic_nurse', clinicCountBy('Reporting Nurse'));
   bar('cc_clinic_loc', clinicCountBy('Location / Area'));
+  // mblClinicWire: each chart opens the visits it counted
+  if(window.mblDrillWire) ['visit','company','nurse','loc'].forEach(function(k){ var c = charts['cc_clinic_' + k]; if(c && c.canvas){ mblDrillWire(c); c.$rows = rows || []; } });
 }
 window.buildClinicCharts = buildClinicCharts;
 window.mblClinicThemePalette = mblClinicThemePalette;
@@ -19405,5 +19420,697 @@ body[data-theme] .rec-week input{background:var(--t-input-bg);border-color:var(-
 </script>
 
 <!-- HSE RECORDS END -->
+<!-- EXPLORE START: records window, clickable charts, search, building view, meeting mode -->
+<style>
+/* windows */
+.mx-back{position:fixed;inset:0;z-index:10020;display:flex;align-items:center;justify-content:center;padding:20px;background:rgba(var(--sh),.5);font-family:var(--t-nav-font,'Inter',sans-serif);animation:mxIn .18s ease both;}
+.mx-back.top{align-items:flex-start;padding-top:min(11vh,110px);}
+@keyframes mxIn{from{opacity:0}to{opacity:1}}
+.mx-win{display:flex;flex-direction:column;width:min(1240px,100%);max-height:92vh;max-height:92dvh;overflow:hidden;border:1px solid var(--gb);border-radius:24px;background:var(--t-canvas);color:var(--t-text);box-shadow:0 30px 70px -20px rgba(var(--sh),.6);}
+body[data-theme="command"] .mx-win{background:#1b1e20;}
+body[data-theme="dashgreen"] .mx-win{background:var(--t-surface-2);}
+.mx-win.slim{width:min(760px,100%);max-height:76vh;max-height:76dvh;}
+.mx-head{display:flex;align-items:center;gap:14px;padding:16px 16px 16px 22px;color:#fff;background:radial-gradient(60% 200% at 100% 0,color-mix(in srgb,var(--mint) 22%,transparent),transparent 100%),linear-gradient(100deg,var(--top),var(--top3));}
+.mx-ic{flex:none;width:44px;height:44px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:17px;color:var(--top-a);background:rgba(255,255,255,.12);box-shadow:0 0 0 1px rgba(255,255,255,.2);}
+.mx-tt{min-width:0;flex:1;}
+.mx-tt h2{margin:0;font-size:19px;line-height:1.25;font-weight:650;color:#fff;overflow-wrap:anywhere;}
+.mx-tt p{margin:3px 0 0;font-size:13.5px;line-height:1.35;color:var(--top-t2);}
+.mx-n{flex:none;text-align:right;font-family:BarlowNum,'Inter',sans-serif;font-size:38px;font-weight:700;line-height:1;font-variant-numeric:tabular-nums;color:#fff;}
+.mx-x{flex:none;width:44px;height:44px;border:0;border-radius:50%;background:transparent;color:#fff;font-size:17px;cursor:pointer;}
+.mx-x:hover{background:rgba(255,255,255,.16);}
+.mx-bar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;padding:14px 18px;}
+.mx-bar input{flex:1 1 240px;min-width:0;height:42px;padding:0 14px;border-radius:12px;border:1px solid var(--t-input-border);background:var(--t-input-bg);color:var(--t-text);font-family:inherit;font-weight:500;font-size:14px;line-height:1;}
+.mx-bar input::placeholder{color:var(--t-text-2);opacity:1;}
+.mx-btn{display:inline-flex;align-items:center;gap:8px;height:42px;padding:0 16px;border-radius:12px;border:1px solid var(--t-input-border);background:var(--t-input-bg);color:var(--t-text);font-family:inherit;font-weight:600;font-size:13.5px;line-height:1;cursor:pointer;}
+.mx-btn:hover{border-color:var(--ink);}
+.mx-btn i{color:var(--ink);}
+.mx-body{overflow:auto;overscroll-behavior:contain;flex:1;min-height:120px;border-top:1px solid var(--t-border);}
+.mx-tb{width:100%;border-collapse:separate;border-spacing:0;font-size:13.5px;}
+.mx-tb th{position:sticky;top:0;z-index:1;padding:11px 12px;text-align:left;font-weight:600;font-size:13px;white-space:nowrap;color:#fff;background:linear-gradient(var(--top-m),var(--top3));}
+.mx-tb td{padding:11px 12px;vertical-align:top;line-height:1.4;color:var(--t-text);border-bottom:1px solid var(--t-border);overflow-wrap:anywhere;}
+.mx-tb td.nw{white-space:nowrap;}
+.mx-tb th.num,.mx-tb td.num{text-align:right;font-variant-numeric:tabular-nums;}
+.mx-tb tr.r{cursor:pointer;}
+.mx-tb tr.r:hover td,.mx-tb tr.r.on td{background:var(--t-row-hover);}
+.mx-tb th.go,.mx-tb td.go{width:44px;padding:5px 4px 5px 10px;}
+.mx-go{width:34px;height:34px;border:0;border-radius:50%;background:transparent;color:var(--ink);font-size:12px;cursor:pointer;}
+.mx-go i{transition:transform .18s ease;}
+.mx-tb tr.on .mx-go i{transform:rotate(90deg);}
+.mx-tb tr.d td{padding:0;background:transparent;}
+.mx-facts{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(220px,100%),1fr));gap:14px 26px;margin:0;padding:18px 22px 22px 56px;}
+.mx-facts div.w{grid-column:1/-1;max-width:95ch;}
+.mx-facts dt{font-size:12.5px;color:var(--t-text-2);}
+.mx-facts dd{margin:2px 0 0;font-size:14.5px;line-height:1.5;font-weight:600;color:var(--t-text);overflow-wrap:anywhere;white-space:pre-line;}
+.mx-facts .w dd{font-weight:500;}
+.mx-facts a{color:var(--ink);}
+.mx-more{display:flex;align-items:center;justify-content:center;gap:14px;padding:16px;font-size:13.5px;color:var(--t-text-2);}
+.mx-none{padding:44px 24px;text-align:center;font-size:15px;line-height:1.5;color:var(--t-text-2);}
+.mx-back :focus-visible,.mx-search:focus-visible,.bv-tab:focus-visible,.heat-cell[data-r]:focus-visible,.bv-t button:focus-visible{outline:2px solid var(--ink) !important;outline-offset:2px;}
+.mx-head :focus-visible,.mx-q button:focus-visible{outline-color:#fff !important;}
+.mx-back .mx-q input:focus-visible,.mx-win:focus{outline:0 !important;box-shadow:none !important;}
+.mx-q input::-webkit-search-cancel-button{display:none;}
+@media (max-width:900px){
+  .mx-back{padding:0;align-items:stretch;} .mx-back.top{padding-top:0;}
+  .mx-win,.mx-win.slim{width:100%;max-height:none;height:100dvh;border-radius:0;border:0;}
+  .mx-head{padding:12px 8px 12px 16px;gap:10px;} .mx-ic{display:none;} .mx-tt h2{font-size:17px;} .mx-n{font-size:30px;}
+  .mx-bar{padding:12px 14px;} .mx-bar input{font-size:16px;height:44px;} .mx-btn{height:44px;}
+  .mx-tb thead{display:none;} .mx-tb,.mx-tb tbody{display:block;}
+  .mx-tb tr.r{display:grid;grid-template-columns:minmax(0,1fr) 44px;padding:12px 6px 12px 16px;border-bottom:1px solid var(--t-border);}
+  .mx-tb tr.r td{grid-column:1;display:block;padding:0 0 3px;border:0;white-space:normal !important;text-align:left;background:transparent !important;}
+  .mx-tb tr.r td:nth-child(n+7){display:none;}
+  .mx-tb tr.r td::before{content:attr(data-h) ": ";color:var(--t-text-2);}
+  .mx-tb tr.r td.go{grid-column:2;grid-row:1/span 4;width:auto;align-self:center;} .mx-tb tr.r td.go::before{content:none;} .mx-go{width:44px;height:44px;}
+  .mx-tb tr.d,.mx-tb tr.d td{display:block;} .mx-facts{padding:16px;}
+}
+
+/* charts that open their records */
+.heat-cell[data-r]{cursor:pointer;}
+.heat-cell[data-r]:hover{box-shadow:inset 0 0 0 2px var(--ink);}
+
+/* search in the header */
+.mx-search{display:flex;align-items:center;gap:10px;flex:0 1000 270px;min-width:44px;height:38px;padding:0 9px 0 14px;overflow:hidden;container-type:inline-size;border-radius:999px;border:1px solid rgba(255,255,255,.22);background:rgba(255,255,255,.1);color:#fff;font-family:inherit;font-weight:500;font-size:13.5px;line-height:1;cursor:pointer;transition:background-color .18s ease;}
+.mx-search:hover{background:rgba(255,255,255,.18);}
+.mx-search span{flex:1;min-width:0;text-align:left;white-space:nowrap;overflow:hidden;color:var(--top-t2);}
+.mx-search kbd{flex:none;padding:4px 7px;border-radius:7px;font-family:inherit;font-weight:600;font-size:11px;line-height:1;color:var(--top-t2);background:rgba(255,255,255,.1);}
+@container (max-width:200px){.mx-search em,.mx-search kbd{display:none;}}
+@container (max-width:64px){.mx-search span{display:none;}}
+.mx-search em{font-style:normal;}
+@media (min-width:1025px){
+  body[data-theme] .header .header-left{flex:1 0 auto;min-width:0;}
+  body[data-theme] .header .header-subtitle{width:0;min-width:100%;}
+  body .header .header-right{flex:0 1 auto;}
+  .mx-search{margin-left:18px;}
+}
+/* an admin has five more buttons: icons only until they fit with their names */
+@media (min-width:1600px) and (max-width:1919px){
+  body:not(.viewer-mode) .header-btn:not(.btn-accent):not(.btn-save) .btn-txt{display:none;}
+  body:not(.viewer-mode) .header-btn.admin-only:not(.btn-save):not(:has(.btn-txt)){font-size:0 !important;gap:0;min-width:36px;padding:8px 10px;}
+  body:not(.viewer-mode) .header-btn.admin-only:not(.btn-save):not(:has(.btn-txt)) i{font-size:13px;}
+}
+@media (min-width:1920px) and (max-width:2047px){body:not(.viewer-mode) #mblTvBtn .btn-txt{display:none;}}
+@media (min-width:1025px) and (max-width:1439px){body:not(.viewer-mode) .header .data-freshness{display:none;}}
+@media (max-width:1024px){.mx-search{flex:0 0 44px;height:44px;padding:0;justify-content:center;} .mx-search span,.mx-search kbd{display:none;}}
+.mx-q{display:flex;align-items:center;gap:12px;padding:10px 10px 10px 22px;color:#fff;background:radial-gradient(60% 200% at 100% 0,color-mix(in srgb,var(--mint) 22%,transparent),transparent 100%),linear-gradient(100deg,var(--top),var(--top3));}
+.mx-q i{font-size:17px;color:var(--top-a);}
+.mx-q input{flex:1;min-width:0;height:48px;border:0;outline:0 !important;background:transparent;color:#fff;font-family:inherit;font-weight:500;font-size:17px;line-height:1;}
+.mx-q input::placeholder{color:var(--top-t2);opacity:1;}
+.mx-res{overflow:auto;overscroll-behavior:contain;padding:8px 12px 14px;}
+.mx-g{display:flex;align-items:center;gap:10px;padding:14px 8px 6px;font-size:14px;font-weight:650;color:var(--t-text);}
+.mx-g i{width:18px;text-align:center;color:var(--ink);}
+.mx-g button{margin-left:auto;padding:8px 10px;border:0;border-radius:8px;background:none;color:var(--ink);font-family:inherit;font-weight:600;font-size:13px;line-height:1;cursor:pointer;}
+.mx-g button:hover{text-decoration:underline;}
+.mx-it{display:block;width:100%;padding:10px 14px;margin:4px 0;text-align:left;border:1px solid var(--gb);border-radius:14px;background:var(--glass);color:var(--t-text);font-family:inherit;cursor:pointer;}
+.mx-it b{display:block;font-size:14.5px;font-weight:600;line-height:1.35;overflow-wrap:anywhere;}
+.mx-it span{display:block;margin-top:2px;font-size:13px;line-height:1.4;color:var(--t-text-2);}
+.mx-it.on,.mx-it:hover{border-color:var(--ink);box-shadow:inset 0 0 0 1px var(--ink);}
+.mx-it mark{padding:0 1px;border-radius:3px;background:color-mix(in srgb,var(--hi2) 38%,transparent);color:inherit;}
+.mx-pages{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:0 8px;}
+
+/* building view */
+.bv-top{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:16px;}
+.bv-tabs{display:flex;flex-wrap:wrap;gap:8px;flex:1 1 auto;}
+.bv-tab{height:42px;padding:0 18px;border-radius:999px;border:1px solid var(--gb);background:var(--glass);box-shadow:var(--lift);color:var(--t-text);font-family:inherit;font-weight:600;font-size:14px;line-height:1;cursor:pointer;}
+.bv-tab:hover{border-color:var(--ink);}
+.bv-tab[aria-pressed="true"]{background:var(--gold);color:var(--on-np);border-color:transparent;box-shadow:var(--gold-sh);}
+.bv-top label{display:flex;align-items:center;gap:8px;font-size:13.5px;color:var(--canvas-t2);}
+.bv-top select{height:42px;padding:0 12px;border-radius:12px;border:1px solid var(--t-input-border);background:var(--t-input-bg);color:var(--t-text);font-family:inherit;font-weight:600;font-size:14px;line-height:1;}
+.bv-t{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums;}
+.bv-t th,.bv-t td{padding:13px 12px;text-align:right;font-size:14.5px;color:var(--t-text);border-bottom:1px solid var(--t-border);white-space:nowrap;}
+.bv-t thead th{font-size:13px;font-weight:600;color:var(--t-text-2);white-space:normal;vertical-align:bottom;}
+.bv-t tr>:first-child{text-align:left;}
+.bv-t tbody th{font-weight:650;}
+.bv-t tbody th button{padding:6px 0;border:0;background:none;color:var(--ink);font-family:inherit;font-weight:650;font-size:15px;line-height:1.2;cursor:pointer;text-decoration:underline;text-decoration-color:color-mix(in srgb,var(--ink) 35%,transparent);text-underline-offset:4px;}
+.bv-t tbody th button:hover{text-decoration-color:currentColor;}
+.bv-t td button{min-width:44px;padding:8px 0;border:0;background:none;color:inherit;font-family:inherit;font-weight:600;font-size:15px;line-height:1;font-variant-numeric:tabular-nums;text-align:right;cursor:pointer;}
+.bv-t td button:hover{color:var(--ink);text-decoration:underline;text-underline-offset:4px;}
+.bv-t .hot button{color:var(--p-neg);}
+.bv-t tr.tot>*{font-weight:700;border-bottom:0;}
+.bv-t tr.oth>*{color:var(--t-text-2);}
+.bv-note{margin:12px 0 0;font-size:13px;line-height:1.5;color:var(--t-text-2);}
+.bv-team{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:10px;}
+.bv-team div{padding:12px 14px;border-radius:14px;border:1px solid var(--t-border);}
+.bv-team b{display:block;font-size:14.5px;color:var(--t-text);} .bv-team span{font-size:13px;color:var(--t-text-2);}
+.chart-grid > .bv-wide{grid-column:1/-1;}
+
+/* meeting mode */
+.tv{position:fixed;inset:0;z-index:10015;display:flex;flex-direction:column;overflow:hidden;color:var(--t-text);font-family:var(--t-nav-font,'Inter',sans-serif);--u:min(1vw,1.78vh);font-size:calc(var(--u)*1.5);
+  background:radial-gradient(46% 52% at 100% 12%,var(--l1),transparent 72%),radial-gradient(48% 56% at 12% 58%,var(--l2),transparent 72%),radial-gradient(44% 46% at 88% 100%,var(--l3),transparent 72%),var(--t-canvas);}
+.tv-head{flex:none;display:flex;align-items:center;gap:calc(var(--u)*1.8);padding:calc(var(--u)*1) calc(var(--u)*2.2);color:#fff;background:radial-gradient(34% 190% at 100% 0,color-mix(in srgb,var(--mint) 20%,transparent),transparent 100%),linear-gradient(100deg,var(--top),var(--top3));}
+.tv-head img{height:calc(var(--u)*4.4);width:auto;}
+.tv-head h1{margin:0;flex:1;font-size:calc(var(--u)*2.7);font-weight:650;letter-spacing:-.01em;color:#fff;}
+.tv-clock{text-align:right;line-height:1.15;} .tv-clock b{display:block;font-family:BarlowNum,'Inter',sans-serif;font-size:calc(var(--u)*2.9);font-variant-numeric:tabular-nums;} .tv-clock span{font-size:calc(var(--u)*1.25);color:var(--top-t2);}
+.tv-body{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,36fr) minmax(0,64fr);gap:calc(var(--u)*1.5);padding:calc(var(--u)*1.7) calc(var(--u)*2.2) calc(var(--u)*.8);transition:opacity .35s ease;}
+.tv-body.out{opacity:0;}
+.tv-body>.tv-l{display:grid;grid-template-rows:minmax(0,1.2fr) minmax(0,1fr);}
+.tv-l,.tv-r{display:flex;flex-direction:column;gap:calc(var(--u)*1.3);min-height:0;min-width:0;}
+.tv-tot{min-height:0;display:flex;flex-direction:column;justify-content:center;padding:calc(var(--u)*2) calc(var(--u)*2.4);border-radius:calc(var(--u)*1.8);color:#fff;box-shadow:0 18px 38px -16px rgba(var(--sh),.55),inset 0 0 0 1px rgba(255,255,255,.08);
+  background:radial-gradient(46% 120% at 100% 20%,color-mix(in srgb,var(--mint) 20%,transparent),transparent 100%),radial-gradient(50% 110% at 8% 110%,color-mix(in srgb,var(--top-a) 15%,transparent),transparent 100%),linear-gradient(100deg,var(--top),var(--top3));}
+.tv-tot span{font-size:calc(var(--u)*1.9);color:var(--top-t2);}
+.tv-tot b{font-family:BarlowNum,'Inter',sans-serif;font-weight:700;font-size:calc(var(--u)*9);line-height:1.04;letter-spacing:-.02em;font-variant-numeric:tabular-nums;width:max-content;max-width:100%;background:linear-gradient(#fff 34%,var(--mint));-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;}
+.tv-tot em{font-style:normal;font-size:calc(var(--u)*1.45);color:var(--top-t2);}
+.tv-sts{display:grid;grid-template-columns:1fr 1fr;grid-template-rows:minmax(0,1fr) minmax(0,1fr);gap:calc(var(--u)*1.1);min-height:0;}
+.tv-st,.tv-c{border:1px solid var(--gb);border-radius:calc(var(--u)*1.5);background:var(--glass);box-shadow:var(--lift);}
+.tv-st{display:flex;flex-direction:column;justify-content:center;padding:calc(var(--u)*.9) calc(var(--u)*1.5);min-width:0;}
+.tv-st span{font-size:calc(var(--u)*1.42);line-height:1.25;color:var(--t-text-2);}
+.tv-st b{font-family:BarlowNum,'Inter',sans-serif;font-weight:700;font-size:calc(var(--u)*4);line-height:1.1;font-variant-numeric:tabular-nums;color:var(--t-text);}
+.tv-st.bad b{color:var(--p-neg);} .tv-st.ok b{color:var(--p-pos);}
+.tv-c{flex:1;min-height:0;display:flex;flex-direction:column;padding:calc(var(--u)*1.3) calc(var(--u)*1.7);}
+.tv-c h2{margin:0 0 calc(var(--u)*.8);font-size:calc(var(--u)*1.65);font-weight:650;color:var(--t-text);}
+.tv-c .cv{position:relative;flex:1;min-height:0;}
+.tv-c .scr{flex:1;min-height:0;overflow:hidden;}
+.tv-c table{width:100%;height:100%;border-collapse:collapse;font-size:calc(var(--u)*1.6);font-variant-numeric:tabular-nums;}
+.tv-c.list table{height:auto;}
+.tv-c th,.tv-c td{padding:calc(var(--u)*.62) calc(var(--u)*.8);text-align:right;border-bottom:1px solid var(--t-border);color:var(--t-text);}
+.tv-c thead th{font-size:calc(var(--u)*1.35);font-weight:600;color:var(--t-text-2);}
+.tv-c tr>:first-child{text-align:left;font-weight:650;} .tv-c.list td,.tv-c.list th{text-align:left;}
+.tv-c td.bad{color:var(--p-neg);font-weight:700;}
+.tv-body.full{grid-template-columns:1fr;} .tv-body.full .tv-l{display:none;}
+.tv-foot{flex:none;display:flex;align-items:center;gap:calc(var(--u)*1);padding:calc(var(--u)*.5) calc(var(--u)*2.2) calc(var(--u)*1);font-size:max(13px,calc(var(--u)*1.2));color:var(--canvas-t2);}
+.tv-dots{display:flex;gap:6px;flex:1;justify-content:center;}
+.tv-dots button{width:34px;height:30px;padding:12px 0;border:0;background:none;cursor:pointer;} .tv-dots button i{display:block;height:6px;border-radius:3px;overflow:hidden;background:color-mix(in srgb,var(--canvas-t) 22%,transparent);}
+.tv-dots button i::after{content:"";display:block;height:100%;width:0;background:var(--gold);}
+.tv-dots .done i::after{width:100%;} .tv-dots .on i::after{width:100%;animation:tvGo var(--ms,15s) linear both;}
+.tv.hold .tv-dots .on i::after{animation:none;}
+@keyframes tvGo{from{width:0}to{width:100%}}
+.tv-b{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-width:44px;height:44px;padding:0 14px;border-radius:999px;border:1px solid var(--t-border-strong);background:var(--glass);color:var(--t-text);font-family:inherit;font-weight:600;font-size:14px;line-height:1;cursor:pointer;}
+.tv-b:hover{border-color:var(--ink);} .tv :focus-visible{outline:2px solid var(--ink);outline-offset:2px;}
+.tv.idle{cursor:none;} .tv.idle .tv-b{opacity:.35;}
+@media (max-width:900px){#mblTvBtn{display:none !important;}}
+@media (max-aspect-ratio:1/1){.tv{--u:min(1.5vw,1.5vh);} .tv-body{grid-template-columns:1fr;grid-template-rows:30fr 70fr;} .tv-body>.tv-l{grid-template:minmax(0,1fr)/1fr 1fr;} .tv-body.full{grid-template-rows:1fr;} .tv-body.full table,.tv-body.full thead th{font-size:calc(var(--u)*1.02);}}
+@media (prefers-reduced-motion:reduce){.mx-back{animation:none;} .tv-body{transition:none;} .tv-dots .on i::after{animation-timing-function:steps(1,end);} .mx-go i{transition:none;}}
+@media print{.mx-back,.tv{display:none !important;}}
+</style>
+<script>
+(function(){
+  'use strict';
+  var E = function(v){ return escHtml(v); }, S = function(v){ return String(v == null ? '' : v).trim(); };
+  var N = function(n){ return Math.round(Number(n) || 0).toLocaleString(); };
+  var flat = function(h){ return String(h).replace(/\s*\n\s*/g, ' ').trim(); };
+  function rowsOf(sk){ return (APP_DATA[sk] && APP_DATA[sk].rows) || []; }
+  function nice(k){ return k ? +k.slice(8, 10) + ' ' + IMP_MONTHS[+k.slice(5, 7) - 1] + ' ' + k.slice(0, 4) : ''; }
+  function plural(n, one, many){ return N(n) + ' ' + (n === 1 ? one : (many || one + 's')); }
+
+  /* ---------- the registers: names, the columns worth showing first, where to find the date ---------- */
+  var REG = {
+    violations:{one:'violation', name:'Violations', icon:'fa-exclamation-triangle', page:'violations', date:'ISSUING DATE', head:['VIOLATION CATEGORY'], ids:["RECIEVER's ID",'ISSUER ID'],
+      cols:[['ISSUING DATE','Date'],['VIOLATION CATEGORY','Category'],['COMPANY','Company'],['LOCATION / ZONE','Building'],['RECIEVER','Received by'],['ISSUER','Issued by'],['ACTION TAKEN','Action taken']]},
+    observations:{one:'observation', name:'Safety observations', icon:'fa-eye', page:'observations', date:'Timestamp', head:['Classification of Hazard'],
+      cols:[['Timestamp','Date'],['Type Of Observation','Type'],['Classification of Hazard','Hazard'],['Observation belongs to which company?','Company'],['Area/Building','Building'],['Observation Taken By','Taken by'],['Short Description of Observation','Description']]},
+    incidents:{one:'incident', name:'Incidents', icon:'fa-exclamation-circle', page:'incidents', date:'Event Date', head:['Incident Category'], ids:['Record ID'],
+      cols:[['Event Date','Date'],['Record ID','Record'],['Incident Category','Category'],['Building / Area','Building'],['Company','Company'],['Severity','Severity'],['Status','Status'],['Description / What Happened','What happened']]},
+    ptw:{one:'permit', name:'Permits', icon:'fa-file-signature', page:'ptw', date:'Request Date', head:['Permit Number'], ids:['Permit Number'],
+      cols:[['Request Date','Date'],['Permit Number','Permit'],['Type of Permit','Type'],['Building','Building'],['Company','Company'],['Shift','Shift'],['Status','Status'],['Description','Work']]},
+    equipment:{one:'equipment item', name:'Equipment', icon:'fa-truck', page:'equipment', date:'Critical Expiry Date', head:['Equipment Type'], ids:['Equipment Code','Plate No.','Plate/Serial No.','Iqama No.'],
+      cols:[['Equipment Code','Code'],['Equipment Type','Type'],['Company Name','Company'],['Operator Name','Operator'],['Plate No.','Plate'],['Compliance Status','Papers'],['Critical Expiry Date','First expiry']]},
+    training:{one:'training record', name:'Training', icon:'fa-graduation-cap', page:'training', date:'Date', head:['Employee Name'], ids:['ID/Iqama'],
+      cols:[['Date','Date'],['Employee Name','Name'],['ID/Iqama','ID / Iqama'],['Company','Company'],['Building/Area','Building'],['Area','Building'],['Training Topic','Topic'],['Training Hours','Hours']]},
+    induction:{one:'induction', name:'Inductions', icon:'fa-clipboard-check', page:'training', date:'Date', head:['Employee Name'], ids:['ID/Iqama'],
+      cols:[['Date','Date'],['Employee Name','Name'],['ID/Iqama','ID / Iqama'],['Company','Company'],['Position','Position'],['Nationality','Nationality']]},
+    hira:{one:'hazard', name:'HIRA items', icon:'fa-clipboard-list', page:'hira', head:['Hazard Description'],
+      cols:[['Item No.','No.'],['Activity / Phase','Activity'],['Hazard Description','Hazard'],['Pre-Mitigation\nRating','Before controls'],['Post-Mitigation\nRating','After controls'],['Responsible Person','Responsible']]},
+    drills:{one:'activity', many:'activities', name:'Drills and campaigns', icon:'fa-bullhorn', page:'drills', date:'Planned Date', head:['HSE Topic'],
+      cols:[['Planned Date','Planned'],['Category','Category'],['HSE Topic','Topic'],['Building','Building'],['Status','Status'],['Responsible Person','Responsible']]},
+    clinic:{one:'clinic visit', name:'Clinic visits', icon:'fa-clinic-medical', page:'clinic', date:'Timestamp', head:['Patient / Employee Name'], ids:['Employee ID'],
+      cols:[['Date','Date'],['Patient / Employee Name','Name'],['Company','Company'],['Location / Area','Building'],['Visit Type','Visit'],['Chief Complaint','Complaint'],['Reporting Nurse','Nurse']]},
+    manpower_daily:{one:'day', name:'Daily manpower', icon:'fa-users', page:'manpower', date:'Date', head:['Date'],
+      cols:[['Date','Date'],['Day','Day'],['Shin Young MP','Shin Young'],['Fangxin MP','Fangxin'],['Lear MP','Lear'],['Jvis MP','Jvis'],['Bentler MP','Bentler'],['Total MP','Total manpower'],['Total MH','Total manhours']]},
+    team:{one:'person', many:'people', name:'HSE team', icon:'fa-hard-hat', page:'hse_team', head:['Name'], ids:['Iqama No.'],
+      cols:[['Name','Name'],['Iqama No.','Iqama'],['Company','Company'],['Area / Location','Building'],['Shift','Shift'],['Status','Status']]}
+  };
+  function data(sk){
+    if(sk === 'team') return (typeof hseData !== 'undefined' && hseData.length) ? hseData : (typeof HSE_TEAM_ORIGINAL !== 'undefined' ? HSE_TEAM_ORIGINAL : []);
+    if(sk === 'equipment' && typeof mblRefreshEquipmentCompliance === 'function') return mblRefreshEquipmentCompliance(rowsOf(sk));
+    return rowsOf(sk);
+  }
+  function headers(sk, rows){
+    var h = APP_DATA[sk] && (APP_DATA[sk].headers || APP_DATA[sk].columns);
+    return (h && h.length ? h : Object.keys(rows[0] || {})).filter(function(c){ return c !== 'photoKey' && c !== '_idx' && c !== 'WhatsApp Link'; });
+  }
+  function dayKey(sk, r){ var c = REG[sk] && REG[sk].date; return c ? mblParseDateKey(r[c]) : ''; }
+  function show(v){ // dates read as dates, everything else as written
+    v = S(v);
+    if(/^\d{4}-\d{2}-\d{2}([ T]|$)/.test(v)){ var t = /[ T](\d{2}:\d{2})/.exec(v); return nice(v.slice(0, 10)) + (t && t[1] !== '00:00' ? ', ' + t[1] : ''); }
+    return v;
+  }
+
+  /* ---------- windows: focus stays inside, Esc closes the top one ---------- */
+  var stack = [];
+  function open(cls, label, onClose){
+    var b = document.createElement('div'), w = {el:b, back:document.activeElement, onClose:onClose};
+    b.className = cls; b.setAttribute('role', 'dialog'); b.setAttribute('aria-modal', 'true'); b.setAttribute('aria-label', label);
+    document.body.appendChild(b); stack.push(w);
+    b.addEventListener('mousedown', function(e){ if(e.target === b && cls.indexOf('mx-back') === 0) close(w); });
+    return w;
+  }
+  function close(w){
+    var i = stack.indexOf(w); if(i < 0) return;
+    stack.splice(i, 1); w.el.remove(); if(w.onClose) w.onClose();
+    try{ if(w.back && w.back.isConnected) w.back.focus({preventScroll:true}); }catch(e){}
+  }
+  document.addEventListener('keydown', function(e){
+    var w = stack[stack.length - 1];
+    if(!w){
+      if((e.ctrlKey || e.metaKey) && !e.altKey && String(e.key).toLowerCase() === 'k' && inside()){ e.preventDefault(); openSearch(); }
+      return;
+    }
+    if(e.key === 'Escape'){ e.preventDefault(); e.stopPropagation(); close(w); return; }
+    if(w.key && w.key(e)) return;
+    if(e.key !== 'Tab') return;
+    var f = [].filter.call(w.el.querySelectorAll('button,input,select,a[href]'), function(x){ return !x.disabled && x.offsetParent !== null; });
+    if(!f.length) return;
+    var at = f.indexOf(document.activeElement);
+    if(e.shiftKey ? at <= 0 : (at === f.length - 1 || at < 0)){ e.preventDefault(); f[e.shiftKey ? f.length - 1 : 0].focus(); }
+  }, true);
+  // not while the welcome or sign-in screen is up
+  function inside(){ return ['welcomeOverlay','loginOverlay'].every(function(id){ var x = document.getElementById(id); return !x || getComputedStyle(x).display === 'none' || x.classList.contains('fade-out'); }); }
+
+  /* ---------- the records window ---------- */
+  var NUMERIC = / (MP|MH)$|Hours$|^Total M/;
+  function facts(sk, r){
+    return '<dl class="mx-facts">' + headers(sk, [r]).map(function(h){
+      var v = S(r[h]), t; if(!v || v === '-' || /^nan$/i.test(v)) return '';
+      if(/^https?:\/\//i.test(v)) t = v.split(/\s*,\s*(?=https?:)/).map(function(u, i, a){ return '<a href="' + E(u) + '" target="_blank" rel="noopener noreferrer">Open' + (a.length > 1 ? ' ' + (i + 1) : '') + '</a>'; }).join(' &nbsp; ');
+      else t = E(show(v));
+      return '<div' + (v.length > 90 && !/^https?:/i.test(v) ? ' class="w"' : '') + '><dt>' + E(mblNiceLabel(flat(h)).replace(/RECIEVER|Reciever/g, 'Receiver').replace(/Reciver/g, 'Receiver')) + '</dt><dd>' + t + '</dd></div>';
+    }).join('') + '</dl>';
+  }
+  /* o: {sk, title, sub, rows, cols?, open? (first record already opened)} */
+  function records(o){
+    var reg = REG[o.sk], all = (o.rows || []).slice(), hs = headers(o.sk, all), shown = 100, list;
+    if(reg.date) all.sort(function(a, b){ var x = dayKey(o.sk, a), y = dayKey(o.sk, b); return x === y ? 0 : (x < y ? 1 : -1); });
+    if(o.sk === 'equipment') all.reverse();
+    var have = function(c){ return all.length && Object.prototype.hasOwnProperty.call(all[0], c[0]); };
+    var cols = (o.cols || reg.cols).filter(have);
+    var w = open('mx-back', o.title);
+    w.el.innerHTML = '<div class="mx-win" tabindex="-1"><div class="mx-head"><div class="mx-ic"><i class="fas ' + reg.icon + '" aria-hidden="true"></i></div><div class="mx-tt"><h2>' + E(o.title) + '</h2><p>' + E(o.sub || reg.name) + '</p></div>' +
+      '<div class="mx-n" aria-live="polite"></div><button type="button" class="mx-x" aria-label="Close" title="Close"><i class="fas fa-times" aria-hidden="true"></i></button></div>' +
+      '<div class="mx-bar"><input type="search" placeholder="Search in these records" aria-label="Search in these records">' +
+      '<button type="button" class="mx-btn" data-a="xls"><i class="fas fa-file-excel" aria-hidden="true"></i>Save as Excel</button><button type="button" class="mx-btn" data-a="page"><i class="fas fa-arrow-right" aria-hidden="true"></i>Go to the page</button></div><div class="mx-body"></div></div>';
+    var body = w.el.querySelector('.mx-body'), inp = w.el.querySelector('input');
+    if(all.length < 2) inp.style.display = 'none';
+    function draw(first){
+      var q = inp.value.toLowerCase().split(/\s+/).filter(Boolean);
+      list = q.length ? all.filter(function(r){ var s = hs.map(function(h){ return S(r[h]); }).join(' | ').toLowerCase(); return q.every(function(t){ return s.indexOf(t) >= 0; }); }) : all;
+      w.el.querySelector('.mx-n').innerHTML = '<span aria-label="' + plural(list.length, reg.one, reg.many) + '">' + N(list.length) + '</span>';
+      if(!list.length){ body.innerHTML = '<div class="mx-none">' + (q.length ? 'No record here matches "' + E(inp.value) + '".' : 'There are no records here for this choice.') + '</div>'; return; }
+      body.innerHTML = '<table class="mx-tb"><thead><tr><th class="go"><span style="position:absolute;clip-path:inset(50%)">Open</span></th>' + cols.map(function(c){ return '<th scope="col"' + (NUMERIC.test(c[0]) ? ' class="num"' : '') + '>' + E(c[1]) + '</th>'; }).join('') + '</tr></thead><tbody>' +
+        list.slice(0, shown).map(function(r, i){
+          return '<tr class="r" data-i="' + i + '"><td class="go"><button type="button" class="mx-go" aria-expanded="false" aria-label="Show the full record"><i class="fas fa-chevron-right" aria-hidden="true"></i></button></td>' + cols.map(function(c){
+            var v = show(r[c[0]]), cut = v.length > 110 ? v.slice(0, 105).replace(/\s+\S*$/, '') + '…' : v;
+            if(NUMERIC.test(c[0]) && v !== '' && !isNaN(v)) cut = Number(v).toLocaleString();
+            return '<td data-h="' + E(c[1]) + '" class="' + (NUMERIC.test(c[0]) ? 'num' : (v.length < 19 ? 'nw' : '')) + '">' + (E(cut) || '<span aria-label="not given">–</span>') + '</td>'; }).join('') + '</tr>';
+        }).join('') + '</tbody></table>' + (list.length > shown ? '<div class="mx-more">Showing ' + N(shown) + ' of ' + N(list.length) + '<button type="button" class="mx-btn" data-a="more">Show 200 more</button></div>' : '');
+      if(first && (o.open || all.length === 1)) toggle(body.querySelector('tr.r'));
+    }
+    function toggle(tr){
+      if(!tr) return;
+      var on = tr.classList.toggle('on'), n = tr.nextElementSibling; tr.querySelector('.mx-go').setAttribute('aria-expanded', on);
+      if(!on){ if(n && n.className === 'd') n.remove(); return; }
+      n = document.createElement('tr'); n.className = 'd';
+      n.innerHTML = '<td colspan="' + (cols.length + 1) + '">' + facts(o.sk, list[+tr.dataset.i]) + '</td>'; tr.after(n);
+    }
+    var wait; inp.addEventListener('input', function(){ clearTimeout(wait); wait = setTimeout(function(){ shown = 100; draw(); }, 140); });
+    w.el.addEventListener('click', function(e){
+      if(e.target.closest('.mx-x')) return close(w);
+      var a = e.target.closest('[data-a]'), tr = e.target.closest('tr.r');
+      if(a){
+        if(a.dataset.a === 'more'){ var y = body.scrollTop; shown += 200; draw(); body.scrollTop = y; }
+        if(a.dataset.a === 'page'){ stack.slice().forEach(close); navigateTo(reg.page); }
+        if(a.dataset.a === 'xls') excel(o, list, hs);
+      } else if(tr && !String(window.getSelection())) toggle(tr);
+    });
+    draw(true); if(all.length < 2) w.el.querySelector('.mx-n').style.display = 'none'; w.el.querySelector('.mx-win').focus({preventScroll:true});
+    return w;
+  }
+  function excel(o, rows, hs){
+    if(typeof XLSX === 'undefined'){ showToast('The Excel part is still loading. Try again in a moment.', 'error'); return; }
+    var ws = XLSX.utils.aoa_to_sheet([hs.map(flat)].concat(rows.map(function(r){ return hs.map(function(h){ var v = S(r[h]); return /^\d{4}-\d{2}-\d{2} 00:00:00$/.test(v) ? v.slice(0, 10) : v; }); })));
+    ws['!cols'] = hs.map(function(h){ return {wch: Math.min(48, Math.max(flat(h).length, rows.slice(0, 60).reduce(function(m, r){ return Math.max(m, S(r[h]).length); }, 0)) + 2)}; });
+    var wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, 'Records');
+    XLSX.writeFile(wb, 'MBL_HSE_' + (REG[o.sk].name + '_' + o.title).replace(/[^\w]+/g, '_').replace(/^_|_$/g, '').slice(0, 70) + '.xlsx');
+  }
+  window.mblRecords = records;
+
+  /* ---------- charts: what each bar, slice or point stands for ----------
+     pick(rows, label, dataset label, index) gives exactly the rows that were counted. */
+  var col = function(c){ return function(r){ return flat(S(r[c])); }; };
+  function by(sk, f){ if(typeof f === 'string') f = col(f); return {sk:sk, pick:function(rows, l){ return rows.filter(function(r){ var v = f(r); return Array.isArray(v) ? v.indexOf(l) >= 0 : v === l; }); }}; }
+  var tokens = function(c){ return function(r){ return S(r[c]).split(',').map(S); }; };
+  var head = function(c, n){ return function(r){ return S(r[c]).substring(0, n); }; };
+  var month = function(r){ var k = S(r['Date']).substring(0, 7); return /^\d{4}-\d{2}$/.test(k) ? mblTiMonthName(k) : ''; };
+  function week(sk, first){ return {sk:sk, pick:function(rows, l, ds, i){ var w = mblTiWeeks(rows, first); return rows.filter(function(r){ return w.at(r['Date']) === w.keys[i]; }); }}; }
+  function mhMonth(r){ var k = mblParseDateKey(r['Date']); return k ? IMP_MONTHS[+k.slice(5, 7) - 1] + ' ' + k.slice(0, 4) : ''; }
+  function mhCols(b){ return [['Date','Date'],['Day','Day'],[b[1],'Manpower'],[b[2],'Manhours']]; }
+  var mhSum = function(rows, c){ return N(rows.reduce(function(t, r){ return t + (Number(r[c || 'Total MH']) || 0); }, 0)) + ' manhours'; };
+  var hours = function(rows){ return N(mblTiHours(APP_DATA.training, rows)) + ' training hours'; };
+  var mhBld = {sk:'manpower_daily', pick:function(rows, l, ds){ var b = MBL_MH_BLD.filter(function(x){ return x[0] === l; })[0]; return rows.filter(function(r){ return (!/^\d{4}$/.test(ds || '') || mblParseDateKey(r['Date']).slice(0, 4) === ds) && (Number(r[b[1]]) || Number(r[b[2]])); }); },
+    more:function(l){ var b = MBL_MH_BLD.filter(function(x){ return x[0] === l; })[0]; return {cols:mhCols(b), sum:function(rows){ return mhSum(rows, b[2]); }}; }};
+  var near = {'License':'Days License','Operator TUV':'Days Operator TUV','Equipment TUV':'Days Equipment TUV','Insurance':'Days Insurance'};
+  var done = function(r){ return String(r.Status || '') === 'Completed'; };
+  var MON = function(v){ return v ? IMP_MONTHS[new Date(v).getMonth()] : null; };
+  var DRILL = {
+    chartViolCat:by('violations','VIOLATION CATEGORY'), chartViolComp:by('violations','COMPANY'), chartObsType:by('observations','Type Of Observation'), chartObsComp:by('observations','Observation belongs to which company?'),
+    chartHiraRisk:by('hira','Pre-Mitigation\nRating'), chartHiraAct:by('hira','Activity / Phase'), chartIndComp:by('induction','Company'), chartMpTrend:by('manpower_daily', head('Date', 10)),
+    cc_viol_cat:by('violations','VIOLATION CATEGORY'), cc_viol_zone:by('violations','LOCATION / ZONE'), cc_viol_action:by('violations','ACTION TAKEN'), cc_viol_month:by('violations', head('ISSUING DATE', 7)),
+    cc_obs_type:by('observations','Type Of Observation'), cc_obs_class:by('observations','Classification of Hazard'), cc_obs_area:by('observations','Area/Building'), cc_obs_month:by('observations', head('Timestamp', 7)),
+    cc_obs_sev:by('observations', tokens('Potential Consequences')), cc_obs_top10:by('observations','Observation Taken By'), cc_obs_company:by('observations', tokens('Observation belongs to which company?')),
+    cc_obs_gauge:by('observations', function(r){ var t = S(r['Type Of Observation']).toLowerCase(); return t.indexOf('good') >= 0 ? 'Good Practice' : (t ? 'Unsafe / Risk Findings' : ''); }),
+    cc_ptw_type:by('ptw','Type of Permit'), cc_ptw_status:by('ptw','Status'), cc_ptw_gauge:by('ptw', function(r){ return S(r.Status) === 'Closed' ? 'Closed' : 'Open / Pending'; }), cc_ptw_building:by('ptw','Building'), cc_ptw_company:by('ptw','Company'),
+    cc_ptw_month:by('ptw','Month'), cc_ptw_week:by('ptw','Week'), cc_ptw_weekday:by('ptw','Weekday'), cc_ptw_shift:by('ptw','Shift'), cc_ptw_highrisk:by('ptw','Type of Permit'),
+    cc_hira_risk:by('hira','Pre-Mitigation\nRating'), cc_hira_post:by('hira','Post-Mitigation\nRating'), cc_hira_activity:by('hira','Activity / Phase'), cc_hira_likelihood:by('hira','Pre-Mitigation\nLikelihood'),
+    cc_inc_type:by('incidents','Event Type'), cc_inc_sev:by('incidents','Severity'),
+    cc_ind_company:by('induction', function(r){ return mblTiCompanyOf(APP_DATA.induction)(r) || 'Not Specified'; }), cc_ind_project:by('induction', function(r){ return S(r.Project).toUpperCase(); }), cc_ind_month:by('induction', month), cc_ind_week:week('induction', 1),
+    cc_ind_group:by('induction','Trade Group'), cc_ind_trade:by('induction','Position'), cc_ind_nat:by('induction','Nationality'),
+    cc_tr_company:by('training', function(r){ return mblTiCompanyOf(APP_DATA.training)(r); }), cc_tr_topic:by('training','Training Topic'), cc_tr_prof:by('training','Profession'),
+    cc_tr_area:Object.assign(by('training', function(r){ return S(r[mblTiHas(APP_DATA.training, 'Building/Area') ? 'Building/Area' : 'Area']); }), {sum:hours}),
+    cc_tr_month:{sk:'training', sum:hours, pick:function(rows, l, ds){ var c = mblTiHas(APP_DATA.training, 'Building/Area') ? 'Building/Area' : 'Area'; return rows.filter(function(r){ return month(r) === l && (!ds || S(r[c]) === ds); }); }},
+    cc_tr_week:Object.assign(week('training', 6), {sum:hours}),
+    cc_drills_cat:by('drills','Category'), cc_drills_status:by('drills','Status'), cc_drills_building:by('drills','Building'), cc_drills_topic:by('drills','HSE Topic'), cc_drills_freq:by('drills','Frequency'),
+    cc_drills_gauge:by('drills', function(r){ return done(r) ? 'Completed' : 'Remaining'; }), cc_drills_attend:by('drills', function(r){ return isNaN(Number(r['Attendance %'])) ? '' : (r.Building || 'Unknown'); }),
+    cc_drills_month:{sk:'drills', pick:function(rows, l, ds){ return rows.filter(function(r){ return (ds !== 'Completed' && MON(r['Planned Date']) === l) || (ds !== 'Planned' && done(r) && MON(r['Actual Date']) === l); }); }},
+    cc_eq_status:by('equipment','Compliance Status'), cc_eq_type:by('equipment','Equipment Type'), cc_eq_company:by('equipment','Company Name'), cc_eq_category:by('equipment','Category'), cc_eq_brand:by('equipment','Brand/Model'),
+    cc_eq_gauge:by('equipment', function(r){ return S(r['Compliance Status']) === 'VALID' ? 'Valid' : 'Other'; }),
+    cc_eq_expiring:{sk:'equipment', pick:function(rows, l){ return rows.filter(function(r){ var n = parseInt(r[near[l]], 10); return !isNaN(n) && n >= 0 && n <= 90; }); }},
+    cc_clinic_visit:by('clinic', function(r){ return S(r['Visit Type'] || 'Unknown') || 'Unknown'; }), cc_clinic_company:by('clinic', function(r){ return S(r['Company'] || 'Unknown') || 'Unknown'; }),
+    cc_clinic_nurse:by('clinic', function(r){ return S(r['Reporting Nurse'] || 'Unknown') || 'Unknown'; }), cc_clinic_loc:by('clinic', function(r){ return S(r['Location / Area'] || 'Unknown') || 'Unknown'; }),
+    cc_mp_trend:by('manpower_daily', head('Date', 10)), cc_mp_mh:by('manpower_daily', head('Date', 10)), cc_mp_run:Object.assign(by('manpower_daily', mhMonth), {sum:mhSum}), cc_mp_dist:mhBld, cc_mp_bldy:mhBld,
+    cc_mp_year:{sk:'manpower_daily', sum:mhSum, pick:function(rows, l, ds){ return rows.filter(function(r){ var k = mblParseDateKey(r['Date']); return k && IMP_MONTHS[+k.slice(5, 7) - 1] === l && (!ds || k.slice(0, 4) === ds); }); }}
+  };
+  var HEAT = {cc_obs_heat:['observations', col('Area/Building'), col('Type Of Observation')], cc_obs_heat2:['observations', col('Area/Building'), tokens('Potential Consequences')], cc_ptw_heat:['ptw', col('Building'), col('Type of Permit')], cc_ptw_heat2:['ptw', col('Building'), col('Status')]};
+  window.mblDrillDefs = DRILL;
+  /* the rows behind one element of a chart */
+  function rowsFor(ch, i, ds){
+    var d = DRILL[ch.canvas.id], l = ch.data.labels[i], rows = ch.$rows || rowsOf(d.sk);
+    if(d.sk === 'equipment' && typeof mblRefreshEquipmentCompliance === 'function') mblRefreshEquipmentCompliance(rows);
+    return d.pick(rows, String(l), ds == null || ch.data.datasets.length < 2 ? null : S(ch.data.datasets[ds].label), i);
+  }
+  window.mblDrillRows = rowsFor;
+  function hit(ch, ev){
+    var a = ch.chartArea, t = ch.config.type, x = ev.offsetX, y = ev.offsetY, el; if(!a) return null;
+    var inX = x >= a.left && x <= a.right, inY = y >= a.top && y <= a.bottom;
+    if(inX && inY){ el = ch.getElementsAtEventForMode(ev, 'nearest', {intersect:true}, true)[0]; if(el) return {i:el.index, ds:el.datasetIndex}; }
+    if(t !== 'bar' && t !== 'line') return null;
+    var side = t === 'bar' && ch.options.indexAxis === 'y';
+    // the empty part beside a short bar, and the bar's own name on the axis, count as that bar
+    if(!(inX && inY) && !(side ? (inY && x < a.left) : (inX && y > a.bottom && !(ch.legend && ch.legend.options.display !== false && ch.legend.position === 'bottom')))) return null;
+    el = ch.getElementsAtEventForMode(ev, 'index', {intersect:false, axis:side ? 'y' : 'x', includeInvisible:true}, true)[0];
+    return el ? {i:el.index, ds:null} : null;
+  }
+  /* called by every chart as it is made */
+  window.mblDrillWire = function(ch){
+    var c = ch && ch.canvas, d = c && DRILL[c.id]; if(!d) return;
+    ch.$rows = d.rows ? d.rows() : rowsOf(d.sk);
+    if(c.$drill) return; c.$drill = true;
+    c.addEventListener('mousemove', function(ev){ var k = Chart.getChart(c), h = k && hit(k, ev); c.style.cursor = h && Number((k.data.datasets[h.ds || 0].data || [])[h.i]) !== 0 ? 'pointer' : ''; });
+    c.addEventListener('click', function(ev){
+      var k = Chart.getChart(c), h = k && hit(k, ev); if(!h) return;
+      var def = DRILL[c.id], rows = rowsFor(k, h.i, h.ds); if(!rows.length) return;
+      var l = String(k.data.labels[h.i]), m = def.more ? def.more(l) : {}, sum = m.sum || def.sum, card = c.closest('.glass-card'), t = card && card.querySelector('.card-title'), ds = h.ds != null && k.data.datasets.length > 1 ? S(k.data.datasets[h.ds].label) : '';
+      if(/^\d{4}-\d{2}$/.test(l)) l = mblTiMonthName(l); else if(/^\d{4}-\d{2}-\d{2}$/.test(l)) l = nice(l);
+      if(ds && /_trend$/i.test(c.id)) ds = '';
+      if(ds && /Selected dates|to date/.test(ds)) ds = '';
+      if(/_week$/.test(c.id) && /^\d/.test(l)) l = 'Week from ' + l;
+      records({sk:def.sk, rows:rows, cols:m.cols, title:l + (ds ? (/^\d{4}$/.test(ds) ? ' ' + ds : ', ' + ds) : ''), sub:(t ? S(t.textContent) : REG[def.sk].name) + (sum ? ', ' + sum(rows) : '')});
+    });
+  };
+  window.mblDrillTip = function(id, opts){ // one more line in the chart's own hint
+    if(!DRILL[id]) return;
+    var p = opts.plugins = Object.assign({}, opts.plugins), t = p.tooltip = Object.assign({}, p.tooltip);
+    t.callbacks = Object.assign({}, t.callbacks, {afterFooter:function(){ return 'Click to see the records'; }});
+  };
+  function heat(x){
+    var c = x.closest && x.closest('.heat-cell[data-r]'), host = c && c.closest('.heat-host,[id^="cc_"]'), h = host && HEAT[host.id]; if(!h) return false;
+    var r = c.dataset.r, k = c.dataset.c, has = function(f, row, v){ var q = f(row); return Array.isArray(q) ? q.indexOf(v) >= 0 : q === v; }, card = host.closest('.glass-card'), t = card && card.querySelector('.card-title');
+    records({sk:h[0], title:r + ', ' + k, sub:t ? S(t.textContent) : '', rows:(host.$rows || rowsOf(h[0])).filter(function(row){ return has(h[1], row, r) && has(h[2], row, k); })});
+    return true;
+  }
+  window.mblHeatWire = function(host){ if(HEAT[host.id]) host.$rows = rowsOf(HEAT[host.id][0]); };
+  document.addEventListener('click', function(e){ heat(e.target); });
+  document.addEventListener('keydown', function(e){ if((e.key === 'Enter' || e.key === ' ') && e.target.matches && e.target.matches('.heat-cell[data-r]')){ e.preventDefault(); heat(e.target); } });
+
+  /* ---------- search everything ---------- */
+  var ORDER = ['team','ptw','violations','incidents','observations','equipment','training','induction','clinic','drills','hira'], index = {}, lastQ = '';
+  function hay(sk){
+    var rows = data(sk), x = index[sk];
+    if(x && x.rows === rows && x.n === rows.length) return x;
+    var hs = headers(sk, rows).filter(function(h){ return !/^image|week|weekday|^s\/?no?\b|^days /i.test(h); });
+    return (index[sk] = {rows:rows, n:rows.length, hay:rows.map(function(r){ var s = ''; for(var i = 0; i < hs.length; i++){ var v = r[hs[i]]; if(v != null && v !== '') s += String(v) + ' | '; } return s.toLowerCase(); })});
+  }
+  function find(q){
+    var ts = q.toLowerCase().split(/\s+/).filter(Boolean), whole = ts.join(' '), out = [];
+    ORDER.forEach(function(sk){
+      var x = hay(sk), reg = REG[sk], m = [], best = 0;
+      for(var i = 0; i < x.n; i++){
+        var h = x.hay[i], ok = true;
+        for(var j = 0; j < ts.length; j++) if(h.indexOf(ts[j]) < 0){ ok = false; break; }
+        if(!ok) continue;
+        var r = x.rows[i], s = 0;
+        (reg.ids || []).forEach(function(c){ var v = S(r[c]).toLowerCase(); if(v === whole) s = Math.max(s, 9); else if(v && v.indexOf(whole) >= 0) s = Math.max(s, 5); });
+        reg.head.forEach(function(c){ var v = S(r[c]).toLowerCase(); if(v === whole) s = Math.max(s, 8); else if(ts.every(function(t){ return v.indexOf(t) >= 0; })) s = Math.max(s, 4); });
+        if(s > best) best = s;
+        m.push([s, dayKey(sk, r), r]);
+      }
+      if(!m.length) return;
+      m.sort(function(a, b){ return b[0] - a[0] || (a[1] === b[1] ? 0 : (a[1] < b[1] ? 1 : -1)); });
+      out.push({sk:sk, best:best + (sk === 'team' ? 2 : 0), rows:m.map(function(e){ return e[2]; })});
+    });
+    return out.sort(function(a, b){ return b.best - a.best; });
+  }
+  function line(sk, r){ // what a result says: its name first, then the facts that tell it apart
+    var reg = REG[sk], t = reg.head.map(function(c){ return show(r[c]); }).filter(Boolean).join(', ') || reg.name;
+    var m = reg.cols.filter(function(c){ return reg.head.indexOf(c[0]) < 0; }).map(function(c){ var v = show(r[c[0]]); return v.length > 70 ? v.slice(0, 66).replace(/\s+\S*$/, '') + '…' : v; }).filter(function(v){ return v && v !== '-'; });
+    return [t, m.slice(0, sk === 'clinic' ? 3 : 6).join(', ')]; // no health details in the list
+  }
+  function mark(text, ts){
+    var re = ts.map(function(t){ return t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'); }).join('|'); if(!re) return E(text);
+    return String(text).split(new RegExp('(' + re + ')', 'ig')).map(function(p, i){ return i % 2 ? '<mark>' + E(p) + '</mark>' : E(p); }).join('');
+  }
+  function pages(q){
+    return [].map.call(document.querySelectorAll('#sidebarNav .nav-item'), function(n){ return {key:n.dataset.key, name:S(n.querySelector('.nav-label').textContent), icon:n.querySelector('i').className, off:getComputedStyle(n).display === 'none'}; })
+      .filter(function(p){ return !p.off && (!q || q.toLowerCase().split(/\s+/).every(function(t){ return p.name.toLowerCase().indexOf(t) >= 0; })); });
+  }
+  function openSearch(){
+    if(stack.length) return;
+    var w = open('mx-back top', 'Search everything'), res, at = -1, found = [];
+    w.el.innerHTML = '<div class="mx-win slim"><div class="mx-q"><i class="fas fa-search" aria-hidden="true"></i><input type="search" autocomplete="off" spellcheck="false" placeholder="Permit, name, Iqama, company, plate" aria-label="Search everything"><button type="button" class="mx-x" aria-label="Close search" title="Close"><i class="fas fa-times" aria-hidden="true"></i></button></div><div class="mx-res" aria-live="polite"></div></div>';
+    var inp = w.el.querySelector('input'); res = w.el.querySelector('.mx-res'); inp.value = lastQ;
+    function pageList(ps){ return '<div class="mx-g"><i class="fas fa-columns" aria-hidden="true"></i>Pages</div><div class="mx-pages">' + ps.map(function(p){ return '<button type="button" class="mx-it" data-p="' + E(p.key) + '"><b>' + E(p.name) + '</b></button>'; }).join('') + '</div>'; }
+    function draw(){
+      var q = S(inp.value), ts = q.toLowerCase().split(/\s+/).filter(Boolean); lastQ = q; at = -1;
+      if(q.length < 2){ found = []; res.innerHTML = pageList(pages('')); return; }
+      found = find(q); var ps = pages(q);
+      res.innerHTML = (ps.length ? pageList(ps) : '') + found.map(function(g, gi){
+        var reg = REG[g.sk], n = gi === 0 ? 5 : 3;
+        return '<div class="mx-g"><i class="fas ' + reg.icon + '" aria-hidden="true"></i>' + E(reg.name) + (g.rows.length > n ? '<button type="button" data-g="' + gi + '">Show all ' + N(g.rows.length) + '</button>' : '') + '</div>' +
+          g.rows.slice(0, n).map(function(r, i){ var l = line(g.sk, r); return '<button type="button" class="mx-it" data-r="' + gi + ':' + i + '"><b>' + mark(l[0], ts) + '</b><span>' + mark(l[1], ts) + '</span></button>'; }).join('');
+      }).join('') || '<div class="mx-none">Nothing found for "' + E(q) + '".<br>Try part of the number or only one word of the name.</div>';
+      res.scrollTop = 0;
+    }
+    var t; inp.addEventListener('input', function(){ clearTimeout(t); t = setTimeout(draw, 130); });
+    w.key = function(e){
+      if(e.key !== 'ArrowDown' && e.key !== 'ArrowUp' && e.key !== 'Enter') return false;
+      var it = res.querySelectorAll('.mx-it');
+      if(e.key === 'Enter'){ if(document.activeElement !== inp) return false; clearTimeout(t); if(S(inp.value) !== lastQ) draw(); it = res.querySelectorAll('.mx-it'); var x = it[Math.max(0, at)]; if(x && lastQ.length > 1 || at >= 0){ e.preventDefault(); x.click(); } return true; }
+      e.preventDefault(); if(!it.length) return true;
+      if(at >= 0 && it[at]) it[at].classList.remove('on');
+      at = Math.max(0, Math.min(it.length - 1, at + (e.key === 'ArrowDown' ? 1 : -1))); it[at].classList.add('on'); it[at].scrollIntoView({block:'nearest'}); return true;
+    };
+    w.el.addEventListener('click', function(e){
+      if(e.target.closest('.mx-x')) return close(w);
+      var p = e.target.closest('[data-p]'), r = e.target.closest('[data-r]'), g = e.target.closest('[data-g]');
+      if(p){ close(w); navigateTo(p.dataset.p); }
+      else if(r){ var a = r.dataset.r.split(':'), f = found[+a[0]], row = f.rows[+a[1]]; records({sk:f.sk, rows:[row], title:line(f.sk, row)[0], sub:REG[f.sk].name, open:true}); }
+      else if(g){ var h = found[+g.dataset.g]; records({sk:h.sk, rows:h.rows, title:'"' + lastQ + '"', sub:'Found in ' + REG[h.sk].name}); }
+    });
+    draw(); inp.focus(); inp.select();
+  }
+  window.mblSearch = openSearch;
+
+  /* ---------- building view ---------- */
+  var BLD = MBL_MH_BLD.map(function(b){ return b[0]; }), BRE = [/shin|^sy$/, /fang/, /lear/, /j[ai]?vis/, /bent/];
+  function bldOf(v){ var s = S(v).toLowerCase(); return BLD.filter(function(b, i){ return s.split(/[,/&]/).some(function(p){ return BRE[i].test(p.trim()); }); }); }
+  var WHERE = {ptw:['Building','Location'], violations:['LOCATION / ZONE'], observations:['Area/Building'], incidents:['Building / Area'], training:['Building/Area','Area'], drills:['Building'], clinic:['Location / Area'], team:['Area / Location']};
+  var at = new WeakMap();
+  function of(sk, r){ var x = at.get(r); if(!x){ x = []; WHERE[sk].some(function(c){ x = bldOf(r[c]); return x.length; }); at.set(r, x); } return x; }
+  var bv = {b:'', range:'all'};
+  var RANGES = [['all','Whole project'],['year','This year'],['30','Last 30 days'],['7','Last 7 days']];
+  function since(range){ var n = new Date(); return range === 'all' ? '' : range === 'year' ? n.getFullYear() + '-01-01' : mblLocalISO(new Date(n.getFullYear(), n.getMonth(), n.getDate() - (+range - 1))); }
+  function inRange(sk, rows, range){ var f = since(range), to = mblLocalISO(new Date()); return f ? rows.filter(function(r){ var k = dayKey(sk, r); return k && k >= f && k <= to; }) : rows; }
+  /* b: a building, '' for all, null for records that name no known building */
+  function bRows(sk, b, range){ var rows = inRange(sk, data(sk), range || bv.range); return b === '' ? rows : rows.filter(function(r){ var x = of(sk, r); return b === null ? !x.length : x.indexOf(b) >= 0; }); }
+  var isOpen = function(r){ return /^(open|in progress|pending)/i.test(S(r.Status)); }, unsafe = function(r){ return /unsafe/i.test(S(r['Type Of Observation'])); }, good = function(r){ return /good/i.test(S(r['Type Of Observation'])); };
+  var COLS = [
+    ['mh','Safe manhours'],['ptw','Permits'],['popen','Open permits'],['violations','Violations'],['observations','Observations'],['incidents','Incidents'],['iopen','Open incidents'],['training','Training records'],['drills','Drills'],['clinic','Clinic visits']];
+  function cell(k, b){
+    if(k === 'mh') return b === null ? 0 : mhOf(b);
+    var sk = k === 'popen' ? 'ptw' : k === 'iopen' ? 'incidents' : k, r = bRows(sk, b);
+    return k === 'popen' || k === 'iopen' ? r.filter(isOpen) : r;
+  }
+  function mhRows(){ return inRange('manpower_daily', rowsOf('manpower_daily'), bv.range); }
+  function mhOf(b){ var s = mblMhSum(mhRows()); return b ? s.b[b] : s.mh; }
+  function openCell(k, b){
+    var sk = k === 'popen' ? 'ptw' : k === 'iopen' ? 'incidents' : k, c = COLS.filter(function(x){ return x[0] === k; })[0];
+    records({sk:sk, rows:cell(k, b), title:(b === null ? 'Building not given' : b || 'All buildings') + ', ' + (c ? c[1].toLowerCase() : REG[sk].name.toLowerCase()), sub:RANGES.filter(function(r){ return r[0] === bv.range; })[0][1]});
+  }
+  function card(label, n, icon, k, note, tone){
+    var h = kpiCard(label, n, tone || '#00acc1', icon, note ? '<div class="kpi-nt">' + note + '</div>' : '');
+    return k && n ? h.replace('<div class="kpi-card', '<div role="button" tabindex="0" style="cursor:pointer" onclick="mblBv(\'' + k + '\')" onkeydown="if(event.key===\'Enter\'||event.key===\' \'){event.preventDefault();this.click()}" class="kpi-card').replace(/style="cursor:pointer"(.*?)style="--card-accent:([^"]+)"/, 'style="cursor:pointer;--card-accent:$2"$1') : h;
+  }
+  var KP = {};
+  window.mblBv = function(k){ var x = KP[k]; if(x) records(x); };
+  function top(map, n){ return Object.keys(map).sort(function(a, b){ return map[b] - map[a] || a.localeCompare(b); }).slice(0, n || 10); }
+  function wrapTick(len){ return function(v){ var t = String(this.getLabelForValue(v)), n = this.chart.width < 340 ? 17 : len || 28; return t.length > n ? t.slice(0, n - 1) + '…' : t; }; }
+  function rank(id, sk, rows, f, n, label){
+    var m = {}; rows.forEach(function(r){ var v = f(r); if(v && !/^(n\/?a|-+)$/i.test(v)) m[v] = (m[v] || 0) + 1; }); var L = top(m, n || 8);
+    DRILL[id] = Object.assign(by(sk, f), {rows:function(){ return rows; }});
+    makeChart(id, 'bar', {labels:L, datasets:[{label:label || REG[sk].name, data:L.map(function(l){ return m[l]; }), backgroundColor:PALETTE[0] + 'cc', borderRadius:6, maxBarThickness:30}]}, {indexAxis:'y', plugins:{legend:{display:false}}, scales:{x:{beginAtZero:true, ticks:{precision:0, maxTicksLimit:6}, grid:{}}, y:{grid:{display:false}, ticks:{autoSkip:false, callback:wrapTick()}}}});
+  }
+  function bars(id, sk, rowsBy, label){ // one bar for each building
+    DRILL[id] = {sk:sk, rows:function(){ return []; }, pick:function(x, l){ return rowsBy(l); }};
+    makeChart(id, 'bar', {labels:BLD, datasets:[{label:label, data:BLD.map(function(b){ return rowsBy(b).length; }), backgroundColor:BLD.map(function(_, i){ return PALETTE[i % PALETTE.length] + 'cc'; }), borderRadius:6, maxBarThickness:60}]}, {plugins:{legend:{display:false}}, scales:{x:{grid:{display:false}, ticks:{}}, y:{beginAtZero:true, ticks:{precision:0}, grid:{}}}});
+  }
+  function period(){ var r = mhRows().map(function(x){ return mblParseDateKey(x['Date']); }).filter(Boolean).sort(); return r.length ? nice(r[0]) + ' to ' + nice(r[r.length - 1]) : 'No manhours in this period'; }
+  function bvTable(){
+    var rows = BLD.concat(COLS.some(function(c){ return c[0] !== 'mh' && cell(c[0], null).length; }) ? [null] : []).concat(['']);
+    window.lastCols = ['Building'].concat(COLS.map(function(c){ return c[1]; })); window.lastSubKey = null;
+    window.lastFilteredRows = rows.map(function(b){ var o = {Building:b === null ? 'Building not given' : b || 'Project total'}; COLS.forEach(function(c){ var v = cell(c[0], b); o[c[1]] = N(Array.isArray(v) ? v.length : v); }); return o; });
+    return '<div class="table-container"><table class="bv-t"><thead><tr><th scope="col">Building</th>' + COLS.map(function(c){ return '<th scope="col">' + c[1] + '</th>'; }).join('') + '</tr></thead><tbody>' + rows.map(function(b){
+      return '<tr class="' + (b === null ? 'oth' : b ? '' : 'tot') + '"><th scope="row">' + (b ? '<button type="button" data-b="' + b + '">' + b + '</button>' : b === null ? 'Not given' : 'Project total') + '</th>' + COLS.map(function(c){
+        var v = cell(c[0], b), n = Array.isArray(v) ? v.length : v; if(c[0] === 'mh') return '<td>' + (b === null ? '–' : N(n)) + '</td>';
+        return '<td' + (/open$/.test(c[0]) && n && b !== '' ? ' class="hot"' : '') + '>' + (n ? '<button type="button" data-k="' + c[0] + '" data-o="' + (b === null ? '?' : b) + '" aria-label="' + N(n) + ' ' + c[1].toLowerCase() + ', ' + (b || 'see records') + '">' + N(n) + '</button>' : '0') + '</td>'; }).join('') + '</tr>'; }).join('') + '</tbody></table></div>' +
+      '<p class="bv-note">Click a building to see its own page, or a number to see its records. A record that names two buildings counts for both, and once in the project total.</p>';
+  }
+  function renderBuildings(){
+    var area = document.getElementById('contentArea'), b = bv.b, all = !b, h; if(!area) return;
+    Object.values(charts).forEach(function(c){ if(c.destroy) c.destroy(); }); charts = {}; currentFilters = {}; currentSubKey = null;
+    area.style.setProperty('--bv', 1);
+    h = '<div class="bv-top"><div class="bv-tabs" role="group" aria-label="Building">' + [''].concat(BLD).map(function(x){ return '<button type="button" class="bv-tab" data-b="' + x + '" aria-pressed="' + (x === b) + '">' + (x || 'All buildings') + '</button>'; }).join('') + '</div><label>Period <select id="bvRange">' + RANGES.map(function(r){ return '<option value="' + r[0] + '"' + (r[0] === bv.range ? ' selected' : '') + '>' + r[1] + '</option>'; }).join('') + '</select></label></div>';
+    var P = bRows('ptw', b), PO = P.filter(isOpen), V = bRows('violations', b), O = bRows('observations', b), U = O.filter(unsafe), G = O.filter(good), I = bRows('incidents', b), IO = I.filter(isOpen), T = bRows('training', b), C = bRows('clinic', b), D = bRows('drills', b), TM = data('team').filter(function(r){ return !b || of('team', r).indexOf(b) >= 0; });
+    var mr = mhRows(), last = mr.slice().sort(function(x, y){ return mblParseDateKey(x['Date']) < mblParseDateKey(y['Date']) ? -1 : 1; }).filter(function(r){ return Number(r['Total MP']); }).pop(), mb = MBL_MH_BLD.filter(function(x){ return x[0] === b; })[0];
+    var nm = b || 'All buildings', say = function(sk, rows, t){ return {sk:sk, rows:rows, title:nm + ', ' + t, sub:RANGES.filter(function(r){ return r[0] === bv.range; })[0][1]}; };
+    KP = {p:say('ptw', P, 'permits'), po:say('ptw', PO, 'open permits'), v:say('violations', V, 'violations'), u:say('observations', U, 'unsafe findings'), g:say('observations', G, 'good practices'), i:say('incidents', I, 'incidents'), t:say('training', T, 'training records'), c:say('clinic', C, 'clinic visits'), d:say('drills', D, 'drills and campaigns'), m:{sk:'team', rows:TM, title:nm + ', HSE team', sub:'Our HSE Team'}};
+    h += '<div class="kpi-grid">' + kpiCardSpecial('Safe Manhours', Math.round(mhOf(b)), '', 'fa-building', '<div class="kpi-sub" style="margin-top:4px">' + E(nm) + ', ' + period() + '</div>') +
+      card('Manpower', last ? Math.round(Number(last[mb ? mb[1] : 'Total MP']) || 0) : 0, 'fa-users', '', last ? 'On ' + nice(mblParseDateKey(last['Date'])) : 'No days in this period') +
+      card('Open Permits', PO.length, 'fa-folder-open', 'po', 'Of ' + N(P.length) + ' permits', PO.length ? '#ffa726' : '') +
+      card('Violations', V.length, 'fa-exclamation-triangle', 'v', '', '#ef5350') +
+      card('Unsafe Findings', U.length, 'fa-eye', 'u', 'And ' + plural(G.length, 'good practice'), '#ffa726') +
+      card('Incidents', I.length, 'fa-exclamation-circle', 'i', IO.length ? plural(IO.length, 'still open', 'still open') : 'None open', '#ef5350') +
+      card('Training Hours', mblTiHours(APP_DATA.training, T), 'fa-graduation-cap', 't', plural(T.length, 'attendance')) +
+      card('Drills & Campaigns', D.length, 'fa-bullhorn', 'd') + card('Clinic Visits', C.length, 'fa-clinic-medical', 'c') + '</div>';
+    if(all) h += '<div class="glass-card" style="margin-bottom:18px"><div class="card-header"><div class="card-title"><i class="fas fa-table"></i> Buildings Side by Side</div><div class="card-actions"><button class="header-btn" onclick="showExportFormatChoice(\'dashboard\')"><i class="fas fa-file-export"></i> Export</button></div></div>' + bvTable() + '</div>' +
+      '<div class="chart-grid">' + chartCard('bv_open', 'Open Permits by Building', 'fa-folder-open') + chartCard('bv_viol', 'Violations by Building', 'fa-exclamation-triangle') + chartCard('bv_uns', 'Unsafe Findings by Building', 'fa-eye') + chartCard('bv_inc', 'Incidents by Building', 'fa-exclamation-circle') + '</div>';
+    else {
+      window.lastSubKey = null; window.lastCols = ['Subject', 'Number']; window.lastFilteredRows = [['Safe manhours', mhOf(b)],['Permits', P.length],['Open permits', PO.length],['Violations', V.length],['Observations', O.length],['Unsafe findings', U.length],['Good practices', G.length],['Incidents', I.length],['Open incidents', IO.length],['Training hours', mblTiHours(APP_DATA.training, T)],['Drills and campaigns', D.length],['Clinic visits', C.length],['HSE team here', TM.length]].map(function(x){ return {Subject:x[0], Number:N(x[1])}; });
+      h += '<div class="chart-grid">' + chartCard('bv_mp', b + ', Daily Manpower', 'fa-users') + chartCard('bv_ptw', 'Permits by Type', 'fa-file-signature') + chartCard('bv_haz', 'Unsafe Findings by Hazard', 'fa-eye') + chartCard('bv_vcat', 'Violations by Category', 'fa-exclamation-triangle') + chartCard('bv_co', 'Companies with the Most Unsafe Findings', 'fa-industry') + chartCard('bv_icat', 'Incidents by Category', 'fa-exclamation-circle') + '</div>';
+    }
+    if(!all && TM.length) h += '<div class="glass-card" style="margin-top:18px"><div class="card-header"><div class="card-title"><i class="fas fa-hard-hat"></i> HSE Team at ' + b + '</div><div class="card-actions"><button class="header-btn" onclick="mblBv(\'m\')">Show details</button></div></div><div class="bv-team">' + TM.map(function(r){ return '<div><b>' + E(r.Name) + '</b><span>' + E([r.Company, S(r.Shift) ? S(r.Shift) + ' shift' : ''].filter(Boolean).join(', ')) + '</span></div>'; }).join('') + '</div></div>';
+    area.innerHTML = h;
+    if(all){
+      bars('bv_open', 'ptw', function(x){ return bRows('ptw', x).filter(isOpen); }, 'Open permits'); bars('bv_viol', 'violations', function(x){ return bRows('violations', x); }, 'Violations');
+      bars('bv_uns', 'observations', function(x){ return bRows('observations', x).filter(unsafe); }, 'Unsafe findings'); bars('bv_inc', 'incidents', function(x){ return bRows('incidents', x); }, 'Incidents');
+    } else {
+      var days = mr.filter(function(r){ return mblParseDateKey(r['Date']); }).sort(function(x, y){ return mblParseDateKey(x['Date']) < mblParseDateKey(y['Date']) ? -1 : 1; });
+      DRILL.bv_mp = Object.assign(by('manpower_daily', function(r){ return nice(mblParseDateKey(r['Date'])); }), {more:function(){ return {cols:mhCols(mb)}; }, rows:function(){ return days; }});
+      makeChart('bv_mp', 'line', {labels:days.map(function(r){ return nice(mblParseDateKey(r['Date'])); }), datasets:[{label:'Manpower', data:days.map(function(r){ return Number(r[mb[1]]) || 0; }), borderColor:PALETTE[0], backgroundColor:PALETTE[0] + '22', fill:true, tension:.25, pointRadius:days.length > 40 ? 0 : 3, pointHitRadius:8, borderWidth:2}]}, {interaction:{mode:'index', intersect:false}, plugins:{legend:{display:false}}, scales:{x:{grid:{display:false}, ticks:{maxTicksLimit:7, maxRotation:0}}, y:{beginAtZero:true, ticks:{precision:0}, grid:{}}}});
+      rank('bv_ptw', 'ptw', P, col('Type of Permit')); rank('bv_haz', 'observations', U, col('Classification of Hazard')); rank('bv_vcat', 'violations', V, col('VIOLATION CATEGORY')); rank('bv_co', 'observations', U, col('Observation belongs to which company?')); rank('bv_icat', 'incidents', I, col('Incident Category'));
+    }
+    [].forEach.call(area.querySelectorAll('.chart-container canvas'), function(c){ // say so where there is nothing to draw
+      var k = charts[c.id], sum = k ? k.data.datasets.reduce(function(t, d){ return t + d.data.reduce(function(a, v){ return a + (Number(v) || 0); }, 0); }, 0) : 0;
+      if(!sum){ if(k){ k.destroy(); delete charts[c.id]; } c.parentNode.innerHTML = '<div class="mx-none">Nothing recorded in this period.</div>'; }
+    });
+  }
+  document.addEventListener('click', function(e){
+    if(currentCategory !== 'building_view' || !e.target.closest('#contentArea')) return;
+    var t = e.target.closest('button[data-b]'), k = e.target.closest('button[data-k]');
+    if(t){ bv.b = t.dataset.b; renderBuildings(); var n = document.querySelector('.bv-tab[aria-pressed="true"]'); if(n) n.focus({preventScroll:true}); document.getElementById('contentArea').scrollTop = 0; }
+    else if(k) openCell(k.dataset.k, k.dataset.o === '?' ? null : k.dataset.o);
+  });
+  document.addEventListener('change', function(e){ if(e.target.id === 'bvRange'){ bv.range = e.target.value; renderBuildings(); var s = document.getElementById('bvRange'); if(s) s.focus({preventScroll:true}); } });
+  window.renderBuildingViewPage = renderBuildings;
+  window.mblBuildingRows = bRows;
+
+  /* ---------- meeting mode: the numbers, large, one subject after another ---------- */
+  var tv = null, TV_SEC = [10, 15, 30, 60];
+  function days(sk, n, rows){ var t = new Date(), f = mblLocalISO(new Date(t.getFullYear(), t.getMonth(), t.getDate() - n + 1)), to = mblLocalISO(t); return (rows || data(sk)).filter(function(r){ var k = dayKey(sk, r); return k >= f && k <= to; }); }
+  function cnt(rows, f){ var m = {}; rows.forEach(function(r){ [].concat(f(r)).forEach(function(v){ if(v && !/^(n\/?a|-+)$/i.test(v)) m[v] = (m[v] || 0) + 1; }); }); return m; }
+  function rankC(title, m, n){ var L = top(m, n || 7); return {title:title, type:'bar', side:true, labels:L, sets:[{data:L.map(function(l){ return m[l]; })}]}; }
+  function bldC(title, sk, rows){ var m = cnt(rows, function(r){ return of(sk, r); }); return {title:title, type:'bar', labels:BLD, sets:[{data:BLD.map(function(b){ return m[b] || 0; })}]}; }
+  function slides(){
+    var out = [], MP = mblMhPeriods(rowsOf('manpower_daily')), mp = rowsOf('manpower_daily').filter(function(r){ return Number(r['Total MP']); }).sort(function(a, b){ return mblParseDateKey(a['Date']) < mblParseDateKey(b['Date']) ? -1 : 1; }), last = mp[mp.length - 1], P = data('ptw'), V = data('violations'), O = data('observations'), I = data('incidents'), T = data('training'), IN = data('induction'), EQ = data('equipment'), D = data('drills'), po = P.filter(isOpen);
+    if(mp.length){
+      var bm = {}; mp.forEach(function(r){ var k = mblParseDateKey(r['Date']).slice(0, 7); bm[k] = (bm[k] || 0) + (Number(r['Total MH']) || 0); }); var ks = Object.keys(bm).sort().slice(-12), y = MP.years[MP.years.length - 1];
+      out.push({t:'Safe Manhours', tot:['Project to date', MP.all.mh, nice(mblParseDateKey(mp[0]['Date'])) + ' to ' + nice(mblParseDateKey(last['Date']))], st:[[String(y.y) + ' so far', y.sum.mh],['Latest manpower', last['Total MP']],['Average manpower', MP.all.avg],['Days on site', MP.all.days]],
+        ch:[{title:'Safe manhours each month', type:'bar', labels:ks.map(mblTiMonthName), sets:[{data:ks.map(function(k){ return Math.round(bm[k]); })}]}, {title:'Manpower by building on ' + nice(mblParseDateKey(last['Date'])), type:'bar', labels:BLD, sets:[{data:MBL_MH_BLD.map(function(b){ return Number(last[b[1]]) || 0; })}]}]});
+    }
+    if(P.length) out.push({t:'Permits to Work', tot:['Total permits', P.length, 'Project to date'], st:[['Open now', po.length, po.length ? 'bad' : 'ok'],['Closed', P.filter(function(r){ return S(r.Status) === 'Closed'; }).length],['Last 7 days', days('ptw', 7).length],['Last 30 days', days('ptw', 30).length]], ch:[bldC('Open permits by building', 'ptw', po), rankC('Permits by type', cnt(P, col('Type of Permit')), 6)]});
+    if(V.length) out.push({t:'Violations', tot:['Total violations', V.length, 'Project to date'], st:[['Last 7 days', days('violations', 7).length],['Last 30 days', days('violations', 30).length],['Companies', Object.keys(cnt(V, col('COMPANY'))).length],['Kinds of violation', Object.keys(cnt(V, col('VIOLATION CATEGORY'))).length]], ch:[rankC('Most common violations', cnt(V, col('VIOLATION CATEGORY')), 6), bldC('Violations by building', 'violations', V)]});
+    if(O.length) out.push({t:'Safety Observations', tot:['Total observations', O.length, 'Project to date'], st:[['Unsafe findings', O.filter(unsafe).length, 'bad'],['Good practices', O.filter(good).length, 'ok'],['Last 7 days', days('observations', 7).length],['Last 30 days', days('observations', 30).length]], ch:[rankC('Main hazards, last 30 days', cnt(days('observations', 30).filter(unsafe), col('Classification of Hazard')), 6), bldC('Unsafe findings by building, last 30 days', 'observations', days('observations', 30).filter(unsafe))]});
+    if(I.length){ var io = I.filter(isOpen).length, lti = I.filter(function(r){ return /^y/i.test(S(r['LTI?'])); }).length; out.push({t:'Incidents', tot:['Total incidents', I.length, 'Project to date'], st:[['Still open', io, io ? 'bad' : 'ok'],['Lost time injuries', lti, lti ? 'bad' : 'ok'],['Last 7 days', days('incidents', 7).length],['Last 30 days', days('incidents', 30).length]], ch:[rankC('Incidents by category', cnt(I, col('Incident Category')), 7), bldC('Incidents by building', 'incidents', I)]}); }
+    if(T.length || IN.length) out.push({t:'Training and Induction', tot:['Training hours', mblTiHours(APP_DATA.training, T), plural(T.length, 'attendance')], st:[['People inducted', IN.length],['Inducted, 7 days', days('induction', 7).length],['Hours, last 30 days', mblTiHours(APP_DATA.training, days('training', 30))],['Training topics', Object.keys(cnt(T, col('Training Topic'))).length]], ch:[rankC('Most attended topics', cnt(T, col('Training Topic')), 6), bldC('Training attendance by building', 'training', T)]});
+    var keep = bv.range; bv.range = 'all';
+    out.push({t:'Buildings Side by Side', table:{head:['Building'].concat(COLS.slice(0, 9).map(function(c){ return c[1]; })), bad:[3, 7], rows:BLD.concat(['']).map(function(b){ return [b || 'Project total'].concat(COLS.slice(0, 9).map(function(c){ var v = cell(c[0], b); return N(Array.isArray(v) ? v.length : v); })); })}}); bv.range = keep;
+    if(EQ.length){ var st = cnt(EQ, col('Compliance Status')), ex = EQ.filter(function(r){ return /EXPIRED|ALERT/.test(r['Compliance Status']); }).sort(function(a, b){ return S(a['Critical Expiry Date']) < S(b['Critical Expiry Date']) ? -1 : 1; });
+      out.push({t:'Equipment Papers', tot:['Equipment on the list', EQ.length, 'Licence, TUV and insurance'], st:[['Expired', st.EXPIRED || 0, st.EXPIRED ? 'bad' : 'ok'],['Expiring in 30 days', st.ALERT || 0, st.ALERT ? 'bad' : 'ok'],['Valid', st.VALID || 0, 'ok'],['No dates given', st.UNKNOWN || 0]], ch:[ex.length ? {title:'Needs renewal' + (ex.length > 10 ? ', the 10 oldest of ' + ex.length : ''), list:{head:['Code','Equipment','Company','First expiry'], rows:ex.slice(0, 10).map(function(r){ return [S(r['Equipment Code']), mblNiceLabel(S(r['Equipment Type'])), S(r['Company Name']), nice(mblParseDateKey(r['Critical Expiry Date']))]; })}} : rankC('Equipment by type', cnt(EQ, col('Equipment Type')), 8)]}); }
+    if(D.length) out.push({t:'Drills and Campaigns', tot:['Total activities', D.length, 'Project to date'], st:[['Completed', D.filter(done).length, 'ok'],['Drills', D.filter(function(r){ return /drill/i.test(r.Category); }).length],['Campaigns', D.filter(function(r){ return /campaign/i.test(r.Category); }).length],['Last 30 days', days('drills', 30).length]], ch:[rankC('Topics', cnt(D, col('HSE Topic')), 7), bldC('Activities by building', 'drills', D)]});
+    return out;
+  }
+  function gear(el, v, ms){ // the number runs up once, as plain text
+    var t0 = 0, f = function(t){ if(!el.isConnected) return; if(!t0) t0 = t; var p = Math.min(1, (t - t0) / ms); el.textContent = N(v * (1 - Math.pow(1 - p, 3))); if(p < 1) requestAnimationFrame(f); };
+    if(matchMedia('(prefers-reduced-motion: reduce)').matches){ el.textContent = N(v); return; } el.textContent = '0'; requestAnimationFrame(f);
+  }
+  // the value at the end of each bar, only on the meeting charts
+  var VALUES = {id:'mblTvValues', afterDatasetsDraw:function(ch){
+    var o = ch.$tv; if(!o) return; var x = ch.ctx, px = o.px;
+    x.save(); x.font = '600 ' + Math.round(px * 1.5) + 'px Inter,sans-serif'; x.fillStyle = getComputedStyle(document.body).getPropertyValue('--t-text').trim() || '#222'; x.textAlign = o.side ? 'left' : 'center'; x.textBaseline = o.side ? 'middle' : 'bottom';
+    ch.getDatasetMeta(0).data.forEach(function(p, j){ x.fillText(N(ch.data.datasets[0].data[j]), o.side ? p.x + px * .6 : p.x, o.side ? p.y : p.y - px * .35); }); x.restore();
+  }};
+  function tvDraw(){
+    var s = tv.list[tv.i], b = tv.body, px = parseFloat(getComputedStyle(tv.w.el).fontSize) / 1.5;
+    tv.kill(); b.className = 'tv-body out' + (s.table ? ' full' : ''); tv.w.el.querySelector('h1').textContent = s.t;
+    var tb = function(o, cls){ return '<div class="scr"><table><thead><tr>' + o.head.map(function(x){ return '<th scope="col">' + E(x) + '</th>'; }).join('') + '</tr></thead><tbody>' + o.rows.map(function(r){ return '<tr>' + r.map(function(v, i){ return i ? '<td' + (o.bad && o.bad.indexOf(i) >= 0 && v !== '0' ? ' class="bad"' : '') + '>' + E(v) + '</td>' : '<th scope="row">' + E(v) + '</th>'; }).join('') + '</tr>'; }).join('') + '</tbody></table></div>'; };
+    b.innerHTML = s.table ? '<div class="tv-r"><section class="tv-c">' + tb(s.table) + '</section></div>' :
+      '<div class="tv-l"><div class="tv-tot"><span>' + E(s.tot[0]) + '</span><b data-v="' + (Number(s.tot[1]) || 0) + '">0</b><em>' + E(s.tot[2]) + '</em></div><div class="tv-sts">' + s.st.map(function(x){ return '<div class="tv-st ' + (x[2] || '') + '"><span>' + E(x[0]) + '</span><b data-v="' + (Number(x[1]) || 0) + '">0</b></div>'; }).join('') + '</div></div>' +
+      '<div class="tv-r">' + s.ch.map(function(c, i){ return '<section class="tv-c' + (c.list ? ' list' : '') + '"><h2>' + E(c.title) + '</h2>' + (c.list ? tb(c.list) : '<div class="cv"><canvas id="tv_' + i + '" role="img" aria-label="' + E(c.title + ': ' + c.labels.map(function(l, j){ return l + ' ' + N(c.sets[0].data[j]); }).join(', ')) + '"></canvas></div>') + '</section>'; }).join('') + '</div>';
+    var tot = b.querySelector('.tv-tot b'); // a very long number still fits its card
+    if(tot){ tot.textContent = N(tot.dataset.v); var room = tot.parentNode.clientWidth - px * 4.8, k = tot.scrollWidth; if(k > room) tot.style.fontSize = Math.floor(px * 9 * room / k) + 'px'; }
+    setTimeout(function(){ if(!tv) return; b.classList.remove('out'); [].forEach.call(b.querySelectorAll('b[data-v]'), function(x){ gear(x, +x.dataset.v, 1100); }); }, 40);
+    (s.ch || []).forEach(function(c, i){
+      if(c.list) return; var f = {size:Math.round(px * 1.35), family:'Inter'};
+      var max = Math.max.apply(null, c.sets[0].data.concat([1])), ax = {beginAtZero:true, suggestedMax:max * (c.side ? 1.14 : 1.2), display:false}, cat = {grid:{display:false}, border:{display:false}, ticks:{autoSkip:false, maxRotation:0, font:f, callback:c.side ? function(v){ var t = String(this.getLabelForValue(v)); return t.length > 30 ? t.slice(0, 29) + '…' : t; } : function(v){ var t = String(this.getLabelForValue(v)); return c.labels.length > 7 ? t.replace(/ \d{2}(\d{2})$/, ' $1') : t; }}};
+      var ch = makeChart('tv_' + i, 'bar', {labels:c.labels, datasets:[{data:c.sets[0].data, backgroundColor:c.side ? PALETTE[0] + 'dd' : c.labels.map(function(_, j){ return PALETTE[(c.labels === BLD ? j : 0) % PALETTE.length] + 'dd'; }), borderRadius:Math.round(px * .5), maxBarThickness:px * 7}]},
+        {indexAxis:c.side ? 'y' : 'x', events:[], plugins:{legend:{display:false}, tooltip:{enabled:false}}, scales:c.side ? {x:ax, y:cat} : {x:cat, y:ax}});
+      if(ch){ delete charts['tv_' + i]; ch.$tv = {px:px, side:c.side}; tv.ch.push(ch); }
+    });
+    [].forEach.call(tv.w.el.querySelectorAll('.tv-dots button'), function(d, i){ d.className = i < tv.i ? 'done' : i === tv.i ? 'on' : ''; if(i === tv.i) d.setAttribute('aria-current', 'true'); else d.removeAttribute('aria-current'); });
+    tvTimer();
+  }
+  function tvTimer(){ clearTimeout(tv.t); tv.w.el.style.setProperty('--ms', tv.sec + 's'); tv.w.el.classList.toggle('hold', tv.hold); if(!tv.hold) tv.t = setTimeout(function(){ tvGo(1); }, tv.sec * 1000); }
+  function tvGo(n, to){
+    if(!tv) return; clearTimeout(tv.t); var next = to != null ? to : tv.i + n;
+    if(next >= tv.list.length || next < 0 || tv.stamp !== window.__mblLastLiveStamp){ tv.stamp = window.__mblLastLiveStamp; tv.list = slides(); } // newly published numbers join by themselves
+    tv.i = (next + tv.list.length) % tv.list.length; tv.body.classList.add('out'); tv.t = setTimeout(tvDraw, 330);
+  }
+  function openTv(){
+    if(stack.length || typeof Chart === 'undefined') return; if(!Chart.registry.plugins.items.mblTvValues) Chart.register(VALUES); var list = slides(); if(!list.length){ showToast('There is no data to show yet.', 'info'); return; }
+    var w = open('tv', 'Meeting mode', function(){ clearTimeout(tv.t); clearInterval(tv.c); clearTimeout(tv.q); tv.kill(); window.removeEventListener('resize', tv.rs); document.removeEventListener('fullscreenchange', tv.fs); try{ if(tv.lock) tv.lock.release(); }catch(e){} tv = null; if(document.fullscreenElement) document.exitFullscreen().catch(function(){}); });
+    var sec = 15; try{ sec = +localStorage.getItem('MBL_TV_SEC') || 15; }catch(e){}
+    w.el.innerHTML = '<header class="tv-head"><img src="/logo-side.png" alt="MBL"><h1></h1><div class="tv-clock"><b></b><span></span></div></header><main class="tv-body"></main><footer class="tv-foot"><button type="button" class="tv-b" data-t="sec" title="Time for each screen"></button><div class="tv-dots">' + list.map(function(s, i){ return '<button type="button" data-t="' + i + '" title="' + E(s.t) + '" aria-label="' + E(s.t) + '"><i></i></button>'; }).join('') + '</div><button type="button" class="tv-b" data-t="prev" aria-label="Previous" title="Previous"><i class="fas fa-chevron-left" aria-hidden="true"></i></button><button type="button" class="tv-b" data-t="hold"></button><button type="button" class="tv-b" data-t="next" aria-label="Next" title="Next"><i class="fas fa-chevron-right" aria-hidden="true"></i></button><button type="button" class="tv-b" data-t="out"><i class="fas fa-times" aria-hidden="true"></i>Exit</button></footer>';
+    tv = {w:w, list:list, i:0, sec:sec, hold:false, ch:[], body:w.el.querySelector('.tv-body'), stamp:window.__mblLastLiveStamp, kill:function(){ tv.ch.forEach(function(c){ c.destroy(); }); tv.ch = []; }};
+    var label = function(){ w.el.querySelector('[data-t="sec"]').textContent = tv.sec + ' seconds'; var h = w.el.querySelector('[data-t="hold"]'); h.innerHTML = '<i class="fas ' + (tv.hold ? 'fa-play' : 'fa-pause') + '" aria-hidden="true"></i>' + (tv.hold ? 'Play' : 'Pause'); };
+    var clock = function(){ var n = new Date(); w.el.querySelector('.tv-clock b').textContent = n.toLocaleTimeString('en-GB', {hour:'2-digit', minute:'2-digit'}); w.el.querySelector('.tv-clock span').textContent = n.toLocaleDateString('en-GB', {weekday:'long', day:'numeric', month:'long', year:'numeric'}); };
+    var wake = function(){ if(!tv) return; w.el.classList.remove('idle'); clearTimeout(tv.q); tv.q = setTimeout(function(){ if(tv && !w.el.contains(document.activeElement && document.activeElement.matches(':focus-visible') ? document.activeElement : null)) w.el.classList.add('idle'); }, 4000); };
+    var act = function(a){ if(a === 'out') return close(w); if(a === 'prev') tvGo(-1); else if(a === 'next') tvGo(1); else if(a === 'hold'){ tv.hold = !tv.hold; label(); tvTimer(); } else if(a === 'sec'){ tv.sec = TV_SEC[(TV_SEC.indexOf(tv.sec) + 1) % TV_SEC.length]; try{ localStorage.setItem('MBL_TV_SEC', tv.sec); }catch(e){} label(); tvTimer(); } else tvGo(0, +a); };
+    w.key = function(e){ wake(); var k = {ArrowRight:'next', PageDown:'next', ArrowLeft:'prev', PageUp:'prev'}[e.key] || (e.key === ' ' && document.activeElement.tagName !== 'BUTTON' ? 'hold' : ''); if(!k) return false; e.preventDefault(); act(k); return true; };
+    w.el.addEventListener('click', function(e){ var b = e.target.closest('[data-t]'); if(b) act(b.dataset.t); }); w.el.addEventListener('mousemove', wake); w.el.addEventListener('touchstart', wake, {passive:true});
+    var was = false; tv.fs = function(){ if(document.fullscreenElement) was = true; else if(was) close(w); }; document.addEventListener('fullscreenchange', tv.fs);
+    var rt; tv.rs = function(){ clearTimeout(rt); rt = setTimeout(function(){ if(tv) tvDraw(); }, 250); }; window.addEventListener('resize', tv.rs);
+    label(); clock(); tv.c = setInterval(clock, 5000); tvDraw(); wake(); w.el.setAttribute('tabindex', '-1'); w.el.focus({preventScroll:true});
+    try{ if(w.el.requestFullscreen) document.documentElement.requestFullscreen().catch(function(){}); }catch(e){}
+    try{ if(navigator.wakeLock) navigator.wakeLock.request('screen').then(function(l){ if(tv) tv.lock = l; else l.release(); }).catch(function(){}); }catch(e){}
+  }
+  window.mblMeeting = openTv;
+})();
+</script>
+<!-- EXPLORE END -->
 </body>
 </html>
