@@ -457,7 +457,8 @@ function pageHome(){
   return h + stampLine();
 }
 function ageNote(rows){ var t = addDays(today(), -7), n = rows.filter(function(r){ var k = dk(r['Event Date']); return k && k < t; }).length; return n === rows.length ? (n === 1 ? 'Older than 7 days' : 'All older than 7 days') : n ? fmt(n) + ' older than 7 days' : 'All from the last 7 days'; }
-function stampLine(){ if(!META.updatedAt) return ''; var d = new Date(META.updatedAt); return '<p class="hint">Published ' + dShow(iso(d)) + ' at ' + pad(d.getHours()) + ':' + pad(d.getMinutes()) + '.</p>'; }
+var APP_V = 5; // the same number as V in app/sw.js
+function stampLine(){ if(!META.updatedAt) return '<p class="hint">App version ' + APP_V + '.</p>'; var d = new Date(META.updatedAt); return '<p class="hint">Published ' + dShow(iso(d)) + ' at ' + pad(d.getHours()) + ':' + pad(d.getMinutes()) + '. App version ' + APP_V + '.</p>'; }
 function byDate(k){ var c = REG[k].date, R = rowsOf(k); return function(a, b){ var x = dk(R[a][c]), y = dk(R[b][c]); return x < y ? 1 : x > y ? -1 : b - a; }; }
 function officer(x, i){
   var m = (D.hseTeam || []).filter(function(t){ return String(t.Name || '').replace(/\s+/g, ' ').trim() === x.name; })[0], idx = (D.hseTeam || []).indexOf(m);
@@ -841,5 +842,14 @@ get('core').then(function(c){
   if(!c || !c.appData) return refresh();
   return Promise.all([get('photos'), get('meta')]).then(function(x){ adopt(c, x[0], x[1]); draw(); return check(); });
 });
-if('serviceWorker' in navigator) navigator.serviceWorker.register('/app/sw.js', {scope: '/app/'}).catch(function(){});
+// A new version of the app is looked for on opening, on coming back to it and every 10 minutes
+if('serviceWorker' in navigator){
+  var swc = navigator.serviceWorker, reg = null, looked = Date.now(), had = !!swc.controller;
+  var look = function(){ if(!reg || document.hidden || Date.now() - looked < 15000) return; looked = Date.now(); reg.update().catch(function(){}); };
+  swc.register('/app/sw.js', {scope: '/app/', updateViaCache: 'none'}).then(function(r){ reg = r; }).catch(function(){});
+  // The new version is ready: show it (the service worker normally does this first)
+  swc.addEventListener('controllerchange', function(){ if(had) setTimeout(function(){ location.reload(); }, 1200); had = true; });
+  document.addEventListener('visibilitychange', look); window.addEventListener('focus', look); window.addEventListener('online', look);
+  setInterval(function(){ if(Date.now() - looked > 600000) look(); }, 60000);
+}
 })();
