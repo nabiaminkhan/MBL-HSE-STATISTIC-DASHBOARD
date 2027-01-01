@@ -522,7 +522,7 @@ body.viewer-mode .gp-card-btns{display:none!important;}
   .chart-grid,.charts-grid{grid-template-columns:minmax(0,1fr) !important}
   .chart-grid > *,.charts-grid > *{grid-column:1/-1 !important;min-width:0}
   .hse-kpi-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
-  .hse-kpi-grid .hse-kpi:first-child{grid-column:1/-1}
+  .hse-kpi-grid > :first-child{grid-column:1/-1}
   .hse-filters{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
   .hse-filters input{grid-column:1/-1}
   .hse-filters input,.hse-filters select{min-width:0;width:100%}
@@ -3645,6 +3645,18 @@ body[data-theme] .kpi-safe-face .kpi-icon,body[data-theme] .kpi-safe-face.back .
 .kpi-spark .ln{fill:none;stroke:var(--top-a);stroke-width:2.6;stroke-linejoin:round;stroke-linecap:round;filter:drop-shadow(0 0 5px color-mix(in srgb,var(--top-a) 65%,transparent)) drop-shadow(0 5px 12px color-mix(in srgb,var(--top-a) 45%,transparent));}
 @media (max-width:640px){.kpi-spark{width:100%;height:46%;}}
 
+/* the page's total: the dark card, first and largest */
+body[data-theme] .content-area .kpi-card.kpi-elongated[style]{--edge:transparent;--tone:var(--top-a);}
+body[data-theme] .content-area .kpi-card.kpi-elongated[style] .kpi-sub[style]{color:var(--top-t2) !important;position:relative;z-index:2;font-size:13px !important;}
+body[data-theme] .content-area .kpi-card.kpi-elongated[style] .kpi-icon,body[data-theme] .content-area .kpi-card.kpi-elongated[style] .kpi-icon i{color:var(--top-a) !important;}
+body[data-theme] .kpi-elongated .kpi-label{padding-right:52px !important;}
+body[data-theme] .kpi-card.kpi-elongated:hover{background:radial-gradient(46% 120% at 100% 20%,color-mix(in srgb,var(--mint) 20%,transparent),transparent 100%),radial-gradient(50% 110% at 8% 110%,color-mix(in srgb,var(--top-a) 15%,transparent),transparent 100%),linear-gradient(100deg,var(--top),var(--top3)) !important;}
+@media (min-width:1100px){
+  .mbl-ti-panel .kpi-grid.mbl-ti-kpis{grid-template-columns:minmax(0,2fr) repeat(3,minmax(0,1fr)) !important;}
+  .hse-kpi-grid{grid-template-columns:minmax(0,2fr) repeat(4,minmax(0,1fr)) !important;}
+  .mbl-ti-kpis > .kpi-elongated,.hse-kpi-grid > .kpi-elongated{grid-column:auto;}
+}
+
 /* manhours by year */
 body[data-theme] .kpi-grid.mbl-yrs{grid-column:1/-1;margin:0;}
 .kpi-nt{font-size:13px;line-height:1.35;color:var(--t-text-2);margin-top:10px;}
@@ -4586,14 +4598,14 @@ function kpiCard(label, value, color, icon, trend){
     '<div class="kpi-label">' + label + '</div>' +
     '<div class="kpi-value' + ((typeof value === 'number' || /^[\d.,%\s]+$/.test(String(value))) ? '' : ' kpi-value-text') + '" style="color:' + color + '">' + value.toLocaleString() + '</div>' + (trend || '') + '</div>';
 }
-function kpiCardSpecial(label, value, color, icon){
+function kpiCardSpecial(label, value, color, icon, note, id){
   // Generic elongated KPI (theme-aware via CSS vars; color is fallback only)
   var displayVal = (typeof value === 'number') ? value.toLocaleString() : String(value);
   return '<div class="kpi-card kpi-elongated animate-in" style="--card-accent:' + (color||'var(--accent-cyan)') + '">' +
     '<div class="kpi-sweep"></div>' +
     '<div class="kpi-icon"><i class="fas ' + (icon||'fa-chart-line') + '"></i></div>' +
     '<div class="kpi-label">' + label + '</div>' +
-    '<div class="kpi-value">' + displayVal + '</div>' +
+    '<div class="kpi-value"' + (id ? ' id="' + id + '"' : '') + '>' + displayVal + '</div>' + (note || '') +
     '<div class="kpi-underline"></div>' +
     '</div>';
 }
@@ -5182,6 +5194,7 @@ function mblTiPanelKPIs(sk, color){
   const rows = d.rows || [];
   const sub = (t) => '<div class="kpi-sub" style="color:var(--text-muted);font-size:11.5px;margin-top:4px;line-height:1.35">' + t + '</div>';
   const card = (label, value, icon, note) => kpiCard(label, value, color, icon).replace(/<\/div>$/, sub(note) + '</div>');
+  const total = (label, value, icon, note) => kpiCardSpecial(label, value, color, icon, sub(note));
   const num = (n) => n.toLocaleString();
   const comps = Object.keys(mblTiCount(rows, mblTiCompanyOf(d))).length;
   const now = new Date();
@@ -5202,7 +5215,7 @@ function mblTiPanelKPIs(sk, color){
   let html = '';
   if(sk === 'induction'){
     const people = mblTiPeople(rows);
-    html += card('Total Inductions', rows.length, 'fa-clipboard-check', num(people) + ' different people<br>' + num(rows.length - people) + ' repeat entries');
+    html += total('Total Inductions', rows.length, 'fa-clipboard-check', num(people) + ' different people<br>' + num(rows.length - people) + ' repeat entries');
     html += card('This Month', inMonth.length, 'fa-calendar-alt', 'Inducted in ' + mon(today) + '<br>' + mon(pmStart) + ': ' + num(inPrev.length));
     html += card('Last 7 Days', inWeek.length, 'fa-calendar-week', 'Inducted ' + day(wkStart) + ' – ' + day(today));
     const nats = Object.keys(countBy(rows, 'Nationality')).length;
@@ -5213,12 +5226,12 @@ function mblTiPanelKPIs(sk, color){
     const topics = Object.keys(countBy(rows, 'Training Topic')).length;
     if(mblTiHas(d, 'Training Hours')){
       const blds = Object.keys(countBy(rows, 'Building/Area')).length;
-      html += card('Training Hours', mblTiHours(d, rows), 'fa-clock', num(real.length) + ' attendances<br>' + num(mblTiPeople(real)) + ' different people');
+      html += total('Training Hours', mblTiHours(d, rows), 'fa-clock', num(real.length) + ' attendances<br>' + num(mblTiPeople(real)) + ' different people');
       html += card('This Month', mblTiHours(d, inMonth), 'fa-calendar-alt', 'Hours in ' + mon(today) + '<br>' + mon(pmStart) + ': ' + num(mblTiHours(d, inPrev)));
       html += card('Training Topics', topics, 'fa-book', 'Different topics delivered');
       html += card('Companies', comps, 'fa-building', 'Trained in ' + num(blds) + ' building' + (blds === 1 ? '' : 's'));
     } else {
-      html += card('Trainees', real.length, 'fa-user-graduate', 'Task training tracker');
+      html += total('Trainees', real.length, 'fa-user-graduate', 'Task training tracker');
       html += card('Training Hours', real.length * 2, 'fa-clock', '2 hours per trainee');
       html += card('Training Topics', topics, 'fa-book', 'Different courses delivered');
       html += card('Companies', comps, 'fa-building', 'Trained, name variants merged');
@@ -5292,13 +5305,13 @@ function buildCategoryKPIs(cat, activeSubKey){
     if(sk==='training'){
       const trainedEmps = d.total_rows;
       const trainingHours = trainedEmps * 2;
-      html += kpiCard('Trained Employees', trainedEmps, cat.color, 'fa-user-graduate');
+      html += kpiCardSpecial('Trained Employees', trainedEmps, cat.color, 'fa-user-graduate');
       html += kpiCard('Training Hours', trainingHours.toLocaleString(), cat.color, 'fa-clock');
       const topics = countBy(d.rows,'Training Topic');
       html += kpiCard('Training Topics', Object.keys(topics).length, '#00897b', 'fa-book');
     }
     else if(sk==='induction'){
-      html += kpiCard('Total Inductions', d.total_rows, cat.color, 'fa-clipboard-check');
+      html += kpiCardSpecial('Total Inductions', d.total_rows, cat.color, 'fa-clipboard-check');
       const companies = countBy(d.rows,'Company');
       html += kpiCard('Companies', Object.keys(companies).length, '#00897b', 'fa-building');
     }
@@ -5316,7 +5329,7 @@ function buildCategoryKPIs(cat, activeSubKey){
       var eqAccent = (eqTh && eqTh.accent) || (getComputedStyle(document.body).getPropertyValue('--accent-cyan').trim()) || cat.color || '#00bcd4';
       var eqMint = (eqTh && eqTh.palette && eqTh.palette[2]) || eqAccent;
       var eqTeal = (eqTh && eqTh.palette && eqTh.palette[1]) || eqAccent;
-      html += kpiCard('Total Equipment', erows.length, eqAccent, 'fa-truck');
+      html += kpiCardSpecial('Total Equipment', erows.length, eqAccent, 'fa-truck');
       html += kpiCard('Expired', st.EXPIRED||0, '#ef5350', 'fa-times-circle');
       html += kpiCard('Alert ≤30 days', st.ALERT||0, '#ffb74d', 'fa-exclamation-triangle');
       html += kpiCard('Valid', st.VALID||0, '#66bb6a', 'fa-check-circle');
@@ -5326,7 +5339,7 @@ function buildCategoryKPIs(cat, activeSubKey){
       html += kpiCard('Equipment Types', Object.keys(types).filter(Boolean).length, eqMint, 'fa-cogs');
     }
     else if(sk==='observations'){
-      html += kpiCard('Total Observations', d.total_rows, cat.color, 'fa-eye');
+      html += kpiCardSpecial('Total Observations', d.total_rows, cat.color, 'fa-eye');
       const types = countBy(d.rows,'Type Of Observation');
       html += kpiCard('Unsafe Conditions', types['Unsafe Condition']||0, '#ef5350', 'fa-times-circle');
       html += kpiCard('Good Practices', types['Good Practice']||0, '#66bb6a', 'fa-check-circle');
@@ -5343,7 +5356,7 @@ function buildCategoryKPIs(cat, activeSubKey){
       }
     }
     else if(sk==='incidents'){
-      html += kpiCard('Total Incidents', d.total_rows, cat.color, 'fa-exclamation-circle');
+      html += kpiCardSpecial('Total Incidents', d.total_rows, cat.color, 'fa-exclamation-circle');
       const types = countBy(d.rows,'Event Type');
       html += kpiCard('Event Types', Object.keys(types).length, '#00897b', 'fa-list');
       // Incident categories as expandable dropdown (all categories + counts)
@@ -5367,7 +5380,7 @@ function buildCategoryKPIs(cat, activeSubKey){
       html += '</div></div></div>';
     }
     else if(sk==='violations'){
-      html += kpiCard('Total Violations', d.total_rows, cat.color, 'fa-exclamation-triangle');
+      html += kpiCardSpecial('Total Violations', d.total_rows, cat.color, 'fa-exclamation-triangle');
       const cats = countBy(d.rows,'VIOLATION CATEGORY'); const topCat = Object.entries(cats).sort((a,b)=>b[1]-a[1])[0];
       html += kpiCard('Top Category', topCat?topCat[0]:'N/A', '#00897b', 'fa-tag');
       const byComp = countBy(d.rows,'COMPANY'); const topComp = Object.entries(byComp).sort((a,b)=>b[1]-a[1])[0];
@@ -5381,7 +5394,7 @@ function buildCategoryKPIs(cat, activeSubKey){
       });
     }
     else if(sk==='hira'){
-      html += kpiCard('Total HIRA Items', d.total_rows, cat.color, 'fa-clipboard-list');
+      html += kpiCardSpecial('Total HIRA Items', d.total_rows, cat.color, 'fa-clipboard-list');
       const ratings = countBy(d.rows,'Pre-Mitigation\nRating');
       html += kpiCard('Critical Hazards', ratings['Critical']||0, '#ef5350', 'fa-radiation');
       html += kpiCard('High Hazards', ratings['High']||0, '#ff7043', 'fa-fire');
@@ -5426,7 +5439,7 @@ function buildCategoryKPIs(cat, activeSubKey){
       if(dOver) html += kpiCard('Overdue', dOver, '#ef5350', 'fa-clock');
     }
     else{
-      html += kpiCard('Total Records', d.total_rows, cat.color, cat.icon.replace('fa-',''));
+      html += kpiCardSpecial('Total Records', d.total_rows, cat.color, 'fa-table');
     }
   });
   html += '</div>';
@@ -8485,7 +8498,7 @@ function pdfCollectKpis(scopeSel){
       var l=card.querySelector('.kpi-label'), v=card.querySelector('.kpi-value');
       if(!l||!v) return;
       var col;
-      try{ col=card.classList.contains('kpi-safe-face')?pdfThemePrimary():pdfRgb(getComputedStyle(v).color); }catch(e){ col=PDF_C.accent; }
+      try{ col=(card.classList.contains('kpi-safe-face')||card.classList.contains('kpi-elongated'))?pdfThemePrimary():pdfRgb(getComputedStyle(v).color); }catch(e){ col=PDF_C.accent; }
       out.push({label:pdfTxt(l.textContent), value:pdfTxt(v.getAttribute('data-full')||v.textContent), color:col});
     });
   }catch(e){}
@@ -9888,7 +9901,7 @@ function mblSelectOfficer(name){
   html += '<div class="card-header"><div class="card-title"><i class="fas fa-chart-line"></i> Live Report · '+stats.name+'</div>';
   html += '<div class="card-actions"><button class="header-btn btn-accent" onclick="generateOfficerReport(\''+String(name).replace(/'/g,"\\'")+'\')"><i class="fas fa-file-pdf"></i> Download Report</button></div></div>';
   html += '<div class="kpi-grid" style="padding:16px">';
-  html += kpiCard('Overall Activity', t.overall, '#ab47bc', 'fa-star');
+  html += kpiCardSpecial('Overall Activity', t.overall, '#ab47bc', 'fa-star');
   html += kpiCard('Violations Issued', t.violations, '#ef5350', 'fa-exclamation-triangle');
   html += kpiCard('Observations Taken', t.observations, '#26a69a', 'fa-eye');
   html += kpiCard('Good Practices (Obs + Gallery)', t.goodPractices, '#66bb6a', 'fa-thumbs-up');
@@ -10974,7 +10987,7 @@ async function renderHSETeamPage(){
   
   // KPI Section
   html += '<div class="hse-kpi-grid animate-in">';
-  html += '<div class="hse-kpi"><b id="hse-kpi1">0</b><small>Total Personnel</small></div>';
+  html += kpiCardSpecial('Total Personnel', 0, '', 'fa-users', '', 'hse-kpi1');
   html += '<div class="hse-kpi"><b id="hse-kpi2">0</b><small>Interviewed</small></div>';
   html += '<div class="hse-kpi"><b id="hse-kpi3">0</b><small>Pending</small></div>';
   html += '<div class="hse-kpi"><b id="hse-kpi4">0</b><small>Companies</small></div>';
@@ -13562,7 +13575,7 @@ function renderCapaPage(){
   var filter = (document.getElementById('capaFilterStatus')||{}).value || '';
   var q = ((document.getElementById('capaSearch')||{}).value||'').toLowerCase();
   var html = '<div class="kpi-grid">';
-  html += kpiCard('Total Actions', st.total, '#26c6da', 'fa-tasks');
+  html += kpiCardSpecial('Total Actions', st.total, '#26c6da', 'fa-tasks');
   html += kpiCard('Open', st.open, '#ef5350', 'fa-folder-open');
   html += kpiCard('In Progress', st.inProgress, '#ffa726', 'fa-spinner');
   html += kpiCard('Closed', st.closed, '#66bb6a', 'fa-check-circle');
@@ -14417,7 +14430,7 @@ function renderClinicPage(){
   var html = '';
   // KPI cards
   html += '<div class="kpi-grid">';
-  html += kpiCard('Total Illness Cases', k.total, '#26c6da', 'fa-notes-medical');
+  html += kpiCardSpecial('Total Illness Cases', k.total, '#26c6da', 'fa-notes-medical');
   html += kpiCard('First Aid Cases', k.firstAid, '#ef5350', 'fa-briefcase-medical');
   html += kpiCard('Occupational Illness', k.occupational, '#ff7043', 'fa-hard-hat');
   html += kpiCard('Non-Occupational', k.nonOccupational, '#ab47bc', 'fa-user-injured');
@@ -15386,7 +15399,7 @@ function mblShowWeightedOfficer(name, period){
   el.style.cssText = 'margin:0 16px 16px;padding:14px';
   el.innerHTML = '<div style="font-weight:700;margin-bottom:8px">Weighted scorecard · '+period.toUpperCase()+'</div>'+
     '<div class="kpi-grid">'+
-    kpiCard('Weighted Score', s.score, '#ab47bc', 'fa-star')+
+    kpiCardSpecial('Weighted Score', s.score, '#ab47bc', 'fa-star')+
     kpiCard('Good Practices ×3', s.goodPractices, '#66bb6a', 'fa-thumbs-up')+
     kpiCard('Observations ×2', s.observations, '#26a69a', 'fa-eye')+
     kpiCard('Drills ×2', s.drills, '#ff8a65', 'fa-bullhorn')+
