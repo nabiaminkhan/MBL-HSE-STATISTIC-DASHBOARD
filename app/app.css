@@ -80,6 +80,10 @@ main{outline:0;padding:0 var(--p) calc(108px + env(safe-area-inset-bottom));max-
 .hero .big{font-family:BarlowNum;font-weight:700;font-size:clamp(56px,calc(18.5vw / var(--k)),84px);line-height:1;letter-spacing:-.02em;margin:2px 0 8px;width:max-content;max-width:100%;background:linear-gradient(#fff 34%,var(--mint));-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(0 4px 20px color-mix(in srgb,var(--mint) 28%,transparent))}
 .hero .sub{color:var(--top-t2);font-size:14.5px}
 .hero .sub b{color:var(--top-t);font-weight:600;font-size:17px;font-family:BarlowNum}
+.yrs{display:flex;gap:10px;margin-top:14px;position:relative;z-index:1}
+.yrs>div{flex:1;min-width:0;padding:10px 12px 11px;border-radius:16px;border:1px solid rgba(255,255,255,.16);background:linear-gradient(rgba(255,255,255,.13),rgba(255,255,255,.05))}
+.yrs em,.yrs small{display:block;font-style:normal;font-size:13px;line-height:1.25;color:var(--top-t2);white-space:nowrap}
+.yrs b{display:block;font-family:BarlowNum;font-weight:700;font-size:23px;line-height:1.1;margin:3px 0 2px;color:var(--top-t)}
 .spark{display:block;width:calc(100% + 2 * var(--side));height:84px;margin:14px calc(-1 * var(--side)) 0;overflow:visible}
 .spark .ln{fill:none;stroke:var(--top-a);stroke-width:2.6;stroke-linejoin:round;stroke-linecap:round;filter:drop-shadow(0 0 5px color-mix(in srgb,var(--top-a) 65%,transparent)) drop-shadow(0 5px 12px color-mix(in srgb,var(--top-a) 45%,transparent))}
 .plots{position:relative;display:flex;gap:10px;overflow-x:auto;scrollbar-width:none;margin:0 calc(-1 * var(--side));padding:14px var(--side) 22px}
@@ -159,6 +163,14 @@ main{outline:0;padding:0 var(--p) calc(108px + env(safe-area-inset-bottom));max-
 .hb i{display:block;height:7px;margin-top:5px;background:var(--card2);border-radius:4px;overflow:hidden}
 .hb i u{display:block;height:100%;background:var(--a);border-radius:4px;min-width:3px}
 a.hb:active{background:var(--card2)}
+.yt{width:100%;border-collapse:collapse;margin-top:8px}
+.yt th,.yt td{padding:9px 0 9px 6px;text-align:right;font-size:14px;font-weight:500;white-space:nowrap;border-top:1px solid color-mix(in srgb,var(--t) 9%,transparent)}
+.yt td{font-family:BarlowNum;font-weight:600;font-size:16px}
+.yt thead>tr>*{border-top:0;font-weight:600;vertical-align:bottom}
+.yt small{display:block;font-size:12px;font-weight:500;color:var(--t2)}
+.yt tbody th{text-align:left;padding-left:0;color:var(--t2)}
+.yt td:last-child{font-weight:700}
+.yt .tot>*{color:var(--t);font-weight:700}
 .cols{display:flex;align-items:flex-end;gap:5px;height:168px;margin-top:12px}
 .cols>*{flex:1;min-width:0;height:100%;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;font-size:12px;color:var(--t2)}
 .cols b{font-family:BarlowNum;font-weight:600;font-size:13px;color:var(--t);margin-bottom:3px}
@@ -276,7 +288,7 @@ dialog.pic img{display:block;width:100%;height:calc(100dvh / var(--k) - 60px);ob
 .mid .figs{grid-template-columns:repeat(3,1fr)}.mid .figs>:last-child:nth-child(n){grid-column:auto}.mid .figs>:last-child:nth-child(3n+2){grid-column:span 2}.mid .figs>:last-child:nth-child(3n+1){grid-column:1/-1}
 
 .mid .figs:has(>:last-child:nth-child(4)){grid-template-columns:repeat(4,1fr)}.mid .figs>:last-child:nth-child(4){grid-column:auto}
-.tiny{--p:14px}.tiny .brand span{display:none}.tiny .figs{gap:10px}.tiny .figs .v{font-size:32px}.tiny .figs>*{padding:14px}
+.tiny{--p:14px}.tiny .brand span{display:none}.tiny .figs{gap:10px}.tiny .figs .v{font-size:32px}.tiny .figs>*{padding:14px}.tiny .yrs{gap:7px}.tiny .yrs>div{padding:9px 8px 10px 10px;border-radius:14px}.tiny .yrs b{font-size:20px}.tiny .yrs :is(em,small){font-size:12px}.tiny .yt td{font-size:15px}.tiny .yt th{font-size:13px}
 
 /* arriving on a page: one quick rise in reading order, then still */
 @keyframes rise{from{opacity:0;transform:translateY(18px)}}

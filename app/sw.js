@@ -1,7 +1,7 @@
 /* Offline support for the phone app only (scope /app/).
    App files are kept as one matching set; raise V on every release.
    Published data is never cached here: the app keeps its own copy. */
-const V = 'mbl-app-v3';
+const V = 'mbl-app-v4';
 const FILES = ['/app/', '/app/app.css', '/app/app.js', '/app/icons.js', '/app/mark-wide.png', '/app/manifest.json',
   '/app/fonts/barlow-latin-400-normal.woff2', '/app/fonts/barlow-latin-500-normal.woff2', '/app/fonts/barlow-latin-600-normal.woff2',
   '/app/fonts/barlow-semi-condensed-latin-600-normal.woff2', '/app/fonts/barlow-semi-condensed-latin-700-normal.woff2'];

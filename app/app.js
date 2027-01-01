@@ -312,6 +312,28 @@ function periods(rows){
   return o;
 }
 
+/* manhours by year: each year, the latest month, and the project so far (b = one building) */
+function mhSum(rows, b){
+  var o = {mh: 0, ot: 0, mp: 0, days: 0, peak: 0, pk: '', b: {}};
+  PLOTS.forEach(function(p){ o.b[p] = 0; });
+  rows.forEach(function(r){ var n = num(b ? r[b + ' MP'] : r['Total MP']); o.mh += num(b ? r[MHCOL[b]] : r['Total MH']); o.ot += num(r['OT MH']); o.mp += n; if(n) o.days++; if(n > o.peak){ o.peak = n; o.pk = dk(r['Date']); } PLOTS.forEach(function(p){ o.b[p] += num(r[MHCOL[p]]); }); });
+  o.avg = o.days ? o.mp / o.days : 0;
+  return o;
+}
+function mhPeriods(rows, b){
+  var by = {}, mon = {}, now = +today().slice(0, 4), ys, last, m;
+  rows.forEach(function(r){ var k = dk(r['Date']); if(!k) return; (by[k.slice(0, 4)] = by[k.slice(0, 4)] || []).push(r); (mon[k.slice(0, 7)] = mon[k.slice(0, 7)] || []).push(r); });
+  ys = Object.keys(by).map(Number).sort(function(a, c){ return a - c; });
+  if(ys.length && ys[ys.length - 1] === now - 1){ ys.push(now); by[now] = []; } // a new year starts at zero
+  last = ys[ys.length - 1]; m = Object.keys(mon).sort().pop();
+  return {all: mhSum(rows, b), years: ys.slice(-3).map(function(y){ return {y: y, sum: mhSum(by[y], b), name: y === last ? 'Year to date' : 'Full year'}; }), month: m ? {name: mShow(m).slice(0, 3) + ' ' + m.slice(0, 4), sum: mhSum(mon[m], b)} : null};
+}
+function yearTable(title, P, rows, foot){
+  var c = P.years.map(function(y){ return [y.y, y.name, y.sum]; }).concat(P.years.length > 1 ? [['Project', 'To date', P.all]] : []), f = function(v){ return fmt(Math.round(v)); };
+  return '<section class="card ch"><h3 class="ct">' + esc(title) + '</h3><table class="yt"><thead><tr><td></td>' + c.map(function(x){ return '<th scope="col">' + x[0] + '<small>' + x[1] + '</small></th>'; }).join('') + '</tr></thead><tbody>'
+    + rows.map(function(r, i){ return '<tr' + (foot && i === rows.length - 1 ? ' class="tot"' : '') + '><th scope="row">' + esc(r[0]) + '</th>' + c.map(function(x){ return '<td>' + f(r[1](x[2])) + '</td>'; }).join('') + '</tr>'; }).join('') + '</tbody></table></section>';
+}
+
 /* ---------- drawn pieces ---------- */
 function figs(list){
   return '<div class="figs">' + list.map(function(x){
@@ -403,11 +425,14 @@ function pageHome(){
   var hr = function(k, o){ o = o || {}; if(plot) o.plot = plot; return Object.keys(o).length ? L(k, o) : base(k); };
   var last = mp.filter(function(r){ return dk(r['Date']); }).sort(function(a, b){ return dk(a['Date']) < dk(b['Date']) ? -1 : 1; }).pop();
   var byM = {}; mp.forEach(function(r){ var k = dk(r['Date']).slice(0, 7); if(k) byM[k] = (byM[k] || 0) + num(plot ? r[MHCOL[plot]] : r['Total MH']); });
-  var ks = Object.keys(byM).sort(), mx = Math.max.apply(null, ks.map(function(k){ return byM[k]; })) || 1;
+  var P = mhPeriods(mp, plot), ks = Object.keys(byM).sort();
+  if(ks.length > 2 && addDays(dk(last['Date']), 1).slice(0, 7) === ks[ks.length - 1]) ks.pop(); // a month still running would look like a drop
+  var mx = Math.max.apply(null, ks.map(function(k){ return byM[k]; })) || 1;
   var pts = ks.map(function(k, i){ return (i / Math.max(ks.length - 1, 1) * 360).toFixed(1) + ' ' + (60 - byM[k] / mx * 54).toFixed(1); });
   var inc = f('incidents'), openInc = inc.filter(function(r){ return !/closed|complete/i.test(String(r['Status'] || '')); }), lti = inc.filter(function(r){ return /^y/i.test(String(r['LTI?'] || '')); }).length;
-  var h = '<div class="hero"><div class="lab">' + (plot ? esc(plot) + ' safe manhours' : 'Safe manhours') + '</div><div class="big" data-n="hero">' + Math.round(mh).toLocaleString('en-US') + '</div><div class="sub">'
+  var h = '<div class="hero"><div class="lab">' + (plot ? esc(plot) + ' safe manhours' : 'Safe manhours') + ', project to date</div><div class="big" data-n="hero">' + Math.round(mh).toLocaleString('en-US') + '</div><div class="sub">'
     + (last ? '<b>' + fmt(num(plot ? last[plot + ' MP'] : last['Total MP'])) + '</b> on site ' + dShow(dk(last['Date'])) + ', the last day recorded' : 'No manpower recorded yet') + '</div>'
+    + (P.years.length ? '<div class="yrs">' + P.years.slice(-2).map(function(y){ return [y.y, y.sum.mh, y.name]; }).concat([[P.month.name, P.month.sum.mh, 'Month to date']]).map(function(x, i){ return '<div><em>' + x[0] + '</em><b data-n="yr' + i + '">' + fmt(Math.round(x[1])) + '</b><small>' + x[2] + '</small></div>'; }).join('') + '</div>' : '')
     + (pts.length > 1 ? '<svg class="spark" viewBox="0 0 360 64" preserveAspectRatio="none" role="img" aria-label="Manhours each month from ' + mShow(ks[0], 1) + ' to ' + mShow(ks[ks.length - 1], 1) + '"><defs><linearGradient id="sg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="var(--top-a)" stop-opacity=".42"/><stop offset="1" stop-color="var(--top-a)" stop-opacity="0"/></linearGradient></defs><path d="M0 64L' + pts.join('L') + 'L360 64Z" fill="url(#sg)"/><path class="ln" d="M' + pts.join('L') + '" vector-effect="non-scaling-stroke"/></svg>' : '<div style="height:14px"></div>')
     + '<div class="plots" role="group" aria-label="Building">' + [''].concat(PLOTS).map(function(p){ return '<button data-plot="' + p + '" aria-pressed="' + (p === plot) + '">' + (p || 'All buildings') + '</button>'; }).join('') + '</div></div>';
   if(offline) h += '<div class="off">' + ic('wifi-off') + '<span>No connection. Showing the copy saved on this phone.</span></div>';
@@ -526,10 +551,13 @@ function pageManpower(){
   var sum = function(c){ return mp.reduce(function(t, r){ return t + num(r[c]); }, 0); }, last = mp[mp.length - 1], peak = mp.reduce(function(a, r){ return num(r['Total MP']) > num(a['Total MP']) ? r : a; }, mp[0]), by = {};
   mp.forEach(function(r){ var k = dk(r['Date']).slice(0, 7); by[k] = (by[k] || 0) + num(r['Total MH']); });
   var ks = Object.keys(by).sort().slice(-8), pp = PLOTS.map(function(p){ return [p, sum(MHCOL[p])]; }).sort(function(a, b){ return b[1] - a[1]; }), t = sum('Total MH') || 1;
-  return '<div style="height:14px"></div>' + figs([['Safe manhours', fmt(Math.round(sum('Total MH'))), 'Since ' + dShow(dk(mp[0]['Date']))], ['Overtime manhours', fmt(Math.round(sum('OT MH'))), share(sum('OT MH'), t)], ['On site', fmt(num(last['Total MP'])), dShow(dk(last['Date']))], ['Highest day', fmt(num(peak['Total MP'])), dShow(dk(peak['Date']))]])
+  var P = mhPeriods(mp), A = P.all, dy = function(n){ return n ? pl(n, 'day') + ' on site' : 'No days entered yet'; };
+  return '<div style="height:14px"></div>' + figs([['Safe manhours', fmt(Math.round(A.mh)), 'Project to date, since ' + dShow(dk(mp[0]['Date']))]].concat(P.years.map(function(y){ return [y.y + ' safe manhours', fmt(Math.round(y.sum.mh)), y.name + ', ' + dy(y.sum.days).replace('No', 'no')]; }), [[P.month.name + ' manhours', fmt(Math.round(P.month.sum.mh)), 'Month to date, ' + dy(P.month.sum.days)], ['Overtime manhours', fmt(Math.round(A.ot)), share(A.ot, t) + ', project to date'], ['On site', fmt(num(last['Total MP'])), dShow(dk(last['Date']))], ['Highest day', fmt(num(peak['Total MP'])), dShow(dk(peak['Date']))], ['Total manpower', fmt(A.mp), 'Project to date, ' + dy(A.days)]]))
+    + yearTable('Year to date and project to date', P, [['Safe manhours', function(s){ return s.mh; }], ['Without overtime', function(s){ return s.mh - s.ot; }], ['Overtime', function(s){ return s.ot; }], ['Total manpower', function(s){ return s.mp; }], ['Average per day', function(s){ return s.avg; }], ['Highest day', function(s){ return s.peak; }], ['Days on site', function(s){ return s.days; }]])
     + trend('mp', 'Workers on site, last 60 days recorded', mp.slice(-60).map(function(r){ return [dk(r['Date']), num(r['Total MP'])]; }), 'workers')
     + colChart('Manhours by month', 'Thousands of hours. ' + mShow(ks[ks.length - 1], 1) + ' is highlighted', ks.map(function(k, i){ return [mShow(k), by[k] / 1000, i === ks.length - 1]; }))
-    + '<section class="card ch"><h3 class="ct">Manhours by building</h3>' + pp.map(function(x){ return '<div class="hb"><span class="l"><span>' + x[0] + '</span><b>' + fmt(x[1]) + '</b></span><i><u style="width:' + (x[1] / (pp[0][1] || 1) * 100) + '%"></u></i></div>'; }).join('') + '</section>'
+    + '<section class="card ch"><h3 class="ct">Manhours by building, project to date</h3>' + pp.map(function(x){ return '<div class="hb"><span class="l"><span>' + x[0] + '</span><b>' + fmt(x[1]) + '</b></span><i><u style="width:' + (x[1] / (pp[0][1] || 1) * 100) + '%"></u></i></div>'; }).join('') + '</section>'
+    + yearTable('Manhours by building and year', P, pp.map(function(x){ return [x[0], function(s){ return s.b[x[0]]; }]; }).concat([['All', function(s){ return s.mh; }]]), 1)
     + '<section class="sec"><h2>Last 14 days recorded</h2><div class="card">' + mp.slice(-14).reverse().map(function(r){ return '<div class="row"><span class="g"><span class="t1">' + dShow(dk(r['Date'])) + '</span><br><span class="t2">' + fmt(num(r['Total MH'])) + ' manhours</span></span><span class="n" style="margin-right:6px">' + fmt(num(r['Total MP'])) + '</span></div>'; }).join('') + '</div></section>';
 }
 function pageClinic(){

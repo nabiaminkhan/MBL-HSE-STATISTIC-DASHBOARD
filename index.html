@@ -3645,6 +3645,27 @@ body[data-theme] .kpi-safe-face .kpi-icon,body[data-theme] .kpi-safe-face.back .
 .kpi-spark .ln{fill:none;stroke:var(--top-a);stroke-width:2.6;stroke-linejoin:round;stroke-linecap:round;filter:drop-shadow(0 0 5px color-mix(in srgb,var(--top-a) 65%,transparent)) drop-shadow(0 5px 12px color-mix(in srgb,var(--top-a) 45%,transparent));}
 @media (max-width:640px){.kpi-spark{width:100%;height:46%;}}
 
+/* manhours by year */
+body[data-theme] .kpi-grid.mbl-yrs{grid-column:1/-1;margin:0;}
+.kpi-nt{font-size:13px;line-height:1.35;color:var(--t-text-2);margin-top:10px;}
+.kpi-ys{display:flex;gap:18px;margin-top:auto;padding-top:12px;flex-wrap:wrap;}
+.kpi-ys span{display:flex;flex-direction:column;gap:2px;}
+.kpi-ys em{font-style:normal;font-size:12px;line-height:1.2;color:var(--t-text-2);}
+.kpi-ys b{font-family:BarlowNum,'Inter',sans-serif;font-weight:600;font-size:18px;line-height:1.1;font-variant-numeric:tabular-nums;color:var(--t-text);}
+@media (min-width:641px){body[data-theme] .kpi-grid.mbl-yrs{grid-template-columns:repeat(auto-fit,minmax(200px,1fr)) !important;}}
+@media (min-width:641px) and (max-width:1100px){body[data-theme] .kpi-grid.mbl-yrs{grid-template-columns:repeat(2,minmax(0,1fr)) !important;}}
+body[data-theme] .mbl-ytc{grid-column:1/-1;}
+.mbl-ytw{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,440px),1fr));gap:10px 36px;align-items:start;}
+.mbl-yt{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums;}
+.mbl-yt th,.mbl-yt td{padding:10px 0 10px 12px;text-align:right;border-bottom:1px solid color-mix(in srgb,var(--t-text) 10%,transparent);font-size:14px;color:var(--t-text);white-space:nowrap;}
+.mbl-yt tr>:first-child{text-align:left;padding-left:0;font-weight:500;color:var(--t-text-2);}
+.mbl-yt thead th{font-weight:650;vertical-align:bottom;}
+.mbl-yt thead th small{display:block;font-size:12px;font-weight:500;color:var(--t-text-2);margin-top:2px;}
+.mbl-yt td{font-weight:500;}
+.mbl-yt td.all,.mbl-yt .tot>*{font-weight:700 !important;color:var(--t-text) !important;}
+.mbl-yt tbody tr:last-child>*{border-bottom:0;}
+@media (max-width:640px){.mbl-yt .mo{display:none;}.mbl-yt th,.mbl-yt td{font-size:13px;padding-left:6px;letter-spacing:-.01em;}.mbl-yt thead th small{font-size:11px;}.mbl-yt tr>:first-child{white-space:normal;}}
+
 /* HSE team numbers */
 body[data-theme] .hse-kpi{background:var(--glass) !important;}
 body[data-theme] .hse-kpi b{font-family:BarlowNum,'Inter',sans-serif !important;font-size:38px !important;font-weight:700 !important;letter-spacing:-.012em !important;line-height:1 !important;font-variant-numeric:tabular-nums;color:var(--t-text) !important;}
@@ -4411,14 +4432,15 @@ function renderOverview(){
     totalSafeMH = _mpRows.reduce(function(s,r){ return s + (Number(r['Total MH']||r['Manhours']||0)||0); }, 0);
   }catch(e){ totalSafeMH = 0; }
   let kpiHtml = '<div class="kpi-grid">';
-  kpiHtml += kpiCardSafeManhours(Math.round(totalSafeMH));
+  const mhP = mblMhPeriods(APP_DATA.manpower_daily && APP_DATA.manpower_daily.rows);
+  kpiHtml += kpiCardSafeManhours(Math.round(totalSafeMH), 'Project to Date') + (mhP.years.length ? mblYearCards(mhP) : '');
   const R = k => (APP_DATA[k] && APP_DATA[k].rows) || [], tr = (k, c) => mblMiniTrend(R(k), c);
   kpiHtml += kpiCard('Total Violations', tv, '#ef5350', 'fa-exclamation-triangle', tr('violations','ISSUING DATE'));
   kpiHtml += kpiCard('Safety Observations', to, '#26a69a', 'fa-eye', tr('observations','Timestamp'));
   kpiHtml += kpiCard('Training & Induction', tt+ti, '#00897b', 'fa-graduation-cap', mblMiniTrend(R('training').concat(R('induction')),'Date'));
   kpiHtml += kpiCard('HIRA Items', th, '#ff7043', 'fa-clipboard-list');
   kpiHtml += kpiCard('Incidents', tinc, '#ef5350', 'fa-exclamation-circle', tr('incidents','Event Date'));
-  kpiHtml += kpiCard('Manpower Days', tmp, '#00acc1', 'fa-users', mblMiniTrend(R('manpower_daily'),'Date'));
+  kpiHtml += kpiCard('Manpower Days', tmp, '#00acc1', 'fa-users', mblYearSplit(mhP, s => s.days) || mblMiniTrend(R('manpower_daily'),'Date'));
   kpiHtml += kpiCard('Total Permit Issued', tptw, '#7e57c2', 'fa-file-signature', tr('ptw','Request Date'));
   kpiHtml += kpiCard('HSE Team', thse, '#00e5ff', 'fa-hard-hat');
   const drillsRows = (APP_DATA.drills && APP_DATA.drills.rows) ? APP_DATA.drills.rows : [];
@@ -4473,6 +4495,61 @@ function renderOverview(){
   buildMpTrendChart(); buildHiraActChart();
 }
 
+/* ===== Manhours by year: each year, the latest month, and the project so far =====
+   Worked out from the daily rows, so a new year shows by itself once its first day is imported. */
+var MBL_MH_BLD = [['Shin Young','Shin Young MP','SY MH'],['Fangxin','Fangxin MP','FX MH'],['Lear','Lear MP','LR MH'],['Jvis','Jvis MP','JV MH'],['Bentler','Bentler MP','BT MH']];
+function mblMhSum(rows){
+  var n = function(v){ return Number(v) || 0; }, o = {mh:0, ot:0, mp:0, days:0, peak:0, b:{}};
+  MBL_MH_BLD.forEach(function(b){ o.b[b[0]] = 0; });
+  rows.forEach(function(r){
+    var p = n(r['Total MP']);
+    o.mh += n(r['Total MH'] || r['Manhours']); o.ot += n(r['OT MH']); o.mp += p; if(p) o.days++; if(p > o.peak) o.peak = p;
+    MBL_MH_BLD.forEach(function(b){ o.b[b[0]] += n(r[b[2]]); });
+  });
+  o.avg = o.days ? o.mp / o.days : 0;
+  return o;
+}
+function mblMhPeriods(rows, picked){
+  var by = {}, mon = {}, ys, last, now = new Date().getFullYear(), out;
+  (rows || []).forEach(function(r){ var k = mblParseDateKey(r['Date']); if(!k) return; (by[k.slice(0,4)] = by[k.slice(0,4)] || []).push(r); (mon[k.slice(0,7)] = mon[k.slice(0,7)] || []).push(r); });
+  ys = Object.keys(by).map(Number).sort(function(a, b){ return a - b; });
+  if(!picked && ys.length && ys[ys.length - 1] === now - 1){ ys.push(now); by[now] = []; } // a new year starts at zero
+  last = ys[ys.length - 1];
+  out = {picked: !!picked, all: mblMhSum(rows || []), years: ys.map(function(y){ return {y: y, sum: mblMhSum(by[y]), ytd: y === last, name: picked ? 'Selected dates' : (y === last ? 'Year to date' : 'Full year')}; })};
+  var m = Object.keys(mon).sort().pop();
+  if(m && !picked) out.month = {k: m, label: IMP_MONTHS[+m.slice(5) - 1] + ' ' + m.slice(0,4), sum: mblMhSum(mon[m])};
+  return out;
+}
+function mblDays(n){ return n ? n.toLocaleString() + (n === 1 ? ' day' : ' days') + ' on site' : 'No days entered yet'; }
+/* each year under a project total */
+function mblYearSplit(P, f){
+  if(P.years.length < 2) return '';
+  return '<div class="kpi-ys">' + P.years.slice(-3).map(function(y){ return '<span><em>' + y.y + '</em><b>' + Math.round(f(y.sum)).toLocaleString() + '</b></span>'; }).join('') + '</div>';
+}
+function mblYearCards(P){
+  var nt = function(t){ return '<div class="kpi-nt">' + t + '</div>'; }, c = P.years.slice(-3).map(function(y){
+    return kpiCard(y.y + ' Safe Manhours', Math.round(y.sum.mh), '#00acc1', y.ytd && !P.picked ? 'fa-calendar-day' : 'fa-calendar-check', nt(y.name + ', ' + (y.sum.days ? mblDays(y.sum.days) : 'no days entered yet'))); });
+  if(P.month) c.push(kpiCard(P.month.label + ' Safe Manhours', Math.round(P.month.sum.mh), '#00acc1', 'fa-calendar-week', nt('Month to date, ' + mblDays(P.month.sum.days))));
+  c.push(kpiCard('Overtime Manhours', Math.round(P.all.ot), '#00acc1', 'fa-clock', mblYearSplit(P, function(s){ return s.ot; }) || nt('Included in safe manhours')));
+  return '<div class="kpi-grid mbl-yrs">' + c.join('') + '</div>';
+}
+function mblYearTable(P){
+  var cols = [], f = function(v){ return Math.round(v).toLocaleString(); };
+  P.years.slice(-3).forEach(function(y){ if(y.ytd && P.month) cols.push([P.month.label, 'Month to date', P.month.sum, 'mo']); cols.push([y.y, y.name, y.sum, '']); });
+  if(P.years.length > 1) cols.push([P.picked ? 'Total' : 'Project', P.picked ? 'Selected dates' : 'To date', P.all, 'all']);
+  function tb(title, rows, foot){
+    return '<table class="mbl-yt"><thead><tr><th scope="col">' + title + '</th>' + cols.map(function(c){ return '<th scope="col" class="' + c[3] + '">' + c[0] + '<small>' + c[1] + '</small></th>'; }).join('') + '</tr></thead><tbody>'
+      + rows.map(function(r, i){ return '<tr' + (foot && i === rows.length - 1 ? ' class="tot"' : '') + '><th scope="row">' + r[0] + '</th>' + cols.map(function(c){ return '<td class="' + c[3] + '">' + f(r[1](c[2])) + '</td>'; }).join('') + '</tr>'; }).join('') + '</tbody></table>';
+  }
+  return '<div class="glass-card mbl-ytc"><div class="card-header"><div class="card-title"><i class="fas fa-calendar-days"></i> ' + (P.picked ? 'Selected Dates by Year' : 'Year to Date and Project to Date') + '</div></div><div class="mbl-ytw">'
+    + tb('All buildings', [['Safe manhours', function(s){ return s.mh; }], ['Without overtime', function(s){ return s.mh - s.ot; }], ['Overtime', function(s){ return s.ot; }], ['Total manpower', function(s){ return s.mp; }], ['Average per day', function(s){ return s.avg; }], ['Peak manpower', function(s){ return s.peak; }], ['Days on site', function(s){ return s.days; }]])
+    + tb('Safe manhours', MBL_MH_BLD.map(function(b){ return [b[0], function(s){ return s.b[b[0]]; }]; }).concat([['All buildings', function(s){ return s.mh; }]]), true)
+    + '</div></div>';
+}
+/* one clearly different theme colour for each year */
+function mblYearColor(i){ var o = {corporate:[0,2,1,3], command:[0,3,1,4]}[mblNormTheme(document.body.getAttribute('data-theme'))] || [0,1,2,3]; return PALETTE[o[i % 4]]; }
+function mblDatePicked(){ return Object.keys(currentFilters || {}).some(function(k){ return currentFilters[k]; }); }
+
 // Last 6 months as small bars, this month last. add(row) gives each row's weight (1 when left out)
 function mblMiniTrend(rows, col, add){
   try{
@@ -4491,9 +4568,11 @@ function mblMiniTrend(rows, col, add){
 // Manhours of each month as a glowing line behind the Safe Manhours number
 function mblManhourLine(){
   try{
-    var m = {}, ks, max, pts;
-    ((APP_DATA.manpower_daily && APP_DATA.manpower_daily.rows) || []).forEach(function(r){ var d = mblParseAnyDate(r['Date']); if(!d) return; var k = d.getFullYear() * 12 + d.getMonth(); m[k] = (m[k] || 0) + (Number(r['Total MH'] || r['Manhours'] || 0) || 0); });
-    ks = Object.keys(m).map(Number).sort(function(a, b){ return a - b; }); if(ks.length < 2) return '';
+    var m = {}, ks, max, pts, end = null;
+    ((APP_DATA.manpower_daily && APP_DATA.manpower_daily.rows) || []).forEach(function(r){ var d = mblParseAnyDate(r['Date']); if(!d) return; if(!end || d > end) end = d; var k = d.getFullYear() * 12 + d.getMonth(); m[k] = (m[k] || 0) + (Number(r['Total MH'] || r['Manhours'] || 0) || 0); });
+    ks = Object.keys(m).map(Number).sort(function(a, b){ return a - b; });
+    if(ks.length > 2 && new Date(end.getFullYear(), end.getMonth(), end.getDate() + 1).getMonth() === end.getMonth()) ks.pop(); // a month still running would look like a drop
+    if(ks.length < 2) return '';
     max = Math.max.apply(null, ks.map(function(k){ return m[k]; })) || 1;
     pts = ks.map(function(k, i){ return (i / (ks.length - 1) * 600).toFixed(1) + ' ' + (112 - m[k] / max * 92).toFixed(1); });
     var show = function(k){ return new Date(Math.floor(k / 12), k % 12, 1).toLocaleDateString('en-GB', {month:'long', year:'numeric'}); };
@@ -4519,7 +4598,7 @@ function kpiCardSpecial(label, value, color, icon){
     '</div>';
 }
 /** Hero Safe Manhours card — full-width, theme-linked, light 3D flip every 5s */
-function kpiCardSafeManhours(value){
+function kpiCardSafeManhours(value, span){
   var displayVal = (typeof value === 'number') ? value.toLocaleString() : String(value);
   var id = 'safeMhFlip_' + Math.random().toString(36).slice(2, 9);
   var html = ''
@@ -4528,7 +4607,7 @@ function kpiCardSafeManhours(value){
     +     '<div class="kpi-safe-face front">' + mblManhourLine()
     +       '<div class="kpi-sweep"></div>'
     +       '<div class="kpi-icon"><i class="fas fa-shield-alt"></i></div>'
-    +       '<div class="kpi-label">Safe Manhours</div>'
+    +       '<div class="kpi-label">Safe Manhours' + (span ? ', ' + span : '') + '</div>'
     +       '<div class="kpi-value">'+displayVal+'</div>'
     +       '<div class="kpi-underline"></div>'
     +     '</div>'
@@ -4930,7 +5009,7 @@ function buildIndCompChart(){
 
 function buildMpTrendChart(){
   const rows = APP_DATA.manpower_daily?.rows||[];
-  const sampled = rows.filter((_,i) => i % 7 === 0);
+  const sampled = rows.filter((_,i) => i % 7 === 0 || i === rows.length - 1);
   const labels = sampled.map(r => (r['Date']||'').toString().substring(0,10));
   makeChart('chartMpTrend','line',{labels,datasets:[
     {label:'Total MP',data:sampled.map(r=>r['Total MP']||0),borderColor:'#00bcd4',backgroundColor:'rgba(0,188,212,0.15)',fill:true,tension:0.3,pointRadius:1,borderWidth:2},
@@ -5253,12 +5332,15 @@ function buildCategoryKPIs(cat, activeSubKey){
       html += kpiCard('Good Practices', types['Good Practice']||0, '#66bb6a', 'fa-check-circle');
     }
     else if(sk==='manpower_daily'){
-      const totalMH = d.rows.reduce((s,r) => s + (r['Total MH']||0), 0);
-      html += kpiCardSafeManhours(totalMH);
-      const totalMP = d.rows.reduce((s,r) => s + (r['Total MP']||0), 0);
-      html += kpiCard('Total Manpower', totalMP.toLocaleString(), '#00acc1', 'fa-users');
-      const maxMP = Math.max(...d.rows.map(r=>r['Total MP']||0));
-      html += kpiCard('Peak Manpower', maxMP, '#26a69a', 'fa-arrow-up');
+      const P = mblMhPeriods(d.rows, mblDatePicked()), A = P.all, sp = f => mblYearSplit(P, f);
+      html += kpiCardSafeManhours(Math.round(A.mh), P.picked ? 'Selected Dates' : 'Project to Date');
+      if(P.years.length){
+        html += mblYearCards(P) + '<div class="kpi-grid mbl-yrs">';
+        html += kpiCard('Total Manpower', A.mp, '#00acc1', 'fa-users', sp(s => s.mp));
+        html += kpiCard('Average per Day on Site', Math.round(A.avg), '#00acc1', 'fa-user-group', sp(s => s.avg));
+        html += kpiCard('Peak Manpower', A.peak, '#26a69a', 'fa-arrow-up', sp(s => s.peak));
+        html += kpiCard('Manpower Days', A.days, '#00acc1', 'fa-calendar-days', sp(s => s.days)) + '</div>' + mblYearTable(P);
+      }
     }
     else if(sk==='incidents'){
       html += kpiCard('Total Incidents', d.total_rows, cat.color, 'fa-exclamation-circle');
@@ -5360,7 +5442,7 @@ function buildCategoryCharts(cat, activeSubKey){
     const d = APP_DATA[sk]; if(!d) return;
     if(sk==='violations'){ html += chartCard('cc_viol_cat','Violations by Category','fa-chart-bar'); html += chartCard('cc_viol_zone','Violations by Zone','fa-map-marker-alt'); html += chartCard('cc_viol_action','Actions Taken','fa-gavel'); html += chartCard('cc_viol_month','Violations by Month','fa-calendar'); }
     if(sk==='observations'){ html += chartCard('cc_obs_type','Observations by Type','fa-chart-pie'); html += chartCard('cc_obs_class','Hazard Classification','fa-tags'); html += chartCard('cc_obs_area','By Area/Building','fa-building'); html += chartCard('cc_obs_month','By Month','fa-calendar'); html += gaugeCard('cc_obs_gauge','Safe Behaviour Index','fa-tachometer-alt'); html += chartCard('cc_obs_sev','Severity Profile (Potential Consequence)','fa-triangle-exclamation'); html += chartCard('cc_obs_top10','Top 10 Observers','fa-user-check'); html += chartCard('cc_obs_company','Observations by Company','fa-industry'); html += heatCard('cc_obs_heat','Observation Heatmap \u00b7 Area vs Observation Type','fa-table-cells',true); html += heatCard('cc_obs_heat2','Risk Heatmap \u00b7 Area vs Potential Consequence','fa-fire',true); }
-    if(sk==='manpower_daily'){ html += chartCard('cc_mp_trend','Daily Manpower Trend','fa-chart-line'); html += chartCard('cc_mp_mh','Daily Manhours','fa-chart-area'); html += chartCard('cc_mp_dist','Company MP Distribution','fa-chart-pie'); }
+    if(sk==='manpower_daily'){ html += chartCard('cc_mp_year','Safe Manhours by Month and Year','fa-chart-column'); html += chartCard('cc_mp_run','Running Total of Safe Manhours','fa-chart-line'); html += chartCard('cc_mp_trend','Daily Manpower Trend','fa-chart-line'); html += chartCard('cc_mp_mh','Daily Manhours','fa-chart-area'); html += chartCard('cc_mp_dist','Company MP Distribution','fa-chart-pie'); html += chartCard('cc_mp_bldy','Safe Manhours by Building and Year','fa-building'); }
     if(sk==='hira'){ html += chartCard('cc_hira_risk','Risk Rating Distribution','fa-chart-doughnut'); html += chartCard('cc_hira_activity','Hazards by Activity','fa-chart-bar'); html += chartCard('cc_hira_post','Post-Mitigation Rating','fa-shield-alt'); html += chartCard('cc_hira_likelihood','Likelihood Distribution','fa-chart-bar'); }
     if(sk==='incidents'){ html += chartCard('cc_inc_type','Incidents by Type','fa-chart-pie'); html += chartCard('cc_inc_sev','Severity Distribution','fa-chart-bar'); }
     if(sk==='induction'){ html += chartCard('cc_ind_company','Induction by Company','fa-chart-pie'); html += chartCard('cc_ind_project','By Project','fa-chart-bar'); html += chartCard('cc_ind_month','By Month','fa-calendar'); }
@@ -6298,7 +6380,7 @@ function buildPtwDetailCharts(d){
 
 function buildMpDetailCharts(d){
   const rows = d.rows||[];
-  const sampled = rows.filter((_,i) => i % 7 === 0);
+  const sampled = rows.filter((_,i) => i % 7 === 0 || i === rows.length - 1);
   const labels = sampled.map(r => (r['Date']||'').toString().substring(0,10));
   makeChart('cc_mp_trend','line',{labels,datasets:[
     {label:'Total MP',data:sampled.map(r=>r['Total MP']||0),borderColor:'#00bcd4',backgroundColor:'rgba(0,188,212,0.15)',fill:true,tension:0.3,pointRadius:1,borderWidth:2},
@@ -6309,6 +6391,18 @@ function buildMpDetailCharts(d){
     {label:'Lear',data:sampled.map(r=>r['Lear MP']||0),borderColor:'#80cbc4',tension:0.3,pointRadius:0,borderWidth:1.5},
   ]},{scales:{x:{ticks:{maxTicksLimit:12,color:'rgba(255,255,255,0.5)',font:{size:9}},grid:{color:'rgba(255,255,255,0.04)'}},y:{grid:{color:'rgba(255,255,255,0.06)'}}}});
   makeChart('cc_mp_mh','line',{labels,datasets:[{label:'Total MH',data:sampled.map(r=>r['Total MH']||0),borderColor:'#26a69a',backgroundColor:'rgba(38,166,154,0.1)',fill:true,tension:0.3,borderWidth:2}]},{scales:{x:{ticks:{maxTicksLimit:12,color:'rgba(255,255,255,0.5)',font:{size:9}},grid:{color:'rgba(255,255,255,0.04)'}},y:{grid:{color:'rgba(255,255,255,0.06)'}}}});
+  // each year beside the other, and the total carried on from year to year
+  const byM = {}; rows.forEach(r => { const k = mblParseDateKey(r['Date']).slice(0,7); if(k) byM[k] = (byM[k]||0) + (Number(r['Total MH'])||0); });
+  const ks = Object.keys(byM).sort(), ys = [...new Set(ks.map(k => k.slice(0,4)))].slice(-4), yc = mblYearColor;
+  const num = v => Number(v).toLocaleString(), tip = {callbacks:{label: c => ' ' + c.dataset.label + ': ' + num(c.raw)}}, yAx = {beginAtZero:true, ticks:{callback: num}, grid:{}};
+  makeChart('cc_mp_year','bar',{labels:IMP_MONTHS,datasets:ys.map((y,i) => ({label:y,data:IMP_MONTHS.map((_,m) => byM[y + '-' + String(m+1).padStart(2,'0')] ?? null),backgroundColor:yc(i),borderRadius:5,maxBarThickness:26}))},{plugins:{tooltip:tip},scales:{x:{ticks:{autoSkip:false},grid:{display:false}},y:yAx}});
+  let tot = 0, yr = 0; const run = [], ytd = [];
+  ks.forEach((k,i) => { tot += byM[k]; yr = (i && ks[i-1].slice(0,4) === k.slice(0,4) ? yr : 0) + byM[k]; run.push(Math.round(tot)); ytd.push(k.slice(0,4) === ys[0] ? null : Math.round(yr)); });
+  const runs = [{label:mblDatePicked() ? 'Selected dates' : 'Project to date',data:run,borderColor:yc(0),backgroundColor:yc(0)+'22',fill:true,tension:0,borderWidth:2.5,pointRadius:3}];
+  if(ys.length > 1) runs.push({label:ys[ys.length - 1] + ' year to date',data:ytd.map((v,i) => ks[i].slice(0,4) === ys[ys.length - 1] ? v : null),borderColor:yc(1),backgroundColor:yc(1),fill:false,tension:0,borderWidth:2.5,pointRadius:4});
+  makeChart('cc_mp_run','line',{labels:ks.map(k => IMP_MONTHS[+k.slice(5)-1] + ' ' + k.slice(0,4)),datasets:runs},{interaction:{mode:'index',intersect:false},plugins:{tooltip:tip},scales:{x:{grid:{display:false}},y:{beginAtZero:true,ticks:{callback:num},grid:{}}}});
+  const P = mblMhPeriods(rows, true);
+  makeChart('cc_mp_bldy','bar',{labels:MBL_MH_BLD.map(b => b[0]),datasets:P.years.slice(-4).map((y,i) => ({label:String(y.y),data:MBL_MH_BLD.map(b => y.sum.b[b[0]]),backgroundColor:yc(i),borderRadius:5,maxBarThickness:34}))},{plugins:{tooltip:tip},scales:{x:{grid:{display:false}},y:{beginAtZero:true,ticks:{callback:num},grid:{}}}});
   const companyMP = {};
   ['Shin Young MP','Bentler MP','Jvis MP','Fangxin MP','Lear MP'].forEach(col => { companyMP[col.replace(' MP','')] = d.rows.reduce((s,r)=>s+(r[col]||0),0); });
   const compLabels = Object.keys(companyMP);
@@ -6460,6 +6554,10 @@ function buildFilters(d, sk){
   var dateCol = mblResolveDateCol(sk);
   if(dateCol){
     html += '<span class="filter-daterange"><i class="fas fa-calendar-days"></i> From <input type="date" class="filter-date" aria-label="From date" value="' + escHtml(currentFilters._from||'') + '" onchange="onDateFilterChange(\'_from\',this.value,\'' + escJsAttr(sk) + '\')"> To <input type="date" class="filter-date" aria-label="To date" value="' + escHtml(currentFilters._to||'') + '" onchange="onDateFilterChange(\'_to\',this.value,\'' + escJsAttr(sk) + '\')">';
+    if(sk === 'manpower_daily'){
+      [...new Set((APP_DATA[sk].rows||[]).map(r => mblParseDateKey(r['Date']).slice(0,4)).filter(Boolean))].sort().slice(-3).forEach(y => { html += '<button class="filter-quick" onclick="setQuickRange(\'' + y + '\',\'manpower_daily\')">' + y + '</button>'; });
+      html += '<button class="filter-quick" onclick="clearFilters(\'manpower_daily\')">Project to date</button>';
+    }
     html += '<button class="filter-quick" onclick="setQuickRange(\'day\',\'' + escJsAttr(sk) + '\')">Last day</button>';
     html += '<button class="filter-quick" onclick="setQuickRange(\'week\',\'' + escJsAttr(sk) + '\')">Last 7 days</button>';
     html += '<button class="filter-quick" onclick="setQuickRange(\'month\',\'' + escJsAttr(sk) + '\')">Last 30 days</button>';
@@ -6579,8 +6677,8 @@ function setQuickRange(kind, sk){
   end = new Date(end.getFullYear(), end.getMonth(), end.getDate());
   var days = kind==='day' ? 0 : (kind==='week' ? 6 : 29);
   var start = new Date(end.getFullYear(), end.getMonth(), end.getDate() - days);
-  currentFilters._from = mblLocalISO(start);
-  currentFilters._to = mblLocalISO(end);
+  currentFilters._from = /^\d{4}$/.test(kind) ? kind + '-01-01' : mblLocalISO(start);
+  currentFilters._to = /^\d{4}$/.test(kind) ? kind + '-12-31' : mblLocalISO(end);
   currentPage = 1;
   buildFilters(d, sk);
   applyFiltersAndRender(d, sk);
@@ -6768,13 +6866,13 @@ function renderPagination(total, totalPages, sk){
 function goPage(p, sk){ currentPage = p; applyFiltersAndRender(APP_DATA[sk], sk); }
 
 
-// ===== FY2026 SMH & KPIs → manpower_daily importer =====
+// ===== SMH & KPIs workbook (any years) → manpower_daily importer =====
 // Converts monthly building-block sheets (1.1 / 1.1a / 1.1b / 1.3) into the
 // daily row shape expected by Overview + MANPOWER & MANHOURS KPI cards.
 function impSmhKpiImport(wb){
   try{
     if(!wb || !wb.SheetNames) return null;
-    var monthRe = /^(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)\s+20\d{2}$/i;
+    var monthRe = /^(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\s+20\d{2}$/i;
     var monthNum = {jan:1,feb:2,mar:3,apr:4,may:5,jun:6,jul:7,aug:8,sep:9,oct:10,nov:11,dec:12};
     var bldMap = [
       {re:/shin\s*young/i, mp:'Shin Young MP', mh:'SY MH'},
@@ -6905,7 +7003,10 @@ function impSmhKpiImport(wb){
       rows.push(r);
     });
     if(!rows.length) return null;
-    return { rows: rows, note: sheetsUsed.join(', ') };
+    var years = [], n = {};
+    sheetsUsed.forEach(function(x){ var y = String(x).trim().slice(-4); if(years.indexOf(y) < 0) years.push(y); });
+    rows.forEach(function(r){ var y = r.Date.slice(0,4); n[y] = (n[y] || 0) + 1; });
+    return { rows: rows, years: years.sort(), note: years.map(function(y){ return y + ': ' + (n[y] || 0) + (n[y] === 1 ? ' day' : ' days'); }).join(', ') };
   }catch(err){
     console.warn('impSmhKpiImport', err);
     return null;
@@ -6985,6 +7086,11 @@ function processUploadedFile(file, catKey){
         const keep = names.filter(n => !IMP_TI_SKIP.test(impTxt(n)));
         if(keep.length) readOpts.sheets = keep;
       }
+      if(catKey === 'manpower_daily' || catKey === 'manpower'){
+        // the daily entries are on the month sheets ("Jan 2026" ... "Dec 2027"); the rest is worked out from them
+        const keep = (XLSX.read(data, {type:'array', bookSheets:true}).SheetNames || []).filter(n => /^\s*(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\s+20\d{2}\s*$/i.test(n));
+        if(keep.length) readOpts.sheets = keep;
+      }
       const wb = XLSX.read(data, readOpts);
       IMP_D1904 = !!(wb.Workbook && wb.Workbook.WBProps && wb.Workbook.WBProps.date1904);
       const appHeaders = (d.headers && d.headers.length ? d.headers : (d.columns || [])).slice();
@@ -7008,8 +7114,11 @@ function processUploadedFile(file, catKey){
         if(typeof impSmhKpiImport === 'function'){
           const smh = impSmhKpiImport(wb);
           if(smh && smh.rows && smh.rows.length){
-            newRows = smh.rows;
-            srcNote = smh.note || 'HSE_FY2026_SMH & KPIs';
+            // a year the file has no sheets for stays as it was
+            const kept = ((APP_DATA.manpower_daily && APP_DATA.manpower_daily.rows) || []).filter(r => { const y = mblParseDateKey(r['Date']).slice(0,4); return y && !smh.years.includes(y); });
+            newRows = kept.concat(smh.rows).sort((a,b) => mblParseDateKey(a['Date']) < mblParseDateKey(b['Date']) ? -1 : 1);
+            newRows.forEach((r,i) => { r['S.No'] = i + 1; });
+            srcNote = smh.note + (kept.length ? ', other years kept' : '');
             catKey = 'manpower_daily'; // force target so APP_DATA.manpower_daily is updated
             if(typeof FILE_MAP !== 'undefined'){
               FILE_MAP['manpower_daily'] = file.name || 'HSE_FY2026_SMH & KPIs.xlsx';
@@ -8371,16 +8480,23 @@ function pdfTableBlock(st,cols,rows,opts){
 function pdfCollectKpis(scopeSel){
   var out=[];
   try{
-    var nodes=document.querySelectorAll(scopeSel+' .kpi-card');
+    var nodes=document.querySelectorAll(scopeSel+' .kpi-safe-face.front,'+scopeSel+' .kpi-card');
     [].forEach.call(nodes,function(card){
       var l=card.querySelector('.kpi-label'), v=card.querySelector('.kpi-value');
       if(!l||!v) return;
       var col;
-      try{ col=pdfRgb(getComputedStyle(v).color); }catch(e){ col=PDF_C.accent; }
+      try{ col=card.classList.contains('kpi-safe-face')?pdfThemePrimary():pdfRgb(getComputedStyle(v).color); }catch(e){ col=PDF_C.accent; }
       out.push({label:pdfTxt(l.textContent), value:pdfTxt(v.getAttribute('data-full')||v.textContent), color:col});
     });
   }catch(e){}
   return out;
+}
+/* the year tables of the manpower page, as shown */
+function pdfYearTables(){
+  return [].map.call(document.querySelectorAll('#contentArea .mbl-yt'),function(t){
+    var cols=[].map.call(t.querySelectorAll('thead th'),function(h){ var s=h.querySelector('small'), m=s?pdfTxt(s.textContent):''; return pdfTxt(h.firstChild.textContent)+(m?' ('+m.toLowerCase()+')':''); });
+    return {cols:cols, rows:[].map.call(t.querySelectorAll('tbody tr'),function(r){ var o={}; [].forEach.call(r.children,function(c,i){ o[cols[i]]=pdfTxt(c.textContent); }); return o; })};
+  });
 }
 function pdfHeatmaps(st,scopeSel){
   var grids;
@@ -8752,9 +8868,11 @@ function exportPPTX(){
       var skpi = pptx.addSlide();
       skpi.addShape(pptx.ShapeType.rect, { x:0, y:0, w:13.333, h:0.7, fill:{color:primary} });
       skpi.addText('Key Performance Indicators', { x:0.4, y:0.18, w:12, h:0.4, fontSize:16, bold:true, color:'FFFFFF', fontFace:'Arial' });
-      var colsK = Math.min(4, kpis.length);
+      // the overview slide holds its first block of cards, whole
+      if(isOverview) kpis = kpis.slice(0, 1 + document.querySelectorAll('#contentArea > .kpi-grid:first-child .kpi-card').length);
+      var colsK = Math.min(kpis.length > 12 ? 5 : 4, kpis.length);
       var cardW = (12.5 - (colsK-1)*0.25) / colsK;
-      kpis.slice(0,12).forEach(function(k, i){
+      kpis.slice(0,20).forEach(function(k, i){
         var col = i % colsK;
         var row = Math.floor(i / colsK);
         var x = 0.4 + col * (cardW + 0.25);
@@ -8764,11 +8882,24 @@ function exportPPTX(){
           fill:{color:panel}, line:{color:accent, width:1}, rectRadius:0.1
         });
         skpi.addText(String(k.label || k.title || 'KPI'), {
-          x:x+0.12, y:y+0.15, w:cardW-0.24, h:0.35, fontSize:11, color:'DCE6E8', fontFace:'Arial'
+          x:x+0.12, y:y+0.15, w:cardW-0.24, h:0.35, fontSize:colsK === 5 ? 9.5 : 11, color:'DCE6E8', fontFace:'Arial'
         });
         skpi.addText(String(k.value != null ? k.value : (k.val != null ? k.val : '')), {
           x:x+0.12, y:y+0.55, w:cardW-0.24, h:0.5, fontSize:22, bold:true, color:'FFFFFF', fontFace:'Arial'
         });
+      });
+    }
+
+    var yt = pdfYearTables();
+    if(yt.length){
+      var sy = pptx.addSlide();
+      sy.addShape(pptx.ShapeType.rect, { x:0, y:0, w:13.333, h:0.65, fill:{color:primary} });
+      sy.addText('Year to Date and Project to Date', { x:0.4, y:0.15, w:12, h:0.38, fontSize:15, bold:true, color:'FFFFFF', fontFace:'Arial' });
+      yt.slice(0,2).forEach(function(t, ti){
+        var tr = [t.cols.map(function(c, i){ return { text:c, options:{ bold:true, color:'FFFFFF', fill:{color:primary}, align:i ? 'right' : 'left', fontSize:10 } }; })];
+        t.rows.forEach(function(r){ tr.push(t.cols.map(function(c, i){ return { text:r[c], options:{ fontSize:11, color:text, align:i ? 'right' : 'left' } }; })); });
+        var first = 1.7, rest = (6.2 - first) / (t.cols.length - 1);
+        sy.addTable(tr, { x:0.35 + ti * 6.45, y:0.95, w:6.2, rowH:0.42, colW:t.cols.map(function(c, i){ return i ? rest : first; }), valign:'middle', border:[{pt:0.5, color:'334155'}], fontFace:'Arial', fill:{color:panel} });
       });
     }
 
@@ -9023,6 +9154,8 @@ function exportPDF(){
       ['Generated', pdfTxt(new Date().toLocaleString())]
     ]);
     if(kpis.length){ pdfSection(st,'Key Performance Indicators'); pdfKpis(st,kpis); }
+    var yt=pdfYearTables();
+    if(yt.length){ pdfNeed(st,70); pdfSection(st,'Year to Date and Project to Date'); yt.forEach(function(t){ pdfTable(st,t.cols,t.rows,{maxLines:1}); }); }
     if(chartList.length){ pdfSection(st,'Charts & Analytics'); pdfCharts(st,chartList); }
     pdfHeatmaps(st,'#contentArea');
     if(isOverview){
@@ -15121,7 +15254,8 @@ function mblEnhanceOverviewHtml(){
   }
   function cases(r){ var n = parseInt(r['No. Injured'],10); return n > 0 ? n : 1; }
   function rates(){
-    var from = rtPeriod === 'all' ? '' : isoDaysAgo(+rtPeriod), to = ksaNow().toISOString().slice(0,10);
+    var from = rtPeriod === 'all' || rtPeriod.charAt(0) === 'y' ? '' : isoDaysAgo(+rtPeriod), to = ksaNow().toISOString().slice(0,10);
+    if(rtPeriod.charAt(0) === 'y'){ from = rtPeriod.slice(1) + '-01-01'; to = rtPeriod.slice(1) + '-12-31'; }
     function inP(d){ return !from || (d && d >= from && d <= to); }
     var mh = 0, lti = 0, rec = 0, days = 0;
     rows('manpower_daily').forEach(function(r){ if(inP(dkey(r['Date']))) mh += Number(r['Total MH']||r['Manhours']||0) || 0; });
@@ -15137,7 +15271,8 @@ function mblEnhanceOverviewHtml(){
   function ratesHtml(){
     var r = rates();
     var h = '<div class="mbl-heat-head"><div class="mbl-sr-title"><i class="fas fa-chart-line"></i> Safety Performance Rates</div><div class="mbl-heat-meta">';
-    [['all','Project to date'],['365','Last 12 months'],['90','Last 3 months']].forEach(function(p){
+    var yrs = mblMhPeriods(rows('manpower_daily')).years.slice(-3).reverse();
+    [['all','Project to date']].concat(yrs.length > 1 ? yrs.map(function(y){ return ['y'+y.y, y.y + (y.ytd ? ' year to date' : '')]; }) : [], [['365','Last 12 months'],['90','Last 3 months']]).forEach(function(p){
       h += '<button type="button" class="mbl-sr-chip'+(rtPeriod===p[0]?' active':'')+'" onclick="mblRatesSet(\''+p[0]+'\')">'+p[1]+'</button>';
     });
     h += '</div></div><div class="mbl-rt-grid">';
@@ -15168,6 +15303,7 @@ function mblEnhanceOverviewHtml(){
     var hp = document.getElementById('mblHeatPanel');
     if(!hp){ hp = document.createElement('div'); hp.id = 'mblHeatPanel'; hp.className = 'glass-card mbl-heat'; }
     var safe = area.querySelector('.kpi-grid > .kpi-safe-flip');
+    if(safe && safe.nextElementSibling && safe.nextElementSibling.classList.contains('mbl-yrs')) safe = safe.nextElementSibling; // the years stay with the total
     if(safe) safe.parentNode.insertBefore(hp, safe.nextSibling);
     else area.insertBefore(hp, area.firstChild);
     var sp = document.getElementById('mblHotspotPanel');
