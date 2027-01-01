@@ -1,6 +1,6 @@
 import zlib from 'zlib';
 import { applyCors, verifyToken, readToken, getAdminPassword } from './_lib/security.js';
-import { storageKind, writeLive as store, stagePart, readStaged, dropStaged, errorReply } from './_lib/storage.js';
+import { storageKind, readLive, writeLive as store, stagePart, readStaged, dropStaged, errorReply } from './_lib/storage.js';
 import { readState, runAlerts, violationRowsOf, themeOf } from './_lib/violation-alerts.js';
 
 const BLOB_NAME = 'mbl-hse-live-data.json';
@@ -51,7 +51,33 @@ async function alertsAfterPublish(payloadObj, blobName) {
   }
 }
 
+/**
+ * A browser can lose its stored pictures while it still lists the people and
+ * gallery items they belong to. Pictures of anyone or anything still listed are
+ * then kept from the version that is live now. Removed people stay removed.
+ */
+export function keepPhotos(next, live) {
+  const listed = {
+    hsePhotos: (next.hseTeam || []).map((x) => x && x.photoKey),
+    goodPracticePhotos: (next.goodPracticeGallery || []).flatMap((g) => ((g && g.pictures) || []).map((p) => p && p.id)),
+    medicalPhotos: (next.medicalTeam || []).map((m) => m && m.id),
+  };
+  const missing = [];
+  for (const [set, keys] of Object.entries(listed)) {
+    for (const k of keys) if (k && !(next[set] && next[set][k])) missing.push([set, k]);
+  }
+  if (live) {
+    for (const [set, k] of missing) {
+      const was = live[set] && live[set][k];
+      if (was) (next[set] = next[set] || {})[k] = was;
+    }
+  }
+  return missing.length;
+}
+
 async function writeLive(payloadObj, blobName = BLOB_NAME) {
+  // If the live version cannot be read, this publish stops instead of dropping pictures
+  if (blobName === BLOB_NAME && keepPhotos(payloadObj, null)) keepPhotos(payloadObj, await readLive(BLOB_NAME));
   const payload = {
     ...payloadObj,
     updatedAt: new Date().toISOString(),

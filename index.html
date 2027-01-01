@@ -13098,6 +13098,8 @@ async function mblPublishLive(){
 
   showToast('Preparing live publish (data + photos)...', 'info');
   try{
+    // Never publish over newer data that is still on its way to this browser
+    await Promise.race([mblFirstLoad || mblLoadLiveData(), new Promise(function(r){ setTimeout(r, 60000); })]);
     // Ensure HSE data is current
     if(!hseData.length) hseLoadData(); // the team page may not have been opened yet
     hsePersist();
@@ -13216,7 +13218,25 @@ async function mblPublishLive(){
   }
 }
 
-async function mblLoadLiveData(){
+// False when a published picture is no longer stored in this browser
+async function mblPhotosStillHere(d){
+  try{
+    var sets = [[d.hsePhotos, hseGetPhoto], [d.goodPracticePhotos, gpGetPhoto], [d.medicalPhotos, medGetPhoto]];
+    for(var i = 0; i < sets.length; i++){
+      var ks = Object.keys(sets[i][0] || {});
+      for(var j = 0; j < ks.length; j++){ if(!(await sets[i][1](ks[j]))) return false; }
+    }
+    return true;
+  }catch(e){ return false; }
+}
+// The first download of the published data; publishing waits for it
+var mblFirstLoad = null;
+function mblLoadLiveData(){
+  var p = mblLoadLiveNow();
+  if(!mblFirstLoad) mblFirstLoad = p;
+  return p;
+}
+async function mblLoadLiveNow(){
   try{
     // Shared for ten minutes between viewers; this browser's own last publish is always asked for by its stamp.
     var known = '';
@@ -13255,6 +13275,7 @@ async function mblLoadLiveData(){
     // Photos are written into this browser once per published version, not on every visit
     var photosDone = false;
     try{ photosDone = !!d.updatedAt && localStorage.getItem('MBL_LIVE_PHOTOS_APPLIED_V1') === d.updatedAt; }catch(e){}
+    if(photosDone) photosDone = await mblPhotosStillHere(d); // browsers may clear stored pictures by themselves
 
     // Apply photos into IndexedDB
     if(!photosDone && d.hsePhotos && typeof d.hsePhotos === 'object' && typeof hsePutPhoto === 'function'){
@@ -16051,6 +16072,8 @@ async function mblExportFullBackup(){
       hsePhotos: photos,
       goodPracticeGallery: gpPayload,
       goodPracticePhotos: gpPhotos,
+      medicalTeam: (function(){ try{ return JSON.parse(mblLS.getItem('MBL_MEDICAL_TEAM_V1')||'[]'); }catch(e){ return []; } })(),
+      medicalPhotos: await mblCollectMedPhotos(),
       incidentPhotos: incPhotos,
       capaActions: (typeof capaActions!=='undefined'?capaActions:[]),
       auditTrail: (typeof mblAuditLog!=='undefined'?mblAuditLog:[]),
@@ -16107,6 +16130,13 @@ async function mblImportFullBackup(fileOrEvent){
     if(d.goodPracticePhotos && typeof d.goodPracticePhotos==='object' && typeof gpPutPhoto==='function'){
       var gpkeys=Object.keys(d.goodPracticePhotos);
       for(var gi=0;gi<gpkeys.length;gi++){ try{ await gpPutPhoto(gpkeys[gi], d.goodPracticePhotos[gpkeys[gi]]); }catch(e){} }
+    }
+    if(Array.isArray(d.medicalTeam) && d.medicalTeam.length){
+      try{ mblLS.setItem('MBL_MEDICAL_TEAM_V1', JSON.stringify(d.medicalTeam)); medTeamData = d.medicalTeam; }catch(e){}
+    }
+    if(d.medicalPhotos && typeof d.medicalPhotos==='object' && typeof medPutPhoto==='function'){
+      var mkeys=Object.keys(d.medicalPhotos);
+      for(var mi=0;mi<mkeys.length;mi++){ try{ await medPutPhoto(mkeys[mi], d.medicalPhotos[mkeys[mi]]); }catch(e){} }
     }
     if(Array.isArray(d.capaActions)){
       try{ capaActions = d.capaActions; if(typeof mblSaveCapa==='function') mblSaveCapa(); }catch(e){}
