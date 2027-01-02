@@ -63,11 +63,18 @@ export function keepPhotos(next, live) {
     medicalPhotos: (next.medicalTeam || []).map((m) => m && m.id),
   };
   const missing = [];
+  // A dashboard page opened before this picture existed, or one that could not
+  // read it, sends nothing: the live picture stays. null means the built-in one.
+  if (next.heroPhoto === undefined) {
+    missing.push(['heroPhoto']);
+    if (live && live.heroPhoto) next.heroPhoto = live.heroPhoto;
+  }
   for (const [set, keys] of Object.entries(listed)) {
     for (const k of keys) if (k && !(next[set] && next[set][k])) missing.push([set, k]);
   }
   if (live) {
     for (const [set, k] of missing) {
+      if (!k) continue;
       const was = live[set] && live[set][k];
       if (was) (next[set] = next[set] || {})[k] = was;
     }

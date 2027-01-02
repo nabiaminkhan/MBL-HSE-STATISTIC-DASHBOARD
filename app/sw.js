@@ -1,8 +1,8 @@
 /* Offline support for the phone app only (scope /app/).
    App files are kept as one matching set; raise V on every release.
    Published data is never cached here: the app keeps its own copy. */
-const V = 'mbl-app-v5';
-const FILES = ['/app/', '/app/app.css', '/app/app.js', '/app/icons.js', '/app/mark-wide.png', '/app/manifest.json',
+const V = 'mbl-app-v6';
+const FILES = ['/app/', '/app/app.css', '/app/app.js', '/app/icons.js', '/app/mark-wide.png', '/app/manifest.json', '/hero-ppe.jpg',
   '/app/fonts/barlow-latin-400-normal.woff2', '/app/fonts/barlow-latin-500-normal.woff2', '/app/fonts/barlow-latin-600-normal.woff2',
   '/app/fonts/barlow-semi-condensed-latin-600-normal.woff2', '/app/fonts/barlow-semi-condensed-latin-700-normal.woff2'];
 self.addEventListener('install', function(e){
@@ -22,7 +22,7 @@ self.addEventListener('activate', function(e){
 });
 self.addEventListener('fetch', function(e){
   var u = new URL(e.request.url);
-  if(e.request.method !== 'GET' || u.origin !== location.origin || u.pathname.indexOf('/app') !== 0) return;
+  if(e.request.method !== 'GET' || u.origin !== location.origin || (u.pathname.indexOf('/app') !== 0 && u.pathname !== '/hero-ppe.jpg')) return;
   var key = e.request.mode === 'navigate' ? '/app/' : u.pathname;
   e.respondWith(caches.open(V).then(function(c){ return c.match(key).then(function(hit){
     return hit || fetch(e.request).then(function(r){ if(r.ok && FILES.indexOf(key) >= 0) c.put(key, r.clone()); return r; });
