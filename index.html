@@ -3671,15 +3671,13 @@ body[data-theme] .mbl-ytc{grid-column:1/-1;}
 /* ===== overview: photo total, weather beside it, six tiles a row ===== */
 body[data-theme] .ov-hero{min-height:0;margin:0;animation:none;}
 body[data-theme] .ov-hero .kpi-safe-face.front{position:relative;inset:auto;height:100%;min-height:318px;justify-content:flex-start;padding:26px 28px 22px;animation:none !important;}
-.hero-pw{position:absolute;inset:0 0 0 auto;width:68%;overflow:hidden;-webkit-mask-image:linear-gradient(90deg,transparent 2%,#000 46%);mask-image:linear-gradient(90deg,transparent 2%,#000 46%);}
+.hero-pw{position:absolute;right:0;bottom:62px;width:min(82%,740px);aspect-ratio:2.3;overflow:hidden;-webkit-mask-image:linear-gradient(transparent,#000 14%,#000 72%,transparent 99%),linear-gradient(90deg,transparent 1%,#000 30%);-webkit-mask-composite:source-in;mask-image:linear-gradient(transparent,#000 14%,#000 72%,transparent 99%),linear-gradient(90deg,transparent 1%,#000 30%);mask-composite:intersect;}
+.hero-bk{position:absolute;right:0;top:0;bottom:62px;width:min(82%,740px);background:#111013;-webkit-mask-image:linear-gradient(#000 74%,transparent 99%),linear-gradient(90deg,transparent 1%,#000 34%);-webkit-mask-composite:source-in;mask-image:linear-gradient(#000 74%,transparent 99%),linear-gradient(90deg,transparent 1%,#000 34%);mask-composite:intersect;}
 .hero-pic{display:block;width:100%;height:100%;object-fit:cover;}
-body[data-theme] .ov-hero .kpi-spark{width:100%;height:52%;bottom:0;opacity:.8;-webkit-mask-image:none;mask-image:none;}
 .ov-lti{position:relative;z-index:2;margin:8px 0 22px;font-size:15px;line-height:1.35;color:#fff;}
-.ov-yrs{position:relative;z-index:2;display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:10px;margin-top:auto;}
-.ov-yr{padding:11px 14px 12px;border-radius:16px;border:1px solid rgba(255,255,255,.17);background:linear-gradient(rgba(255,255,255,.13),rgba(255,255,255,.04)),color-mix(in srgb,var(--top) 74%,transparent);-webkit-backdrop-filter:blur(14px) saturate(1.3);backdrop-filter:blur(14px) saturate(1.3);box-shadow:inset 0 1px 0 rgba(255,255,255,.14);}
-body[data-theme] .kpi-safe-face .ov-yr .kpi-label{font-size:13px !important;margin:0 !important;padding:0 !important;}
-body[data-theme] .kpi-safe-face .ov-yr .kpi-value{font-size:28px !important;letter-spacing:-.01em !important;margin:3px 0 2px !important;filter:none;}
-.ov-yr small{display:block;font-size:12.5px;line-height:1.3;color:var(--top-t2);}
+.ov-yrs{position:relative;z-index:2;display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:16px;margin-top:auto;padding-top:14px;border-top:1px solid rgba(255,255,255,.2);}
+body[data-theme] .kpi-safe-face .ov-yr .kpi-label{font-size:14px !important;margin:0 !important;padding:0 !important;white-space:nowrap;}
+body[data-theme] .kpi-safe-face .ov-yr .kpi-value{font-size:31px !important;letter-spacing:-.01em !important;line-height:1.1 !important;margin:2px 0 0 !important;filter:none;}
 .hero-ed{position:absolute;z-index:4;top:18px;right:18px;display:inline-flex;align-items:center;gap:8px;height:40px;padding:0 16px;border-radius:999px;border:1px solid rgba(255,255,255,.3);background:color-mix(in srgb,var(--top) 72%,transparent);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);color:#fff;font:600 13.5px/1 inherit;font-family:inherit;cursor:pointer;}
 .hero-ed:hover{background:var(--top);border-color:rgba(255,255,255,.6);} .hero-ed i{color:var(--top-a);}
 .hero-ed:focus-visible{outline:2px solid var(--top-a);outline-offset:2px;}
@@ -3730,14 +3728,15 @@ body[data-theme] .ov-more{display:none;}
 }
 @media (min-width:1181px) and (max-width:1400px){
   .kpi-grid.ov > .kpi-card{grid-column:span 3;} .ov-t .ov-bar{display:none;} .ov-nb{display:inline;}
-  body[data-theme] .ov-hero .kpi-safe-face.front{padding:24px 22px 20px;} .ov-yrs{gap:8px;} .ov-yr{padding:10px;} body[data-theme] .kpi-safe-face .ov-yr .kpi-label{font-size:12.5px !important;letter-spacing:0;white-space:nowrap;}
+  body[data-theme] .ov-hero .kpi-safe-face.front{padding:24px 22px 20px;} .ov-yrs{gap:10px;}
 }
 @media (max-width:1180px){.ov-row{grid-template-columns:1fr;}}
 @media (max-width:640px){
   body[data-theme] .ov-hero{grid-column:1/-1;}
   body[data-theme] .ov-hero .kpi-safe-face.front{min-height:0;padding:20px 18px 18px;}
-  .ov-hero .hero-pw{width:100%;height:auto;inset:96px 0 92px;-webkit-mask-image:linear-gradient(transparent 4%,#000 40%,#000 76%,transparent);mask-image:linear-gradient(transparent 4%,#000 40%,#000 76%,transparent);}
-  .ov-lti{margin-bottom:128px;} .ov-yrs{grid-auto-flow:row;grid-template-columns:1fr 1fr;} .hero-ed{top:14px;right:14px;width:44px;height:44px;padding:0;justify-content:center;font-size:0;gap:0;} .hero-ed i{font-size:16px;}
+  .ov-hero .hero-bk{width:100%;bottom:118px;-webkit-mask-image:linear-gradient(transparent,#000 52%,#000 84%,transparent 99%);mask-image:linear-gradient(transparent,#000 52%,#000 84%,transparent 99%);}
+  .ov-hero .hero-pw{width:100%;bottom:118px;-webkit-mask-image:linear-gradient(transparent,#000 16%,#000 74%,transparent 99%);mask-image:linear-gradient(transparent,#000 16%,#000 74%,transparent 99%);}
+  .ov-lti{margin-bottom:calc(43vw - 24px);} .ov-yrs{grid-auto-flow:row;grid-template-columns:1fr 1fr;gap:12px 16px;} .hero-ed{top:14px;right:14px;width:44px;height:44px;padding:0;justify-content:center;font-size:0;gap:0;} .hero-ed i{font-size:16px;}
   .ov-t,.ov-t tbody{display:block;} .ov-t thead,.ov-t .ov-bar{display:none;}
   .ov-t tbody tr{display:grid;grid-template-columns:repeat(4,auto);justify-content:space-between;gap:10px 8px;padding:14px 0;border-top:1px solid var(--t-border);} .ov-t tbody tr:first-child{border-top:0;padding-top:0;}
   .ov-t tbody tr > *{padding:0;border:0;text-align:left;font-size:16px;} .ov-t tbody th{grid-column:1/3;align-self:end;} .ov-t td[data-l]::before{content:attr(data-l);display:block;font-size:12.5px;font-weight:400;color:var(--t-text-2);} .ov-t td button{min-width:0;text-align:left;} .ov-t td.ov-mh{grid-column:3/5;text-align:right;}
@@ -3745,8 +3744,8 @@ body[data-theme] .ov-more{display:none;}
 /* the photo window */
 .hero-win{width:min(860px,100%) !important;}
 .hero-ws{overflow:auto;padding:18px 20px 6px;}
-.hero-pv{position:relative;aspect-ratio:725/300;border-radius:20px;overflow:hidden;color:#fff;cursor:grab;touch-action:none;background:linear-gradient(100deg,var(--top),var(--top3));} .hero-pv:active{cursor:grabbing;}
-.hero-pv .hero-pic{user-select:none;}
+.hero-pv{position:relative;aspect-ratio:725/330;border-radius:20px;overflow:hidden;color:#fff;cursor:grab;touch-action:none;background:linear-gradient(100deg,var(--top),var(--top3));} .hero-pv:active{cursor:grabbing;}
+.hero-pv .hero-pw,.hero-pv .hero-bk{bottom:16px;} .hero-pv .hero-pic{user-select:none;}
 .hero-pt{position:absolute;left:24px;top:22px;pointer-events:none;} .hero-pt span{display:block;font-size:14px;color:var(--top-t2);} .hero-pt b{font-family:BarlowNum,'Inter',sans-serif;font-size:clamp(38px,8vw,70px);font-weight:700;line-height:1.1;}
 .hero-hint{margin:10px 2px 14px;font-size:13.5px;line-height:1.45;color:var(--t-text-2);}
 .hero-ct{display:flex;flex-wrap:wrap;align-items:center;gap:10px 14px;} .hero-go input{position:absolute;width:1px;height:1px;opacity:0;} .hero-go:focus-within{outline:2px solid var(--ink);outline-offset:2px;}
@@ -4825,15 +4824,15 @@ var mblHeroReady = mblHeroDb('readonly', function(s){ return s.get('hero'); }).t
 });
 function mblHeroCard(total, P){
   var h = mblHero || MBL_HERO_BUILTIN, t = [], N = function(v){ return Math.round(v).toLocaleString(); };
-  P.years.slice(-3).forEach(function(y){ t.push([y.y + ', ' + y.name.toLowerCase(), y.sum.mh, y.sum.days ? mblDays(y.sum.days) : 'No days entered yet']); });
-  if(P.month) t.push([P.month.label + ' to date', P.month.sum.mh, mblDays(P.month.sum.days)]);
-  if(P.years.length) t.push(['Overtime', P.all.ot, P.years.length > 1 ? P.years.slice(-2).map(function(y){ return N(y.sum.ot) + ' in ' + y.y; }).join('<br>') : 'Included in safe manhours']);
+  P.years.slice(-3).forEach(function(y){ t.push([y.y, y.sum.mh, y.name + (y.sum.days ? ', ' + mblDays(y.sum.days) : ', no days entered yet')]); });
+  if(P.month) t.push([new Date(P.month.k + '-15T12:00:00').toLocaleDateString('en-US', {month:'long', year:'numeric'}), P.month.sum.mh, 'Month to date, ' + mblDays(P.month.sum.days)]);
+  if(P.years.length) t.push(['Overtime', P.all.ot, P.years.map(function(y){ return N(y.sum.ot) + ' in ' + y.y; }).join(', ')]);
   return '<div class="kpi-safe-flip ov-hero"><div class="kpi-safe-face front">' +
-    mblManhourLine() + '<div class="hero-pw"><img class="hero-pic" src="' + h.img + '" alt="" style="' + mblHeroCss(h) + '"></div>' +
+    '<div class="hero-bk"></div><div class="hero-pw"><img class="hero-pic" src="' + h.img + '" alt="" style="' + mblHeroCss(h) + '"></div>' +
     '<button type="button" class="hero-ed admin-only" onclick="mblHeroEdit()"' + (window.isAdmin ? '' : ' style="display:none"') + '><i class="fas fa-camera" aria-hidden="true"></i> Change photo</button>' +
-    '<div class="kpi-label">Safe Manhours, Project to Date</div><div class="kpi-value">' + total.toLocaleString() + '</div>' +
+    '<div class="kpi-label">Safe manhours, project to date</div><div class="kpi-value">' + total.toLocaleString() + '</div>' +
     '<div class="ov-lti">' + (window.mblLtiLine ? mblLtiLine() : '') + '</div>' +
-    '<div class="ov-yrs">' + t.map(function(x){ return '<div class="ov-yr"><div class="kpi-label">' + x[0] + '</div><div class="kpi-value">' + N(x[1]) + '</div><small>' + x[2] + '</small></div>'; }).join('') + '</div></div></div>';
+    '<div class="ov-yrs">' + t.map(function(x){ return '<div class="ov-yr" title="' + x[2] + '"><div class="kpi-label">' + x[0] + '</div><div class="kpi-value">' + N(x[1]) + '</div></div>'; }).join('') + '</div></div></div>';
 }
 
 
@@ -15501,7 +15500,7 @@ function mblEnhanceOverviewHtml(){
     if(!ds.length) return '';
     var l = rows('incidents').filter(isLTI).map(function(r){ return dkey(r['Event Date']); }).filter(Boolean).sort().pop();
     var n = Math.max(0, Math.round((Date.parse(ds[ds.length-1]) - Date.parse(l || ds[0])) / 864e5));
-    return l ? n.toLocaleString()+' day'+(n===1?'':'s')+' since the last lost-time injury' : 'No lost-time injuries in '+n.toLocaleString()+' days';
+    return l ? n.toLocaleString()+' day'+(n===1?'':'s')+' since the last lost time injury' : 'No lost time injuries in '+n.toLocaleString()+' days';
   };
   window.mblSafetyRateKPIs = function(){ var keep = rtPeriod; rtPeriod = 'all'; var r = rates(); rtPeriod = keep; return r; };
 
@@ -20236,7 +20235,7 @@ body[data-theme="dashgreen"] .mx-win{background:var(--t-surface-2);}
     if(!window.isAdmin) return;
     var now = Object.assign({}, mblHero || MBL_HERO_BUILTIN), own = !!mblHero, w = open('mx-back', 'Change the dashboard photo');
     w.el.innerHTML = '<div class="mx-win hero-win" tabindex="-1"><div class="mx-head"><div class="mx-ic"><i class="fas fa-camera" aria-hidden="true"></i></div><div class="mx-tt"><h2>Dashboard photo</h2><p>Shown behind the safe manhours, here and in the phone app</p></div><button type="button" class="mx-x" aria-label="Close" title="Close"><i class="fas fa-times" aria-hidden="true"></i></button></div>' +
-      '<div class="hero-ws"><div class="hero-pv" tabindex="0" role="group" aria-label="Photo position. Drag the photo, or use the arrow keys."><div class="hero-pw"><img class="hero-pic" alt="" draggable="false"></div><div class="hero-pt"><span>Safe Manhours, Project to Date</span><b>' + E((document.querySelector('.ov-hero .kpi-value') || {}).textContent || '') + '</b></div></div>' +
+      '<div class="hero-ws"><div class="hero-pv" tabindex="0" role="group" aria-label="Photo position. Drag the photo, or use the arrow keys."><div class="hero-bk"></div><div class="hero-pw"><img class="hero-pic" alt="" draggable="false"></div><div class="hero-pt"><span>Safe manhours, project to date</span><b>' + E((document.querySelector('.ov-hero .kpi-value') || {}).textContent || '') + '</b></div></div>' +
       '<p class="hero-hint">Drag the photo to move it. A wide photo with the subject on the right looks best.</p>' +
       '<div class="hero-ct"><label class="mx-btn hero-go"><i class="fas fa-folder-open" aria-hidden="true"></i> Choose photo<input type="file" accept="image/*"></label><label class="hero-zm">Zoom <input type="range" min="1" max="3" step="0.05"></label><button type="button" class="mx-btn" data-h="old"><i class="fas fa-rotate-left" aria-hidden="true"></i> Use the helmet photo</button></div><p class="hero-er" role="alert"></p></div>' +
       '<div class="hero-ft"><button type="button" class="mx-btn" data-h="no">Cancel</button><button type="button" class="mx-btn" data-h="here">Save on this device</button><button type="button" class="mx-btn hero-ok" data-h="pub">Save &amp; Publish</button></div></div>';

@@ -423,14 +423,14 @@ var plot = ''; // chosen building on Home
 var heroAt = null, heroUrl = '';
 function heroPic(){
   var p = D && D.heroPhoto, ok = p && /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+\/=]+$/.test(String(p.img || ''));
-  if(!ok) return '<div class="hp"><img alt="" src="/hero-ppe.jpg" style="object-position:72% 50%"></div>';
+  if(!ok) return '<div class="hp"><span><img alt="" src="/hero-ppe.jpg" style="object-position:50% 62%"></span></div>';
   if(heroAt !== p.img){ // one short address instead of the whole picture in every redraw
     if(heroUrl) URL.revokeObjectURL(heroUrl);
     var b = atob(p.img.split(',')[1]), a = new Uint8Array(b.length); for(var i = 0; i < b.length; i++) a[i] = b.charCodeAt(i);
     heroUrl = URL.createObjectURL(new Blob([a], {type: p.img.slice(5, p.img.indexOf(';'))})); heroAt = p.img;
   }
   var n = function(v, lo, hi, d){ v = Number(v); return isFinite(v) ? Math.max(lo, Math.min(hi, v)) : d; }, at = n(p.x, 0, 100, 50) + '% ' + n(p.y, 0, 100, 50) + '%';
-  return '<div class="hp"><img alt="" src="' + heroUrl + '" style="object-position:' + at + ';transform-origin:' + at + ';transform:scale(' + n(p.z, 1, 3, 1) + ')"></div>';
+  return '<div class="hp"><span><img alt="" src="' + heroUrl + '" style="object-position:' + at + ';transform-origin:' + at + ';transform:scale(' + n(p.z, 1, 3, 1) + ')"></span></div>';
 }
 function pageHome(){
   var mp = rowsOf('manpower_daily'), mh = mp.reduce(function(t, r){ return t + num(plot ? r[MHCOL[plot]] : r['Total MH']); }, 0);
@@ -443,8 +443,8 @@ function pageHome(){
   var mx = Math.max.apply(null, ks.map(function(k){ return byM[k]; })) || 1;
   var pts = ks.map(function(k, i){ return (i / Math.max(ks.length - 1, 1) * 360).toFixed(1) + ' ' + (60 - byM[k] / mx * 54).toFixed(1); });
   var inc = f('incidents'), openInc = inc.filter(function(r){ return !/closed|complete/i.test(String(r['Status'] || '')); }), lti = inc.filter(function(r){ return /^y/i.test(String(r['LTI?'] || '')); }).length;
-  var h = '<div class="hero">' + heroPic() + '<div class="lab">' + (plot ? esc(plot) + ' safe manhours' : 'Safe manhours') + ', project to date</div><div class="big" data-n="hero">' + Math.round(mh).toLocaleString('en-US') + '</div><div class="sub">'
-    + (last ? '<b>' + fmt(num(plot ? last[plot + ' MP'] : last['Total MP'])) + '</b> on site ' + dShow(dk(last['Date'])) + ', the last day recorded' : 'No manpower recorded yet') + '</div>'
+  var h = '<div class="hero"><div class="lab">' + (plot ? esc(plot) + ' safe manhours' : 'Safe manhours') + ', project to date</div><div class="big" data-n="hero">' + Math.round(mh).toLocaleString('en-US') + '</div><div class="sub">'
+    + (last ? '<b>' + fmt(num(plot ? last[plot + ' MP'] : last['Total MP'])) + '</b> on site ' + dShow(dk(last['Date'])) + ', the last day recorded' : 'No manpower recorded yet') + '</div>' + heroPic()
     + (P.years.length ? '<div class="yrs">' + P.years.slice(-2).map(function(y){ return [y.y, y.sum.mh, y.name]; }).concat([[P.month.name, P.month.sum.mh, 'Month to date']]).map(function(x, i){ return '<div><em>' + x[0] + '</em><b data-n="yr' + i + '">' + fmt(Math.round(x[1])) + '</b><small>' + x[2] + '</small></div>'; }).join('') + '</div>' : '')
     + (pts.length > 1 ? '<svg class="spark" viewBox="0 0 360 64" preserveAspectRatio="none" role="img" aria-label="Manhours each month from ' + mShow(ks[0], 1) + ' to ' + mShow(ks[ks.length - 1], 1) + '"><defs><linearGradient id="sg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="var(--top-a)" stop-opacity=".42"/><stop offset="1" stop-color="var(--top-a)" stop-opacity="0"/></linearGradient></defs><path d="M0 64L' + pts.join('L') + 'L360 64Z" fill="url(#sg)"/><path class="ln" d="M' + pts.join('L') + '" vector-effect="non-scaling-stroke"/></svg>' : '<div style="height:14px"></div>')
     + '<div class="plots" role="group" aria-label="Building">' + [''].concat(PLOTS).map(function(p){ return '<button data-plot="' + p + '" aria-pressed="' + (p === plot) + '">' + (p || 'All buildings') + '</button>'; }).join('') + '</div></div>';
