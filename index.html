@@ -3675,6 +3675,12 @@ body[data-theme] .ov-hero .kpi-safe-face.front{position:relative;inset:auto;heig
 .hero-bk{position:absolute;right:0;top:0;bottom:62px;width:min(82%,740px);background:#111013;-webkit-mask-image:linear-gradient(#000 74%,transparent 99%),linear-gradient(90deg,transparent 1%,#000 34%);-webkit-mask-composite:source-in;mask-image:linear-gradient(#000 74%,transparent 99%),linear-gradient(90deg,transparent 1%,#000 34%);mask-composite:intersect;}
 .hero-pic{display:block;width:100%;height:100%;object-fit:cover;}
 .ov-lti{position:relative;z-index:2;margin:8px 0 22px;font-size:15px;line-height:1.35;color:#fff;}
+#ovInd{grid-column:1/-1;display:grid;gap:inherit;min-width:0;}
+#ovInd > *{margin:0 !important;}
+#ovInd .glass-card > .kpi-grid{margin:0;grid-template-columns:repeat(8,minmax(0,1fr)) !important;}
+#ovInd > .kpi-grid{grid-template-columns:repeat(3,minmax(0,1fr)) !important;}
+@media (max-width:1650px){ #ovInd .glass-card > .kpi-grid{grid-template-columns:repeat(4,minmax(0,1fr)) !important;} }
+@media (max-width:640px){ #ovInd .glass-card > .kpi-grid,#ovInd > .kpi-grid{grid-template-columns:repeat(2,minmax(0,1fr)) !important;} #ovInd > .kpi-grid > :last-child{grid-column:1/-1;} }
 .ov-yrs{position:relative;z-index:2;display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:16px;margin-top:auto;padding-top:14px;border-top:1px solid rgba(255,255,255,.2);}
 body[data-theme] .kpi-safe-face .ov-yr .kpi-label{font-size:14px !important;margin:0 !important;padding:0 !important;white-space:nowrap;}
 body[data-theme] .kpi-safe-face .ov-yr .kpi-value{font-size:31px !important;letter-spacing:-.01em !important;line-height:1.1 !important;margin:2px 0 0 !important;filter:none;}
@@ -15176,6 +15182,13 @@ function mblEnhanceOverviewHtml(){
         // place after existing content start
         if(area.firstChild) area.insertBefore(div, area.children[1] || null);
         else area.appendChild(div);
+        // leading vs lagging and the rate cards go above Buildings and Needs Action
+        var row = document.getElementById('ovRow');
+        if(row){
+          var ind = document.createElement('div'); ind.id = 'ovInd';
+          ind.appendChild(div.children[0]); ind.appendChild(div.children[0]);
+          row.parentNode.insertBefore(ind, row);
+        }
       }catch(e){ console.warn('overview enhance', e); }
       try{ mblRenderNotificationBell(); }catch(e){}
     };
